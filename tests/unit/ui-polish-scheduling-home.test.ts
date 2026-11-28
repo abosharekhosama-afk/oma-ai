@@ -101,3 +101,32 @@ describe('UI polish: scheduling, account menu, home, primary button, calendar he
     expect(polish).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 });
+
+describe('workspace settings responsive panel', () => {
+  it('keeps navigation labels on one line and constrains the panel at phone and laptop sizes', () => {
+    const surfaces = read('apps/web/src/styles/oma-workspace-surfaces.css');
+    expect(surfaces).toContain('white-space: nowrap !important');
+    expect(surfaces).toContain('text-overflow: ellipsis !important');
+    expect(surfaces).toContain('width: min(700px, calc(100vw - 48px)) !important');
+    expect(surfaces).toContain('max-height: min(76vh, 540px) !important');
+    expect(surfaces).toContain('max-height: min(82vh, 640px) !important');
+  });
+});
+
+describe('responsive requests, tasks, and deliverables tables', () => {
+  it('keeps requests content inside fixed-width cells and scrolls the table wrapper', () => {
+    const surfaces = read('apps/web/src/styles/oma-workspace-surfaces.css');
+    expect(surfaces).toContain('table-layout: fixed !important');
+    expect(surfaces).toContain('overflow-wrap: anywhere !important');
+    expect(surfaces).toContain('.oma-req-table-wrap');
+    expect(surfaces).toContain('width: max(100%, 1190px) !important');
+  });
+  it('uses readable compact typography and dedicated mobile table widths', () => {
+    const surfaces = read('apps/web/src/styles/oma-workspace-surfaces.css');
+    expect(surfaces).toContain('.oma-plx-tasks-table .oma-task-due-text');
+    expect(surfaces).toContain('.oma-plx-tasks-table td:nth-child(5)');
+    expect(surfaces).toContain('.oma-plx-deliverables .oma-plx-deliv-table__title');
+    expect(surfaces).toContain('width: max(100%, 840px) !important');
+    expect(surfaces).toContain('width: max(100%, 1120px) !important');
+  });
+});
