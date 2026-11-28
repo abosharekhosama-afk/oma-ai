@@ -19,7 +19,7 @@ describe('UI polish: scheduling, account menu, home, primary button, calendar he
   it('gives every schedule view a scroll container inside a min-height:0 flex chain', () => {
     expect(polish).toMatch(/\.oma-plx-sched-table-wrap[^{]*\{[^}]*overflow:\s*auto/);
     expect(polish).toContain('.oma-sched-calendar-scroll');
-    expect(polish).toMatch(/contain:\s*inline-size paint/);
+    expect(polish).toMatch(/contain:\s*inline-size\s*!important/);
     expect(polish).toMatch(/\.oma-sched-main[^{]*\{[^}]*overflow-y:\s*auto/);
   });
 
@@ -128,5 +128,23 @@ describe('responsive requests, tasks, and deliverables tables', () => {
     expect(surfaces).toContain('.oma-plx-deliverables .oma-plx-deliv-table__title');
     expect(surfaces).toContain('width: max(100%, 840px) !important');
     expect(surfaces).toContain('width: max(100%, 1120px) !important');
+  });
+});
+
+describe('isolated mobile schedule calendar scrolling', () => {
+  it('keeps week navigation outside the scrollport and makes the calendar grid non-shrinkable', () => {
+    const surfaces = read('apps/web/src/styles/oma-workspace-surfaces.css');
+    const polish = read('apps/web/src/styles/ui-polish.css');
+    const source = read('apps/web/src/app/(app)/app/schedule/schedule-client.tsx');
+    expect(surfaces).toContain('overflow-x: scroll !important');
+    expect(surfaces).toContain('overscroll-behavior-x: contain !important');
+    expect(surfaces).toContain('flex: 0 0 auto !important');
+    expect(surfaces).toContain('.oma-plx-sched-panel__head');
+    const calendarRule = polish.match(
+      /\.oma-plx-schedule \.oma-sched-main\[data-view='calendar'\] > \.oma-sched-calendar-scroll\s*\{([^}]*)\}/,
+    );
+    expect(calendarRule?.[1]).not.toMatch(/contain:\s*inline-size\s+paint/);
+    expect(source).toContain('<CalendarDaysOutlined aria-hidden="true" />');
+    expect(source).toContain("aria-label={t('demo.schedule.today')}");
   });
 });

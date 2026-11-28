@@ -481,9 +481,11 @@ export default function SchedulePage() {
           type="button"
           className="oma-plx-sched-week__today"
           data-testid="demo-schedule-today"
+          aria-label={t('demo.schedule.today')}
+          title={t('demo.schedule.today')}
           onClick={() => setAnchor(todayInBrand)}
         >
-          {t('demo.schedule.today')}
+          <CalendarDaysOutlined aria-hidden="true" />
         </button>
         <button
           type="button"

@@ -70,14 +70,14 @@
   background: rgb(255 255 255);
 }
 /* Calendar: the week grid fills the panel; each day column scrolls its posts
-   and the grid itself scrolls horizontally on narrow screens.
-   `contain: paint` is required: with the mobile html zoom and RTL, Chrome let the
-   233%-wide grid widen the document (scrollWidth 2× viewport) and scrolled the whole
-   shell off-screen, leaving a blank page on phones. */
+   and the dedicated grid scrollport owns horizontal movement on narrow screens.
+   Inline-size containment prevents the wide grid from expanding the shell without
+   paint containment, which can clip the scrollable calendar surface. */
 .oma-plx-schedule .oma-sched-main[data-view='calendar'] > .oma-sched-calendar-scroll {
   flex: 1 1 auto !important;
+  min-width: 0 !important;
   min-height: 0 !important;
-  contain: inline-size paint !important;
+  contain: inline-size !important;
 }
 @media (max-width: 767px) {
   .oma-plx-schedule.oma-sched-page > .oma-plx-workspace-surface > .oma-plx-sched-panel {
@@ -539,4 +539,84 @@ html body [data-testid='demo-content-agenda'] {
   html body .oma-cal-saved-place-hint {
     display: flex !important;
   }
+}
+
+/* Laptop content header: keep the breadcrumb inside its flexible column so
+   long workspace names cannot overlap the action buttons. */
+.oma-top[data-content-workspace='true'] .oma-top-context {
+  flex: 1 1 0% !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+.oma-top[data-content-workspace='true'] .oma-context-trail {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+.oma-top[data-content-workspace='true'] .oma-breadcrumb--planable {
+  display: flex !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+.oma-top[data-content-workspace='true'] .oma-breadcrumb--planable > li {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+.oma-top[data-content-workspace='true'] .oma-breadcrumb-ws-wrap {
+  flex: 0 1 220px !important;
+  min-width: 48px !important;
+}
+.oma-top[data-content-workspace='true'] .oma-breadcrumb-workspace {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.oma-top[data-content-workspace='true'] .oma-breadcrumb-workspace-label {
+  display: block !important;
+  min-width: 0 !important;
+  max-width: min(18vw, 220px) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.oma-top[data-content-workspace='true'] .oma-breadcrumb--planable > li > a,
+.oma-top[data-content-workspace='true'] .oma-breadcrumb-view-label {
+  display: block !important;
+  min-width: 0 !important;
+  max-width: min(14vw, 150px) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* The desktop breadcrumb is the view switcher on laptops; the compact icon is
+   reserved for the mobile header where the breadcrumb is hidden. */
+@media (min-width: 768px) {
+  .oma-plx-content-header-view-toggle {
+    display: none !important;
+  }
+}
+
+/* Use the live anchor coordinates supplied by content-client. Older stage3
+   rules pinned this menu to fixed 200px/48px coordinates, away from its trigger. */
+html body .oma-view-menu__list--path {
+  position: fixed !important;
+  inset-block-start: var(--oma-view-menu-top, 52px) !important;
+  inset-inline-start: auto !important;
+  inset-inline-end: auto !important;
+  top: var(--oma-view-menu-top, 52px) !important;
+  left: var(--oma-view-menu-left, auto) !important;
+  right: var(--oma-view-menu-right, auto) !important;
+  z-index: 1250 !important;
+  width: max-content !important;
+  min-width: 200px !important;
+  max-width: min(260px, calc(100vw - 16px)) !important;
+  max-height: min(70vh, 420px) !important;
+  overflow-y: auto !important;
+  pointer-events: auto !important;
 }

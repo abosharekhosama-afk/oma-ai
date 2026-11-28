@@ -4100,6 +4100,7 @@ export default function ContentPage() {
           <div className="oma-plx-content-header-actions oma-workspace-header-actions">
             <OmaIconAction
               type="button"
+              className="oma-plx-content-header-view-toggle"
               aria-label={`${t('content.switch_view')}: ${t(`demo.view.${view}`)}`}
               data-testid="demo-content-view-toggle"
               data-active={viewMenuOpen ? 'true' : 'false'}

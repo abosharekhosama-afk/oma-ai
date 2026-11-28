@@ -150,6 +150,7 @@ export function WorkspacePathMenu({ onOpenSettings }: { onOpenSettings: () => vo
           type="button"
           className="oma-breadcrumb-workspace"
           data-testid="shell-workspace-path"
+          title={workspaceName}
           aria-label={t('shell.workspaceSelector') || 'Workspace selector'}
           aria-expanded={openMenu === 'workspace'}
           aria-haspopup="menu"
