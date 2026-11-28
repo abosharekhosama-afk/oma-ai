@@ -194,3 +194,17 @@ describe('schedule agenda and queue layouts', () => {
     expect(source).not.toContain('oma-plx-sched-view-segment');
   });
 });
+
+describe('mobile schedule calendar scroll ownership', () => {
+  it('locks the schedule page only in calendar mode and gives horizontal scrolling to the calendar', () => {
+    const css = read('apps/web/src/styles/oma-workspace-surfaces.css');
+    const calendarFix = css.slice(
+      css.lastIndexOf('In calendar mode, keep the schedule chrome stationary'),
+    );
+    expect(calendarFix).toContain(".oma-sched-main[data-view='calendar']");
+    expect(calendarFix).toContain('overflow: hidden !important');
+    expect(calendarFix).toContain('overflow-x: auto !important');
+    expect(calendarFix).toContain('overflow-y: hidden !important');
+    expect(calendarFix).toContain('overscroll-behavior-x: contain');
+  });
+});
