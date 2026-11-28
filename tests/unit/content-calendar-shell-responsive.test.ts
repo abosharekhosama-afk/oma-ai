@@ -20,6 +20,18 @@ describe('content calendar shell responsiveness', () => {
     expect(client).toContain("style={viewMenuPosition ?? { visibility: 'hidden' }}");
   });
 
+  it('keeps the laptop breadcrumb within the header and anchors the view menu to it', () => {
+    const polish = readFileSync(resolve('apps/web/src/styles/ui-polish.css'), 'utf8');
+    expect(polish).toContain(".oma-top[data-content-workspace='true'] .oma-top-context");
+    expect(polish).toContain('text-overflow: ellipsis !important');
+    expect(polish).toContain('top: var(--oma-view-menu-top, 52px) !important');
+    expect(polish).toContain('left: var(--oma-view-menu-left, auto) !important');
+    expect(client).toContain('className="oma-plx-content-header-view-toggle"');
+    expect(polish).toMatch(
+      /@media \(min-width: 768px\)[\s\S]*?\.oma-plx-content-header-view-toggle\s*\{\s*display: none !important;/,
+    );
+  });
+
   it('keeps the calendar toolbar in content flow and reserves room for two month cards', () => {
     expect(styles).toMatch(/\.oma-cal-toolbar\s*\{[^}]*position:\s*relative !important/s);
     expect(styles).toMatch(/\.oma-cal-toolbar\s*\{[^}]*width:\s*100% !important/s);
