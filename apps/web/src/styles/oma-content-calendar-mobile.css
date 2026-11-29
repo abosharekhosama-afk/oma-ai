@@ -102,3 +102,140 @@
     white-space: nowrap;
   }
 }
+
+/* Final overrides: this file is imported last so no legacy toolbar rule can
+   turn the header strip into a competing horizontal scroll container. */
+@media (max-width: 767px) {
+  html body [data-testid='demo-content-calendar'] {
+    --oma-cal-day-col: clamp(100px, calc((100vw - 24px) / 3), 124px) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin-inline: 0 !important;
+    padding-inline: 0 !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-main {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 0 10px !important;
+    overflow: visible !important;
+    box-sizing: border-box !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-toolbar {
+    position: sticky !important;
+    inset-block-start: 0 !important;
+    z-index: 30 !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-wrap: wrap !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 0 6px !important;
+    padding: 6px 0 8px !important;
+    overflow: clip !important;
+    overscroll-behavior-x: none !important;
+    touch-action: pan-y !important;
+    box-sizing: border-box !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-toolbar__start,
+  html body [data-testid='demo-content-calendar'] .oma-cal-toolbar__end {
+    display: flex !important;
+    flex: 1 1 100% !important;
+    flex-wrap: wrap !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin-inline: 0 !important;
+    overflow: visible !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-hscroll {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 0 6px !important;
+    overflow-x: scroll !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-x: contain !important;
+    touch-action: pan-x pan-y !important;
+    -webkit-overflow-scrolling: touch !important;
+    scroll-padding-inline: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-hscroll > .oma-cal-grid {
+    display: grid !important;
+    flex: 0 0 auto !important;
+    width: calc(7 * var(--oma-cal-day-col)) !important;
+    min-width: calc(7 * var(--oma-cal-day-col)) !important;
+    max-width: none !important;
+    grid-template-columns: repeat(7, var(--oma-cal-day-col)) !important;
+    overflow: visible !important;
+  }
+
+  html
+    body
+    [data-testid='demo-content-calendar']
+    .oma-cal-hscroll
+    > .oma-cal-grid[data-hide-weekends='true'] {
+    width: calc(5 * var(--oma-cal-day-col)) !important;
+    min-width: calc(5 * var(--oma-cal-day-col)) !important;
+    grid-template-columns: repeat(5, var(--oma-cal-day-col)) !important;
+  }
+}
+
+/* Use the breadcrumb path switcher on laptop; show an unframed icon-only
+   control on mobile, retaining a 36px hit target without a button capsule. */
+@media (min-width: 768px) {
+  html
+    body
+    .oma-top[data-content-workspace='true']
+    .oma-plx-content-header-actions
+    > .oma-plx-content-header-view-toggle {
+    display: none !important;
+  }
+}
+@media (max-width: 767px) {
+  html
+    body
+    .oma-top[data-content-workspace='true']
+    .oma-plx-content-header-actions
+    > .oma-plx-content-header-view-toggle {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 36px !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--oma-home-ink-2) !important;
+    visibility: visible !important;
+    appearance: none !important;
+  }
+
+  html
+    body
+    .oma-top[data-content-workspace='true']
+    .oma-plx-content-header-actions
+    > .oma-plx-content-header-view-toggle
+    > svg {
+    display: block !important;
+    flex: 0 0 18px !important;
+    width: 18px !important;
+    height: 18px !important;
+  }
+}
