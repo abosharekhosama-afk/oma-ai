@@ -12,6 +12,10 @@ import { startSocialJobs } from './social/social-jobs';
 import { startMediaJobs } from './media/media-jobs';
 import { startInboxProcessor } from './processors/inbox.processor';
 import { startListeningProcessor, tickListeningRules } from './processors/listening.processor';
+import {
+  startCompetitorAnalyticsProcessor,
+  tickCompetitorAnalytics,
+} from './processors/competitor-analytics.processor';
 import { startCatalogProcessor } from './processors/catalog.processor';
 import { startWorkerHeartbeat } from './platform/worker-heartbeat';
 import { Queue } from 'bullmq';
@@ -81,6 +85,7 @@ async function main() {
   startAiProcessor(connection);
   startInboxProcessor(connection);
   startListeningProcessor(connection);
+  startCompetitorAnalyticsProcessor(connection);
   startCatalogProcessor(connection);
   setInterval(
     () => {
@@ -122,6 +127,13 @@ async function main() {
     }
   };
   setInterval(() => void scheduleListening(), 5 * 60 * 1000);
+
+  const scheduleCompetitorAnalytics = () =>
+    void tickCompetitorAnalytics(connection).catch((err) =>
+      log.error({ err: String(err) }, 'competitor analytics schedule tick failed'),
+    );
+  setTimeout(scheduleCompetitorAnalytics, 30_000);
+  setInterval(scheduleCompetitorAnalytics, 24 * 60 * 60 * 1000);
 
   const runListeningAlerts = async () => {
     try {

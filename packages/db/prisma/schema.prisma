@@ -246,6 +246,7 @@ model Tenant {
   listeningRules        ListeningRule[]
   listeningHits         ListeningHit[]
   listeningAlerts       ListeningAlert[]
+  competitors           Competitor[]
   storageSetting        WorkspaceStorageSetting?
   storageBackupJobs     StorageBackupJob[]
   storageMigrations     StorageMigration[]
@@ -3332,4 +3333,91 @@ model StrategyMonthlyReview {
 
   @@unique([sourceVersionId, month])
   @@index([tenantId, brandId, strategyId, createdAt])
+}
+
+/// Public competitor profile tracked for account benchmarking. This is separate
+/// from SocialPage because competitor accounts are never connected with OAuth.
+model Competitor {
+  id              String              @id
+  tenantId        String
+  workspaceId     String
+  name            String
+  description     String?
+  tagsJson        String              @default("[]")
+  listeningRuleId String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  accounts        CompetitorAccount[]
+
+  @@index([tenantId, updatedAt])
+}
+
+/// Public account reference. No OAuth token is stored here by design.
+model CompetitorAccount {
+  id                String                     @id
+  competitorId      String
+  platform          String
+  handle            String?
+  profileUrl        String?
+  platformAccountId String?
+  displayName       String?
+  avatarUrl         String?
+  syncStatus        String                     @default("IDLE")
+  lastSyncAt        DateTime?
+  lastSyncError     String?
+  isActive          Boolean                    @default(true)
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+  competitor        Competitor                 @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  snapshots         CompetitorMetricSnapshot[]
+  posts             CompetitorPost[]
+
+  @@unique([competitorId, platform, handle])
+  @@unique([competitorId, platform, platformAccountId])
+  @@index([competitorId, platform])
+  @@index([syncStatus, isActive])
+}
+
+/// Immutable time-series snapshot. Unsupported public metrics remain null.
+model CompetitorMetricSnapshot {
+  id                   String            @id
+  competitorAccountId  String
+  capturedAt           DateTime
+  followersCount       Int?
+  followingCount       Int?
+  postsCount           Int?
+  periodPostsCount     Int?
+  likesCount           Int?
+  commentsCount        Int?
+  sharesCount          Int?
+  viewsCount           Int?
+  engagementRate       Float?
+  reach                Int?
+  impressions          Int?
+  contentTypeBreakdown String            @default("{}")
+  createdAt            DateTime          @default(now())
+  competitorAccount    CompetitorAccount @relation(fields: [competitorAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([competitorAccountId, capturedAt])
+  @@index([competitorAccountId, capturedAt])
+}
+
+/// Optional public posts used for content-type and period engagement rollups.
+model CompetitorPost {
+  id                  String            @id
+  competitorAccountId String
+  platformPostId      String
+  contentType         String?
+  publishedAt         DateTime?
+  likes               Int?
+  comments            Int?
+  shares              Int?
+  views               Int?
+  permalink           String?
+  createdAt           DateTime          @default(now())
+  competitorAccount   CompetitorAccount @relation(fields: [competitorAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([competitorAccountId, platformPostId])
+  @@index([competitorAccountId, publishedAt])
 }

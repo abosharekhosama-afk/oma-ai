@@ -47,7 +47,8 @@ export type ErrorCode =
   | 'PLAN_INACTIVE'
   | 'PAYMENT_REQUIRED'
   | 'ADDON_REQUIRED'
-  | 'BRAND_PROFILE_NOT_APPROVED';
+  | 'BRAND_PROFILE_NOT_APPROVED'
+  | 'WORKSPACE_LIMIT_REACHED';
 
 export class DomainError extends Error {
   constructor(

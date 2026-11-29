@@ -23,6 +23,7 @@ import { CapabilityController } from './tenant/capability.controller';
 import { JobsController } from './jobs/jobs.controller';
 import { NotificationsController } from './notifications/notifications.controller';
 import { AnalyticsController } from './analytics/analytics.controller';
+import { CompetitorAnalyticsController } from './competitor-analytics/competitor-analytics.controller';
 import { AccountController } from './account/account.controller';
 import { BrandController } from './brand/brand.controller';
 import { WebsiteController } from './brand/website.controller';
@@ -66,6 +67,7 @@ import { SupportController } from './platform/support.controller';
     JobsController,
     NotificationsController,
     AnalyticsController,
+    CompetitorAnalyticsController,
     AccountController,
     BrandController,
     WebsiteController,
