@@ -48,16 +48,40 @@ describe('content calendar shell responsiveness', () => {
     const layout = readFileSync(resolve('apps/web/src/app/layout.tsx'), 'utf8');
     expect(mobile).toMatch(/\.oma-cal-toolbar\s*\{[^}]*overflow:\s*clip !important/s);
     expect(mobile).toMatch(/\.oma-cal-toolbar\s*\{[^}]*touch-action:\s*pan-y !important/s);
-    expect(mobile).toMatch(/\.oma-cal-hscroll\s*\{[^}]*overflow-x:\s*scroll !important/s);
-    expect(mobile).toMatch(/\.oma-cal-hscroll\s*\{[^}]*overflow-y:\s*hidden !important/s);
-    expect(mobile).toMatch(/\.oma-cal-hscroll\s*\{[^}]*padding:\s*0 0 6px !important/s);
-    expect(mobile).toContain('width: calc(7 * var(--oma-cal-day-col)) !important');
+    expect(mobile).toMatch(/\.oma-cal-hscroll\s*\{[^}]*overflow-x:\s*auto !important/s);
+    expect(mobile).toMatch(/\.oma-cal-hscroll\s*\{[^}]*touch-action:\s*pan-x pan-y !important/s);
+    expect(mobile).toContain('width: max-content !important');
+    expect(mobile).toContain('min-width: max-content !important');
+    expect(mobile).toContain('grid-template-columns: repeat(7, var(--oma-cal-day-col)) !important');
     expect(mobile).toContain(
-      '--oma-cal-day-col: clamp(100px, calc((100vw - 24px) / 3), 124px) !important',
+      'scrollbar-color: rgb(79 91 108 / 58%) rgb(229 233 239 / 70%) !important',
     );
+    expect(mobile).toContain('--oma-cal-day-col: clamp(112px, 31vw, 144px) !important');
     expect(layout.indexOf("import '../styles/oma-content-calendar-mobile.css'")).toBeGreaterThan(
       layout.indexOf("import '../styles/oma-mobile-feed-surfaces.css'"),
     );
+  });
+
+  it('uses the full available width on large screens and centers an icon-only Today control in navigation', () => {
+    const mobile = readFileSync(
+      resolve('apps/web/src/styles/oma-content-calendar-mobile.css'),
+      'utf8',
+    );
+    expect(mobile).toMatch(
+      /@media \(min-width: 768px\)[\s\S]*?\.oma-cal-grid\s*\{[\s\S]*?width: 100% !important;[\s\S]*?grid-template-columns: repeat\(7, minmax\(0, 1fr\)\) !important;/,
+    );
+    expect(mobile).toMatch(/max-width: none !important/);
+    const navigation = client.match(/<div className="oma-cal-nav">([\s\S]*?)<\/div>/)?.[1];
+    expect(navigation).toBeDefined();
+    const previous = navigation!.indexOf('data-testid="demo-content-cal-prev"');
+    const today = navigation!.indexOf('data-testid="content-cal-today"');
+    const next = navigation!.indexOf('data-testid="demo-content-cal-next"');
+    expect(previous).toBeGreaterThanOrEqual(0);
+    expect(today).toBeGreaterThan(previous);
+    expect(next).toBeGreaterThan(today);
+    expect(navigation).toContain("aria-label={t('views.today')}");
+    expect(navigation).toContain('<CalendarOutlined aria-hidden />');
+    expect(navigation).not.toContain('className="oma-pv-today"');
   });
 
   it('keeps the calendar toolbar in content flow and reserves room for two month cards', () => {

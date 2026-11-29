@@ -4332,6 +4332,16 @@ export default function ContentPage() {
                       </OmaIconAction>
                       <OmaIconAction
                         type="button"
+                        className="oma-cal-nav__btn oma-cal-nav__today"
+                        aria-label={t('views.today')}
+                        title={t('views.today')}
+                        data-testid="content-cal-today"
+                        onClick={() => goToDay(todayKeyVal)}
+                      >
+                        <CalendarOutlined aria-hidden />
+                      </OmaIconAction>
+                      <OmaIconAction
+                        type="button"
                         className="oma-cal-nav__btn"
                         aria-label={t('demo.content.next')}
                         data-testid="demo-content-cal-next"
@@ -4350,14 +4360,6 @@ export default function ContentPage() {
                           )}
                         </span>
                       ) : null}
-                      <button
-                        type="button"
-                        className="oma-pv-today"
-                        data-testid="content-cal-today"
-                        onClick={() => goToDay(todayKeyVal)}
-                      >
-                        {t('views.today')}
-                      </button>
                     </div>
                   </div>
                   <div className="oma-cal-toolbar__end">
