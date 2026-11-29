@@ -4462,6 +4462,7 @@ export default function ContentPage() {
                     <button
                       type="button"
                       className="oma-cal-saved-toggle"
+                      aria-label={t('strategy.saved')}
                       data-active={savedOpen ? 'true' : 'false'}
                       data-testid="demo-content-saved-toggle"
                       onClick={() => setSavedOpen((v) => !v)}

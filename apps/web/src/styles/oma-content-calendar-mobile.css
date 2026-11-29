@@ -22,6 +22,29 @@ html body [data-testid='demo-content-calendar'] .oma-cal-hscroll {
   min-width: 0 !important;
 }
 
+/* The content shell is a CSS grid. Its implicit auto track was sizing itself
+   to the calendar's 7-column min-content width, so the viewport became as wide
+   as the grid and scrollWidth equaled clientWidth. */
+html body .oma-content-plan:has([data-testid='demo-content-calendar']) {
+  grid-template-columns: minmax(0, 1fr) !important;
+  min-width: 0 !important;
+}
+
+html body .oma-content-plan:has([data-testid='demo-content-calendar']) > .oma-plx-ml-split,
+html
+  body
+  .oma-content-plan:has([data-testid='demo-content-calendar'])
+  > .oma-plx-ml-split
+  > .oma-plx-ml-split__main {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+html body [data-testid='demo-content-calendar'] {
+  overflow-x: visible !important;
+}
+
 /* Laptop/tablet and desktop: the calendar fills the available shell width. */
 @media (min-width: 768px) {
   html body .oma-content-plan:has([data-testid='demo-content-calendar']),
@@ -87,13 +110,17 @@ html body [data-testid='demo-content-calendar'] .oma-cal-hscroll {
     z-index: 30 !important;
     display: flex !important;
     flex: 0 0 auto !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 3px !important;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
     margin: 0 0 6px !important;
     padding: 6px 0 8px !important;
-    overflow: clip !important;
+    overflow: visible !important;
     overscroll-behavior-x: none !important;
     touch-action: pan-y !important;
     box-sizing: border-box !important;
@@ -103,13 +130,88 @@ html body [data-testid='demo-content-calendar'] .oma-cal-hscroll {
   html body [data-testid='demo-content-calendar'] .oma-cal-toolbar__start,
   html body [data-testid='demo-content-calendar'] .oma-cal-toolbar__end {
     display: flex !important;
-    flex: 1 1 100% !important;
-    flex-wrap: wrap !important;
-    width: 100% !important;
+    flex: 0 1 auto !important;
+    flex-wrap: nowrap !important;
+    width: auto !important;
     min-width: 0 !important;
-    max-width: 100% !important;
+    max-width: none !important;
     margin-inline: 0 !important;
+    align-items: center !important;
     overflow: visible !important;
+    white-space: nowrap !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-span {
+    flex: 0 0 auto !important;
+    gap: 0 !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-span__btn {
+    min-width: 0 !important;
+    height: 26px !important;
+    padding-inline: 4px !important;
+    font-size: 10px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-nav {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    gap: 1px !important;
+    white-space: nowrap !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-nav__btn {
+    flex: 0 0 24px !important;
+    width: 24px !important;
+    min-width: 24px !important;
+    height: 26px !important;
+    padding: 0 !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-month-label {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: 78px !important;
+    margin-inline: 2px !important;
+    overflow: hidden !important;
+    font-size: 10px !important;
+    line-height: 1.1 !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-toolbar__end {
+    flex: 0 0 auto !important;
+    gap: 1px !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-toolbar__end > *,
+  html body [data-testid='demo-content-calendar'] .oma-cal-ext-wrap {
+    flex: 0 0 auto !important;
+    min-width: 24px !important;
+    margin: 0 !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-request-approvals__label,
+  html body [data-testid='demo-content-calendar'] .oma-cal-ext-label,
+  html body [data-testid='demo-content-calendar'] .oma-cal-saved-toggle__label {
+    display: none !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-request-approvals,
+  html body [data-testid='demo-content-calendar'] .oma-cal-saved-toggle,
+  html body [data-testid='demo-content-calendar'] .oma-cal-ext-indicator {
+    justify-content: center !important;
+    width: 28px !important;
+    min-width: 28px !important;
+    height: 28px !important;
+    padding: 0 !important;
+  }
+
+  html body [data-testid='demo-content-calendar'] .oma-cal-ext-indicator {
+    gap: 2px !important;
   }
 
   html body [data-testid='demo-content-calendar'] .oma-cal-hscroll {
