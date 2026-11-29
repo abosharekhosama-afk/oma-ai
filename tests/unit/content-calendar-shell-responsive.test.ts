@@ -40,13 +40,17 @@ describe('content calendar shell responsiveness', () => {
     );
   });
 
-  it('scrolls only the content calendar grid and leaves the calendar toolbar stationary', () => {
+  it('keeps the content grid from expanding its implicit auto track and makes only the grid viewport scroll', () => {
     const mobile = readFileSync(
       resolve('apps/web/src/styles/oma-content-calendar-mobile.css'),
       'utf8',
     );
     const layout = readFileSync(resolve('apps/web/src/app/layout.tsx'), 'utf8');
-    expect(mobile).toMatch(/\.oma-cal-toolbar\s*\{[^}]*overflow:\s*clip !important/s);
+    expect(mobile).toContain('grid-template-columns: minmax(0, 1fr) !important');
+    expect(mobile).toContain('> .oma-plx-ml-split');
+    expect(mobile).toContain('> .oma-plx-ml-split__main');
+    expect(mobile).toMatch(/\.oma-cal-toolbar\s*\{[^}]*overflow:\s*visible !important/s);
+    expect(mobile).toMatch(/\.oma-cal-toolbar\s*\{[^}]*flex-wrap:\s*nowrap !important/s);
     expect(mobile).toMatch(/\.oma-cal-toolbar\s*\{[^}]*touch-action:\s*pan-y !important/s);
     expect(mobile).toMatch(/\.oma-cal-hscroll\s*\{[^}]*overflow-x:\s*auto !important/s);
     expect(mobile).toMatch(/\.oma-cal-hscroll\s*\{[^}]*touch-action:\s*pan-x pan-y !important/s);
@@ -60,6 +64,20 @@ describe('content calendar shell responsiveness', () => {
     expect(layout.indexOf("import '../styles/oma-content-calendar-mobile.css'")).toBeGreaterThan(
       layout.indexOf("import '../styles/oma-mobile-feed-surfaces.css'"),
     );
+  });
+
+  it('keeps every mobile toolbar control on one line and compacts its labels and date', () => {
+    const mobile = readFileSync(
+      resolve('apps/web/src/styles/oma-content-calendar-mobile.css'),
+      'utf8',
+    );
+    expect(mobile).toMatch(/\.oma-cal-toolbar__start,[\s\S]*?flex-wrap:\s*nowrap !important/s);
+    expect(mobile).toContain('font-size: 10px !important');
+    expect(mobile).toContain('max-width: 78px !important');
+    expect(mobile).toContain('.oma-cal-request-approvals__label');
+    expect(mobile).toContain('.oma-cal-ext-label');
+    expect(mobile).toContain('.oma-cal-saved-toggle__label');
+    expect(mobile).toContain('display: none !important');
   });
 
   it('uses the full available width on large screens and centers an icon-only Today control in navigation', () => {
