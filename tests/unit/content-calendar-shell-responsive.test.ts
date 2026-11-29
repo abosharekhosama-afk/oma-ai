@@ -22,28 +22,42 @@ describe('content calendar shell responsiveness', () => {
 
   it('keeps the laptop breadcrumb within the header and anchors the view menu to it', () => {
     const polish = readFileSync(resolve('apps/web/src/styles/ui-polish.css'), 'utf8');
+    const mobile = readFileSync(
+      resolve('apps/web/src/styles/oma-content-calendar-mobile.css'),
+      'utf8',
+    );
     expect(polish).toContain(".oma-top[data-content-workspace='true'] .oma-top-context");
     expect(polish).toContain('width: auto !important');
     expect(polish).toContain('text-overflow: ellipsis !important');
     expect(polish).toContain('top: var(--oma-view-menu-top, 52px) !important');
     expect(polish).toContain('left: var(--oma-view-menu-left, auto) !important');
     expect(client).toContain('className="oma-plx-content-header-view-toggle"');
-    expect(polish).toMatch(
-      /@media \(min-width: 768px\)[\s\S]*?\.oma-plx-content-header-view-toggle\s*\{\s*display: none !important;/,
+    expect(mobile).toMatch(
+      /@media \(min-width: 768px\)[\s\S]*?\.oma-plx-content-header-view-toggle[^{}]*\{\s*display: none !important;/,
     );
-    expect(polish).toMatch(
-      /@media \(max-width: 767px\)[\s\S]*?\.oma-plx-content-header-view-toggle\s*\{\s*display: inline-flex !important;/,
+    expect(mobile).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*?\.oma-plx-content-header-view-toggle[^{}]*\{[\s\S]*?border: 0 !important;[\s\S]*?background: transparent !important;/,
     );
   });
 
   it('scrolls only the content calendar grid and leaves the calendar toolbar stationary', () => {
-    const polish = readFileSync(resolve('apps/web/src/styles/ui-polish.css'), 'utf8');
-    expect(polish).toMatch(/\.oma-cal-toolbar\s*\{[^}]*overflow:\s*visible !important/s);
-    expect(polish).toMatch(/\.oma-cal-hscroll\s*\{[^}]*overflow-x:\s*auto !important/s);
-    expect(polish).toMatch(/\.oma-cal-hscroll\s*\{[^}]*overflow-y:\s*hidden !important/s);
-    expect(polish).toMatch(/\.oma-cal-hscroll\s*\{[^}]*padding-inline:\s*0 !important/s);
-    expect(polish).toMatch(/\.oma-cal-toolbar\s*\{[^}]*margin-inline:\s*0 !important/s);
-    expect(polish).toContain('--oma-cal-day-col: calc((100vw - 24px) / 3) !important');
+    const mobile = readFileSync(
+      resolve('apps/web/src/styles/oma-content-calendar-mobile.css'),
+      'utf8',
+    );
+    const layout = readFileSync(resolve('apps/web/src/app/layout.tsx'), 'utf8');
+    expect(mobile).toMatch(/\.oma-cal-toolbar\s*\{[^}]*overflow:\s*clip !important/s);
+    expect(mobile).toMatch(/\.oma-cal-toolbar\s*\{[^}]*touch-action:\s*pan-y !important/s);
+    expect(mobile).toMatch(/\.oma-cal-hscroll\s*\{[^}]*overflow-x:\s*scroll !important/s);
+    expect(mobile).toMatch(/\.oma-cal-hscroll\s*\{[^}]*overflow-y:\s*hidden !important/s);
+    expect(mobile).toMatch(/\.oma-cal-hscroll\s*\{[^}]*padding:\s*0 0 6px !important/s);
+    expect(mobile).toContain('width: calc(7 * var(--oma-cal-day-col)) !important');
+    expect(mobile).toContain(
+      '--oma-cal-day-col: clamp(100px, calc((100vw - 24px) / 3), 124px) !important',
+    );
+    expect(layout.indexOf("import '../styles/oma-content-calendar-mobile.css'")).toBeGreaterThan(
+      layout.indexOf("import '../styles/oma-mobile-feed-surfaces.css'"),
+    );
   });
 
   it('keeps the calendar toolbar in content flow and reserves room for two month cards', () => {
