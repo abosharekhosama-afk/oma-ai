@@ -46,7 +46,7 @@
 }
 .plx-topbar-search:focus-within {
   background: #eceef1;
-  box-shadow: 0 0 0 2px rgba(47, 111, 237, 0.14);
+  box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.22);
 }
 .plx-topbar-search input::placeholder {
   color: #9ca3af;
@@ -319,8 +319,9 @@
   background: #f3f4f6;
 }
 .plx-menu-item:focus-visible {
-  outline: 2px solid #2f6fed;
+  outline: 2px solid #cbd5e1;
   outline-offset: -2px;
+  background: #f8fafc;
 }
 .plx-menu-item--danger {
   color: #e5484d;
@@ -428,6 +429,25 @@
 .plx-ws-more:hover {
   background: #f6f7f9;
 }
+.plx-ws-more:focus,
+.plx-ws-more:focus-visible,
+.plx-ws-star:focus,
+.plx-ws-star:focus-visible,
+.plx-company-name:focus,
+.plx-company-name:focus-visible,
+.plx-ghost-pill:focus,
+.plx-ghost-pill:focus-visible,
+.plx-new-ws:focus,
+.plx-new-ws:focus-visible {
+  outline: 2px solid #cbd5e1;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.plx-ws-card:focus,
+.plx-ws-card:focus-visible {
+  outline: 2px solid #cbd5e1;
+  outline-offset: 3px;
+}
 
 .plx-ws-create {
   border: 2px dashed #d3d8e0;
@@ -479,6 +499,37 @@
   border: none;
   border-top: 1px solid #e7eaef;
   margin: 0;
+}
+.plx-company-actions {
+  padding: 8px;
+  border: 1px solid #e8ebef;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 4px 14px rgba(17, 24, 39, 0.04);
+}
+.plx-action-error {
+  border-radius: 10px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  padding-block: 9px;
+}
+.oma-workspace-limit-card {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #f8fafc;
+  color: #334155;
+}
+.oma-workspace-limit-card strong {
+  color: #111827;
+  font-size: 16px;
+}
+.oma-workspace-limit-card p {
+  margin: 0;
+  color: #64748b;
+  line-height: 1.55;
 }
 
 .plx-modal-backdrop {
@@ -1099,7 +1150,33 @@
     font-size: 15px;
     margin: 0;
   }
-
+  .plx-company-actions {
+    padding: 6px;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+  .plx-menu--up {
+    position: fixed;
+    inset-inline: 12px;
+    inset-block-end: 12px;
+    top: auto;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: min(70dvh, 28rem);
+    border-radius: 16px;
+    padding: 8px;
+    box-shadow: 0 18px 48px rgba(17, 24, 39, 0.2);
+  }
+  .plx-ws-more {
+    width: 36px;
+    height: 36px;
+  }
+  .oma-workspace-limit-card {
+    padding: 14px;
+    border-radius: 12px;
+  }
+}
   .plx-platform-grid {
     gap: 8px;
     padding-inline: 12px;
