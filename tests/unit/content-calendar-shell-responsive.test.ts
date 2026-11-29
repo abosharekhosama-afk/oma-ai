@@ -120,4 +120,25 @@ describe('content calendar shell responsiveness', () => {
     expect(styles).toContain('padding: 8px 16px 16px !important');
     expect(styles).toContain('.oma-plx-content-filter-drawer .oma-content-filter-eyebrow');
   });
+
+  it('fills the viewport in week view and scrolls each day column internally without side gutters', () => {
+    const mobile = readFileSync(
+      resolve('apps/web/src/styles/oma-content-calendar-mobile.css'),
+      'utf8',
+    );
+    expect(mobile).toContain("[data-cal-span='week'] .oma-cal-hscroll");
+    expect(mobile).toContain('height: calc(100dvh - 88px) !important');
+    expect(mobile).toContain('height: calc(100dvh - 94px) !important');
+    expect(mobile).toContain('grid-template-rows: auto minmax(0, 1fr) !important');
+    expect(mobile).toContain("[data-cal-span='week'] .oma-cal-cell__scroll");
+    expect(mobile).toContain('overflow-y: auto !important');
+    expect(mobile).toContain('padding-inline: 0 !important');
+    expect(mobile).toContain('margin-inline: 0 !important');
+  });
+
+  it('uses a matching 18px outlined calendar glyph in the header view toggle', () => {
+    expect(client).toContain('function IconCalendar({ size = 18 }');
+    expect(client).toContain('<IconCalendar />');
+    expect(client).toContain('<svg width={size} height={size} viewBox="0 0 24 24"');
+  });
 });
