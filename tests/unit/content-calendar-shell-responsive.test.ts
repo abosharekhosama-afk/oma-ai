@@ -23,6 +23,7 @@ describe('content calendar shell responsiveness', () => {
   it('keeps the laptop breadcrumb within the header and anchors the view menu to it', () => {
     const polish = readFileSync(resolve('apps/web/src/styles/ui-polish.css'), 'utf8');
     expect(polish).toContain(".oma-top[data-content-workspace='true'] .oma-top-context");
+    expect(polish).toContain('width: auto !important');
     expect(polish).toContain('text-overflow: ellipsis !important');
     expect(polish).toContain('top: var(--oma-view-menu-top, 52px) !important');
     expect(polish).toContain('left: var(--oma-view-menu-left, auto) !important');
@@ -30,6 +31,19 @@ describe('content calendar shell responsiveness', () => {
     expect(polish).toMatch(
       /@media \(min-width: 768px\)[\s\S]*?\.oma-plx-content-header-view-toggle\s*\{\s*display: none !important;/,
     );
+    expect(polish).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*?\.oma-plx-content-header-view-toggle\s*\{\s*display: inline-flex !important;/,
+    );
+  });
+
+  it('scrolls only the content calendar grid and leaves the calendar toolbar stationary', () => {
+    const polish = readFileSync(resolve('apps/web/src/styles/ui-polish.css'), 'utf8');
+    expect(polish).toMatch(/\.oma-cal-toolbar\s*\{[^}]*overflow:\s*visible !important/s);
+    expect(polish).toMatch(/\.oma-cal-hscroll\s*\{[^}]*overflow-x:\s*auto !important/s);
+    expect(polish).toMatch(/\.oma-cal-hscroll\s*\{[^}]*overflow-y:\s*hidden !important/s);
+    expect(polish).toMatch(/\.oma-cal-hscroll\s*\{[^}]*padding-inline:\s*0 !important/s);
+    expect(polish).toMatch(/\.oma-cal-toolbar\s*\{[^}]*margin-inline:\s*0 !important/s);
+    expect(polish).toContain('--oma-cal-day-col: calc((100vw - 24px) / 3) !important');
   });
 
   it('keeps the calendar toolbar in content flow and reserves room for two month cards', () => {
