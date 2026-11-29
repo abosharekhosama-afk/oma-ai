@@ -2141,6 +2141,24 @@
 .oma-ws-modal-card--wide {
   width: min(560px, 100%);
 }
+.oma-workspace-limit-card {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #f8fafc;
+  color: #334155;
+}
+.oma-workspace-limit-card strong {
+  color: #111827;
+  font-size: 16px;
+}
+.oma-workspace-limit-card p {
+  margin: 0;
+  color: #64748b;
+  line-height: 1.55;
+}
 .oma-ws-modal-head {
   display: flex;
   align-items: center;

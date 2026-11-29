@@ -300,6 +300,7 @@ export function PlanableDashboard() {
       membership.tenant_name.toLowerCase().includes(normalizedWorkspaceQuery),
     );
   }, [others, normalizedWorkspaceQuery]);
+  const canCreateWorkspace = memberships.length === 0;
 
   const companyName =
     primary[0]?.tenant_name ??
@@ -350,6 +351,13 @@ export function PlanableDashboard() {
   }
 
   function openCreate() {
+    if (!canCreateWorkspace) {
+      setActionError(
+        t('errors.workspace_limit_reached') ||
+          'Each account can have only one workspace. Manage brands inside your current workspace.',
+      );
+      return;
+    }
     router.push('/app/workspaces/new');
   }
 
@@ -691,10 +699,12 @@ export function PlanableDashboard() {
                 <UserPlusIcon width={16} height={16} />
                 {t('companies.invite_users')}
               </button>
-              <button type="button" className="plx-new-ws" onClick={openCreate}>
-                <PlusIcon width={16} height={16} />
-                {t('shell.newWorkspace')}
-              </button>
+              {canCreateWorkspace ? (
+                <button type="button" className="plx-new-ws" onClick={openCreate}>
+                  <PlusIcon width={16} height={16} />
+                  {t('shell.newWorkspace')}
+                </button>
+              ) : null}
             </div>
           </div>
           {actionError ? (

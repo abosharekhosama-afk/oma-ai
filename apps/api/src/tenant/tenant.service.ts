@@ -24,6 +24,15 @@ export class TenantService {
       where: { userId: actorUserId, status: 'ACTIVE' },
       include: { grants: { where: { revokedAt: null } } },
     });
+    const distinctActiveTenants = new Set(activeMemberships.map((m) => m.tenantId));
+    if (distinctActiveTenants.size > 0) {
+      throw new DomainError(
+        'WORKSPACE_LIMIT_REACHED',
+        'Each account can have only one workspace.',
+        409,
+        'errors.workspace_limit_reached',
+      );
+    }
     const grantedCaps = activeMemberships.flatMap((m) => m.grants.map((g) => g.capabilityCode));
     if (grantedCaps.includes('platform.tenant.create')) {
       return 'platform';
@@ -37,34 +46,7 @@ export class TenantService {
     });
     if (platformGrant) return 'platform';
 
-    const distinctActiveTenants = new Set(activeMemberships.map((m) => m.tenantId));
-    if (distinctActiveTenants.size === 0) {
-      return 'self_serve';
-    }
-
-    // Company Owners & Workspace Admins (or memberships explicitly marked as Owner) may create additional workspaces
-    const isWorkspaceOwnerOrAdmin =
-      grantedCaps.includes('tenant.manage') ||
-      activeMemberships.some(
-        (m) =>
-          (m.displayRole ?? '').toLowerCase() === 'owner' ||
-          m.grants.some(
-            (g) =>
-              g.sourceProfileCode === 'COMPANY_OWNER' ||
-              g.sourceProfileCode === 'PLATFORM_OWNER' ||
-              g.sourceProfileCode === 'ADMIN',
-          ),
-      );
-    if (isWorkspaceOwnerOrAdmin) {
-      return 'self_serve';
-    }
-
-    throw new DomainError(
-      'PERMISSION_DENIED',
-      'Missing platform.tenant.create',
-      403,
-      'errors.permission_denied',
-    );
+    return 'self_serve';
   }
 
   async createTenant(
