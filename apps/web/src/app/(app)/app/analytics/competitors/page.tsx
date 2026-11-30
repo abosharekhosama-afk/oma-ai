@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale, useT } from '../../../../../lib/use-locale';
-import { listScopedBrands, type ApiBrandListItem } from '../../../../../lib/campaign-api';
+import { listBrandsProduction, type ApiBrandListItem } from '../../../../../lib/campaign-api';
 import {
   createCompetitor,
   getCompetitorOverview,
@@ -62,7 +62,7 @@ export default function CompetitorsPage() {
   const selectedBrand = brands.find((brand) => brand.id === brandId);
 
   useEffect(() => {
-    void listScopedBrands()
+    void listBrandsProduction()
       .then((items) => {
         setBrands(items);
         setBrandId((current) => current || items[0]?.id || '');
