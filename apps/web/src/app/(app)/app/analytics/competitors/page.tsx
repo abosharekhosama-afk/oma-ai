@@ -1,38 +1,488 @@
 'use client';
 
 import Link from 'next/link';
-import { useT } from '../../../../../lib/use-locale';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocale, useT } from '../../../../../lib/use-locale';
+import {
+  createCompetitor,
+  getCompetitorOverview,
+  getCompetitorTimeseries,
+  listCompetitors,
+  syncCompetitors,
+  type Competitor,
+  type Overview,
+} from '../../../../../lib/competitor-analytics-api';
+import './competitors.css';
 
-/**
- * Planable "Competitors" — benchmarking needs connected social channels and public
- * competitor data, which OMA does not have yet. Calm empty state, no sample numbers.
- */
+const PLATFORMS = ['YOUTUBE', 'X', 'FACEBOOK', 'INSTAGRAM', 'LINKEDIN', 'TIKTOK'];
+const number = (value: unknown, locale: string) =>
+  value == null
+    ? '—'
+    : new Intl.NumberFormat(locale.startsWith('ar') ? 'ar' : 'en').format(Number(value));
+const percent = (value: unknown) => (value == null ? '—' : `${Number(value).toFixed(1)}%`);
+
 export default function CompetitorsPage() {
   const t = useT();
+  const locale = useLocale();
+  const ar = locale.startsWith('ar');
+  const [competitors, setCompetitors] = useState<Competitor[]>([]);
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [platform, setPlatform] = useState('');
+  const [period, setPeriod] = useState('30');
+  const [timeseries, setTimeseries] = useState<Awaited<
+    ReturnType<typeof getCompetitorTimeseries>
+  > | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [name, setName] = useState('');
+  const [accountPlatform, setAccountPlatform] = useState('YOUTUBE');
+  const [handle, setHandle] = useState('');
+  const [accountId, setAccountId] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const dateRange = useMemo(() => {
+    const to = new Date();
+    const from = new Date(to);
+    from.setDate(from.getDate() - Number(period));
+    return { from: from.toISOString(), to: to.toISOString() };
+  }, [period]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [items, data] = await Promise.all([
+        listCompetitors(),
+        getCompetitorOverview(dateRange.from, dateRange.to, platform || undefined),
+      ]);
+      setCompetitors(items);
+      setOverview(data);
+      setTimeseries(
+        await getCompetitorTimeseries(
+          'followersCount',
+          dateRange.from,
+          dateRange.to,
+          platform || undefined,
+        ),
+      );
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : ar
+            ? 'تعذر تحميل تحليلات المنافسين'
+            : 'Unable to load competitor analytics',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [ar, dateRange, platform]);
+
+  useEffect(() => void load(), [load]);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!name.trim() || (!handle.trim() && !accountId.trim())) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await createCompetitor({
+        name: name.trim(),
+        accounts: [
+          {
+            platform: accountPlatform,
+            handle: handle.trim() || undefined,
+            platformAccountId: accountId.trim() || undefined,
+          },
+        ],
+      });
+      setName('');
+      setHandle('');
+      setAccountId('');
+      setShowAdd(false);
+      await load();
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : ar ? 'تعذر إضافة المنافس' : 'Unable to add competitor',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const sync = async () => {
+    setSyncing(true);
+    setError(null);
+    try {
+      await syncCompetitors();
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : ar ? 'تعذر بدء المزامنة' : 'Unable to start sync');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const cards = useMemo(() => {
+    const brand = overview?.brand ?? {};
+    return [
+      [
+        ar ? 'إجمالي المتابعين' : 'Total followers',
+        number(brand.followersCount, locale),
+        percent(brand.followersGrowthPct),
+      ],
+      [ar ? 'المنشورات خلال الفترة' : 'Posts in period', number(brand.postsCount, locale), ''],
+      [
+        ar ? 'إجمالي التفاعل' : 'Total engagement',
+        number(sum(brand.likesCount, brand.commentsCount, brand.sharesCount), locale),
+        percent(brand.engagementRate),
+      ],
+      [
+        ar ? 'الوصول / الانطباعات' : 'Reach / impressions',
+        `${number(brand.reach, locale)} / ${number(brand.impressions, locale)}`,
+        '',
+      ],
+    ];
+  }, [ar, locale, overview]);
+
   return (
-    <div className="oma-pa" data-testid="analytics-competitors">
+    <div className="oma-pa oma-competitor-analytics" data-testid="analytics-competitors">
       <header className="oma-pa-top">
         <div className="oma-pa-top__start">
-          <h1 className="oma-pa-title">{t('analytics.nav.competitors')}</h1>
+          <h1 className="oma-pa-title">
+            {t('analytics.nav.competitors') || (ar ? 'تحليلات المنافسين' : 'Competitor analytics')}
+          </h1>
+        </div>
+        <div className="oma-pa-top__end">
+          <select
+            className="oma-pa-select"
+            value={platform}
+            onChange={(e) => setPlatform(e.target.value)}
+            aria-label={ar ? 'المنصة' : 'Platform'}
+          >
+            <option value="">{ar ? 'كل المنصات' : 'All platforms'}</option>
+            {PLATFORMS.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+          <button
+            className="oma-pa-btn"
+            type="button"
+            onClick={() => void sync()}
+            disabled={syncing || !competitors.length}
+          >
+            {syncing ? (ar ? 'جارٍ...' : 'Syncing...') : ar ? 'مزامنة الآن' : 'Sync now'}
+          </button>
+          <button
+            className="oma-pa-btn oma-pa-btn--primary"
+            type="button"
+            onClick={() => setShowAdd(true)}
+          >
+            {ar ? 'إضافة منافس' : 'Add competitor'}
+          </button>
         </div>
       </header>
-      <div className="oma-pa-body oma-pa-body--single">
-        <main className="oma-pa-main">
-          <section className="oma-pa-card oma-pa-connect">
-            <div className="oma-pa-quadrant" aria-hidden>
-              <span>{t('analytics.competitors.efficient')}</span>
-              <span>{t('analytics.competitors.leading')}</span>
-              <span>{t('analytics.competitors.quiet')}</span>
-              <span>{t('analytics.competitors.grinding')}</span>
-            </div>
-            <h2 className="oma-pa-card__title">{t('analytics.competitors.title')}</h2>
-            <p className="oma-pa-muted">{t('analytics.competitors.body')}</p>
-            <Link className="oma-pa-btn" href="/app/analytics">
-              {t('analytics.competitors.back')}
-            </Link>
+
+      <div className="oma-competitor-status">
+        <span
+          className="oma-competitor-status__dot"
+          data-ok={overview?.connectedAccounts.length ? 'true' : 'false'}
+        />
+        {overview?.connectedAccounts.length
+          ? ar
+            ? `تم العثور على ${overview.connectedAccounts.length} حساب مربوط`
+            : `${overview.connectedAccounts.length} connected brand account(s)`
+          : ar
+            ? 'لا توجد حسابات علامة تجارية مربوطة'
+            : 'No connected brand accounts'}
+        <span className="oma-competitor-status__muted">
+          {overview
+            ? `${ar ? 'آخر قراءة' : 'Updated'} ${new Date(overview.generatedAt).toLocaleString(locale)}`
+            : ''}
+        </span>
+      </div>
+
+      {error ? (
+        <div className="oma-competitor-error" role="alert">
+          {error}
+        </div>
+      ) : null}
+      {loading ? (
+        <div className="oma-pa-empty">
+          {ar ? 'جارٍ تحميل البيانات...' : 'Loading benchmark data...'}
+        </div>
+      ) : null}
+
+      {!loading && !competitors.length ? (
+        <section className="oma-pa-card oma-competitor-empty">
+          <h2 className="oma-pa-card__title">
+            {ar ? 'ابدأ مقارنة الحسابات' : 'Start account benchmarking'}
+          </h2>
+          <p className="oma-pa-muted">
+            {ar
+              ? 'أضف حسابًا عامًا لمنافس. لن نطلب OAuth للمنافسين، وستبقى المؤشرات غير المتاحة فارغة بوضوح.'
+              : 'Add a public competitor account. Competitors never require OAuth, and unsupported metrics remain clearly unavailable.'}
+          </p>
+          <button
+            className="oma-pa-btn oma-pa-btn--primary"
+            type="button"
+            onClick={() => setShowAdd(true)}
+          >
+            {ar ? 'إضافة أول منافس' : 'Add your first competitor'}
+          </button>
+          <Link className="oma-pa-btn" href="/app/listening/competitors">
+            {ar ? 'تتبع الإشارات في Listening' : 'Track mentions in Listening'}
+          </Link>
+        </section>
+      ) : null}
+
+      {!loading && overview ? (
+        <>
+          <section className="oma-pa-kpis oma-competitor-kpis">
+            {cards.map(([label, value, delta]) => (
+              <article className="oma-pa-kpi" key={label}>
+                <span className="oma-pa-kpi__label">{label}</span>
+                <strong className="oma-pa-kpi__value">{value}</strong>
+                {delta ? <span className="oma-pa-delta">{delta}</span> : null}
+              </article>
+            ))}
           </section>
-        </main>
+          <section className="oma-pa-card oma-competitor-chart-card">
+            <div className="oma-pa-card__head">
+              <div>
+                <h2 className="oma-pa-card__title">{ar ? 'اتجاه المتابعين' : 'Follower trend'}</h2>
+                <p className="oma-pa-muted">
+                  {ar
+                    ? 'تطور آخر لقطات المتابعين الناجحة خلال الفترة المحددة.'
+                    : 'Successful follower snapshots across the selected period.'}
+                </p>
+              </div>
+              <select
+                className="oma-pa-select"
+                value={period}
+                onChange={(e) => setPeriod(e.target.value)}
+                aria-label={ar ? 'الفترة الزمنية' : 'Time period'}
+              >
+                <option value="7">{ar ? 'آخر 7 أيام' : 'Last 7 days'}</option>
+                <option value="30">{ar ? 'آخر 30 يومًا' : 'Last 30 days'}</option>
+                <option value="90">{ar ? 'آخر 90 يومًا' : 'Last 90 days'}</option>
+              </select>
+            </div>
+            {timeseries?.series.some((series) =>
+              series.points.some((point) => point.value != null),
+            ) ? (
+              <FollowerChart series={timeseries.series} locale={locale} />
+            ) : (
+              <div className="oma-pa-empty oma-competitor-chart-empty">
+                {ar ? 'لا توجد لقطات كافية للرسم بعد.' : 'Not enough snapshots for a chart yet.'}
+              </div>
+            )}
+          </section>
+          <section className="oma-pa-card oma-competitor-table-card">
+            <div className="oma-pa-card__head">
+              <div>
+                <h2 className="oma-pa-card__title">
+                  {ar ? 'مقارنة الحسابات' : 'Account comparison'}
+                </h2>
+                <p className="oma-pa-muted">
+                  {ar
+                    ? 'المؤشرات مأخوذة من آخر لقطة ناجحة لكل حساب.'
+                    : 'Metrics come from the latest successful snapshot for each account.'}
+                </p>
+              </div>
+            </div>
+            <div className="oma-competitor-table-wrap">
+              <table className="oma-competitor-table">
+                <thead>
+                  <tr>
+                    <th>{ar ? 'المنافس' : 'Competitor'}</th>
+                    <th>{ar ? 'المنصة' : 'Platform'}</th>
+                    <th>{ar ? 'المتابعون' : 'Followers'}</th>
+                    <th>{ar ? 'النمو' : 'Growth'}</th>
+                    <th>{ar ? 'المنشورات' : 'Posts'}</th>
+                    <th>{ar ? 'التفاعل' : 'Engagement'}</th>
+                    <th>{ar ? 'الحالة' : 'Status'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {overview.competitors.map((row) => (
+                    <tr key={String(row.accountId)}>
+                      <td>
+                        <strong>{String(row.competitorName)}</strong>
+                        <small>{String(row.handle || row.displayName || '')}</small>
+                      </td>
+                      <td>{String(row.platform)}</td>
+                      <td>{number(row.followersCount, locale)}</td>
+                      <td>{percent(row.followersGrowthPct)}</td>
+                      <td>{number(row.postsCount, locale)}</td>
+                      <td>{percent(row.engagementRate)}</td>
+                      <td>
+                        <span
+                          className={`oma-competitor-state oma-competitor-state--${String(row.syncStatus).toLowerCase()}`}
+                        >
+                          {String(row.syncStatus)}
+                        </span>
+                        {row.lastSyncError ? (
+                          <small className="oma-competitor-error-text">
+                            {String(row.lastSyncError)}
+                          </small>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <div className="oma-competitor-footnote">
+            {ar
+              ? 'الوصول والانطباعات تظهر كغير متاحة عندما لا تسمح المنصة بقراءتها للحسابات العامة.'
+              : 'Reach and impressions remain unavailable when a platform does not expose them for public accounts.'}{' '}
+            <Link href="/app/listening/competitors">
+              {ar
+                ? 'افتح Listening للمقارنة بالإشارات'
+                : 'Open Listening for mention-based comparison'}
+            </Link>
+          </div>
+        </>
+      ) : null}
+
+      {showAdd ? (
+        <div
+          className="oma-competitor-modal-backdrop"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.currentTarget === e.target) setShowAdd(false);
+          }}
+        >
+          <form className="oma-competitor-modal oma-pa-card" onSubmit={submit}>
+            <div className="oma-pa-card__head">
+              <h2 className="oma-pa-card__title">{ar ? 'إضافة منافس' : 'Add competitor'}</h2>
+              <button
+                className="oma-pa-iconbtn"
+                type="button"
+                onClick={() => setShowAdd(false)}
+                aria-label={ar ? 'إغلاق' : 'Close'}
+              >
+                ×
+              </button>
+            </div>
+            <label>
+              {ar ? 'اسم المنافس' : 'Competitor name'}
+              <input value={name} onChange={(e) => setName(e.target.value)} required />
+            </label>
+            <label>
+              {ar ? 'المنصة' : 'Platform'}
+              <select value={accountPlatform} onChange={(e) => setAccountPlatform(e.target.value)}>
+                {PLATFORMS.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {ar ? 'المعرّف أو اسم المستخدم' : 'Handle or account ID'}
+              <input
+                value={handle}
+                onChange={(e) => setHandle(e.target.value)}
+                placeholder={accountPlatform === 'YOUTUBE' ? 'Channel ID' : '@handle'}
+              />
+            </label>
+            <label>
+              {ar ? 'معرّف الحساب اختياري' : 'Platform account ID (optional)'}
+              <input value={accountId} onChange={(e) => setAccountId(e.target.value)} />
+            </label>
+            <div className="oma-competitor-modal__actions">
+              <button className="oma-pa-btn" type="button" onClick={() => setShowAdd(false)}>
+                {ar ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button className="oma-pa-btn oma-pa-btn--primary" type="submit" disabled={saving}>
+                {saving ? (ar ? 'جارٍ الحفظ...' : 'Saving...') : ar ? 'حفظ' : 'Save'}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function FollowerChart({
+  series,
+  locale,
+}: {
+  series: Array<{
+    competitorName: string;
+    platform: string;
+    points: Array<{ capturedAt: string; value: number | null }>;
+  }>;
+  locale: string;
+}) {
+  const width = 760;
+  const height = 250;
+  const padding = 28;
+  const values = series.flatMap((item) =>
+    item.points.flatMap((point) => (point.value == null ? [] : [point.value])),
+  );
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min || 1;
+  const colors = ['#2563eb', '#7c3aed', '#059669', '#ea580c', '#db2777', '#0891b2'];
+
+  return (
+    <div className="oma-competitor-chart" role="img" aria-label="Follower trend chart">
+      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
+        {[0, 0.5, 1].map((ratio) => (
+          <line
+            key={ratio}
+            x1={padding}
+            x2={width - padding}
+            y1={padding + (height - padding * 2) * ratio}
+            y2={padding + (height - padding * 2) * ratio}
+            className="oma-competitor-chart__grid"
+          />
+        ))}
+        {series.map((item, index) => {
+          const points = item.points.filter((point) => point.value != null);
+          if (!points.length) return null;
+          const path = points
+            .map((point, pointIndex) => {
+              const x =
+                padding + (pointIndex / Math.max(points.length - 1, 1)) * (width - padding * 2);
+              const y = height - padding - ((point.value! - min) / range) * (height - padding * 2);
+              return `${pointIndex ? 'L' : 'M'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+            })
+            .join(' ');
+          return (
+            <path
+              key={`${item.competitorName}-${item.platform}`}
+              d={path}
+              stroke={colors[index % colors.length]}
+              className="oma-competitor-chart__line"
+            />
+          );
+        })}
+      </svg>
+      <div className="oma-competitor-chart__legend">
+        {series.map((item, index) => (
+          <span key={`${item.competitorName}-${item.platform}`}>
+            <i style={{ backgroundColor: colors[index % colors.length] }} />
+            {item.competitorName} · {item.platform}
+          </span>
+        ))}
+        <small>
+          {new Intl.NumberFormat(locale.startsWith('ar') ? 'ar' : 'en').format(min)} –{' '}
+          {new Intl.NumberFormat(locale.startsWith('ar') ? 'ar' : 'en').format(max)}
+        </small>
       </div>
     </div>
   );
+}
+
+function sum(...values: unknown[]) {
+  const numbers = values.filter((value): value is number => typeof value === 'number');
+  return numbers.length ? numbers.reduce((a, b) => a + b, 0) : null;
 }
