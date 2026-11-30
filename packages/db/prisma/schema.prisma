@@ -724,6 +724,7 @@ model BrandWorkspace {
   humanEdits                      HumanEdit[]
   reviewDecisions                 ReviewDecision[]
   strategies                      Strategy[]
+  competitors                     Competitor[]
 
   @@index([tenantId, status, updatedAt])
   @@index([tenantId, currentApprovedStrategyId])
@@ -3341,6 +3342,7 @@ model Competitor {
   id              String              @id
   tenantId        String
   workspaceId     String
+  brandId         String?
   name            String
   description     String?
   tagsJson        String              @default("[]")
@@ -3348,9 +3350,11 @@ model Competitor {
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
   tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  brand           BrandWorkspace?     @relation(fields: [brandId], references: [id], onDelete: SetNull)
   accounts        CompetitorAccount[]
 
   @@index([tenantId, updatedAt])
+  @@index([tenantId, brandId, updatedAt])
 }
 
 /// Public account reference. No OAuth token is stored here by design.

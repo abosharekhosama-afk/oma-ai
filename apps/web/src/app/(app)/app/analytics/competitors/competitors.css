@@ -251,3 +251,115 @@
     overflow: auto;
   }
 }
+
+/* Account benchmarking controls: keep the title and actions on one compact row. */
+.oma-competitor-analytics .oma-pa-top {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.oma-competitor-analytics .oma-pa-top__start {
+  min-inline-size: max-content;
+}
+.oma-competitor-analytics .oma-pa-top__end {
+  min-inline-size: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.oma-competitor-analytics .oma-pa-top__end::-webkit-scrollbar {
+  display: none;
+}
+.oma-competitor-analytics .oma-pa-top__end > * {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.oma-competitor-brand-select {
+  max-inline-size: 180px;
+  text-overflow: ellipsis;
+}
+.oma-competitor-platforms {
+  display: flex;
+  gap: 8px;
+  padding: 12px 20px 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.oma-competitor-platform-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-block-size: 38px;
+  padding: 6px 11px;
+  border: 1px solid var(--oma-home-border);
+  border-radius: 9px;
+  background: var(--oma-surface);
+  color: var(--oma-home-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.oma-competitor-platform-card strong {
+  display: grid;
+  place-items: center;
+  min-inline-size: 25px;
+  block-size: 25px;
+  border-radius: 7px;
+  background: var(--oma-home-border);
+  color: var(--oma-home-ink);
+  font-size: 9px;
+}
+.oma-competitor-platform-card.is-active {
+  border-color: var(--oma-primary);
+  background: color-mix(in srgb, var(--oma-primary) 8%, var(--oma-surface));
+  color: var(--oma-home-ink);
+}
+.oma-competitor-platform-card.is-active strong {
+  background: var(--oma-primary);
+  color: #fff;
+}
+.oma-competitor-empty__actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  max-inline-size: 100%;
+}
+.oma-competitor-empty__actions .oma-pa-btn {
+  margin-inline-end: 0;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .oma-competitor-analytics .oma-pa-top {
+    align-items: center;
+    overflow: hidden;
+    padding-inline: 12px;
+  }
+  .oma-competitor-analytics .oma-pa-top__start {
+    flex: 0 0 auto;
+  }
+  .oma-competitor-analytics .oma-pa-title {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  .oma-competitor-analytics .oma-pa-top__end {
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .oma-competitor-analytics .oma-pa-top__end .oma-pa-btn {
+    padding-inline: 9px;
+    font-size: 11px;
+  }
+  .oma-competitor-brand-select {
+    max-inline-size: 125px;
+    block-size: 32px;
+    font-size: 11px;
+  }
+  .oma-competitor-platforms {
+    padding-inline: 12px;
+  }
+  .oma-competitor-empty__actions .oma-pa-btn {
+    padding-inline: 8px;
+    font-size: 10px;
+  }
+}

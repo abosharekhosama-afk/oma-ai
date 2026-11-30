@@ -86,15 +86,16 @@ export class CompetitorAnalyticsService {
     });
   }
 
-  async list(tenantId: string) {
+  async list(tenantId: string, brandId?: string) {
     const rows = await getPrisma().competitor.findMany({
-      where: tenantWhere(tenantId),
+      where: tenantWhere(tenantId, brandId ? { brandId } : undefined),
       include: { accounts: { orderBy: { platform: 'asc' } } },
       orderBy: { updatedAt: 'desc' },
     });
     return {
       items: rows.map((row) => ({
         id: row.id,
+        brandId: row.brandId,
         name: row.name,
         description: row.description,
         tags: parseJson(row.tagsJson, []),
@@ -118,12 +119,21 @@ export class CompetitorAnalyticsService {
         400,
         'errors.validation',
       );
+    const brandId = text(body.brandId, 100);
+    if (!brandId)
+      throw new DomainError('VALIDATION_FAILED', 'brandId is required', 400, 'errors.validation');
+    const brand = await getPrisma().brandWorkspace.findFirst({
+      where: { id: brandId, tenantId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!brand) throw new DomainError('NOT_FOUND', 'Brand not found', 404, 'errors.not_found');
     const id = newId();
     const row = await getPrisma().competitor.create({
       data: {
         id,
         tenantId,
         workspaceId: tenantId,
+        brandId,
         name,
         description: text(body.description, 500) ?? null,
         tagsJson: JSON.stringify(
@@ -222,13 +232,14 @@ export class CompetitorAnalyticsService {
 
   async sync(tenantId: string, body: Record<string, unknown>) {
     const competitorId = text(body.competitorId, 100);
+    const brandId = text(body.brandId, 100);
     const accountId = text(body.accountId, 100);
     const accounts = await getPrisma().competitorAccount.findMany({
       where: {
         isActive: true,
         ...(accountId ? { id: accountId } : {}),
         ...(competitorId ? { competitorId } : {}),
-        competitor: { tenantId },
+        competitor: { tenantId, ...(brandId ? { brandId } : {}) },
       },
       select: { id: true },
     });
@@ -270,11 +281,14 @@ export class CompetitorAnalyticsService {
     }
   }
 
-  async overview(tenantId: string, query: { from?: string; to?: string; platform?: string }) {
+  async overview(
+    tenantId: string,
+    query: { from?: string; to?: string; platform?: string; brandId?: string },
+  ) {
     const to = parseDate(query.to, new Date());
     const from = parseDate(query.from, new Date(to.getTime() - 30 * 86400000));
     const rows = await getPrisma().competitor.findMany({
-      where: tenantWhere(tenantId),
+      where: tenantWhere(tenantId, query.brandId ? { brandId: query.brandId } : undefined),
       include: {
         accounts: {
           where: {
@@ -295,6 +309,7 @@ export class CompetitorAnalyticsService {
     const brandPages = await getPrisma().socialPage.findMany({
       where: {
         tenantId,
+        ...(query.brandId ? { brandId: query.brandId } : {}),
         status: 'CONNECTED',
         ...(query.platform ? { network: query.platform.toUpperCase() as never } : {}),
       },
@@ -303,11 +318,12 @@ export class CompetitorAnalyticsService {
     const brandPosts = await getPrisma().postMetricSnapshot.findMany({
       where: {
         tenantId,
+        socialPage: {
+          ...(query.brandId ? { brandId: query.brandId } : {}),
+          ...(query.platform ? { network: query.platform.toUpperCase() as never } : {}),
+        },
         capturedAt: { gte: from, lte: to },
         excluded: false,
-        ...(query.platform
-          ? { socialPage: { network: query.platform.toUpperCase() as never } }
-          : {}),
       },
       select: {
         likes: true,
@@ -352,7 +368,7 @@ export class CompetitorAnalyticsService {
 
   async timeseries(
     tenantId: string,
-    query: { from?: string; to?: string; platform?: string; metric?: string },
+    query: { from?: string; to?: string; platform?: string; metric?: string; brandId?: string },
   ) {
     const to = parseDate(query.to, new Date());
     const from = parseDate(query.from, new Date(to.getTime() - 30 * 86400000));
@@ -373,7 +389,7 @@ export class CompetitorAnalyticsService {
     const accounts = await getPrisma().competitorAccount.findMany({
       where: {
         isActive: true,
-        competitor: { tenantId },
+        competitor: { tenantId, ...(query.brandId ? { brandId: query.brandId } : {}) },
         ...(query.platform ? { platform: query.platform.toUpperCase() } : {}),
       },
       include: {

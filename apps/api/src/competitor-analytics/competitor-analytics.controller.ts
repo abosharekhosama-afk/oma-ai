@@ -33,8 +33,8 @@ function tenantId(req: Request) {
 export class CompetitorAnalyticsController {
   @Get('api/v1/analytics/competitors')
   @UseGuards(AuthGuard, CapabilitiesGuard)
-  list(@Req() req: Request) {
-    return competitorAnalyticsService.list(tenantId(req));
+  list(@Req() req: Request, @Query('brandId') brandId?: string) {
+    return competitorAnalyticsService.list(tenantId(req), brandId);
   }
 
   @Get('api/v1/analytics/competitors/overview')
@@ -44,8 +44,9 @@ export class CompetitorAnalyticsController {
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('platform') platform?: string,
+    @Query('brandId') brandId?: string,
   ) {
-    return competitorAnalyticsService.overview(tenantId(req), { from, to, platform });
+    return competitorAnalyticsService.overview(tenantId(req), { from, to, platform, brandId });
   }
 
   @Get('api/v1/analytics/competitors/timeseries')
@@ -56,8 +57,15 @@ export class CompetitorAnalyticsController {
     @Query('to') to?: string,
     @Query('platform') platform?: string,
     @Query('metric') metric?: string,
+    @Query('brandId') brandId?: string,
   ) {
-    return competitorAnalyticsService.timeseries(tenantId(req), { from, to, platform, metric });
+    return competitorAnalyticsService.timeseries(tenantId(req), {
+      from,
+      to,
+      platform,
+      metric,
+      brandId,
+    });
   }
 
   @Post('api/v1/analytics/competitors')

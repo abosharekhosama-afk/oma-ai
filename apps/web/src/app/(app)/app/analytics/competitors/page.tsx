@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale, useT } from '../../../../../lib/use-locale';
+import { listScopedBrands, type ApiBrandListItem } from '../../../../../lib/campaign-api';
 import {
   createCompetitor,
   getCompetitorOverview,
@@ -14,7 +15,14 @@ import {
 } from '../../../../../lib/competitor-analytics-api';
 import './competitors.css';
 
-const PLATFORMS = ['YOUTUBE', 'X', 'FACEBOOK', 'INSTAGRAM', 'LINKEDIN', 'TIKTOK'];
+const PLATFORMS = [
+  ['YOUTUBE', 'YouTube'],
+  ['X', 'X'],
+  ['FACEBOOK', 'Facebook'],
+  ['INSTAGRAM', 'Instagram'],
+  ['LINKEDIN', 'LinkedIn'],
+  ['TIKTOK', 'TikTok'],
+] as const;
 const number = (value: unknown, locale: string) =>
   value == null
     ? '—'
@@ -25,6 +33,8 @@ export default function CompetitorsPage() {
   const t = useT();
   const locale = useLocale();
   const ar = locale.startsWith('ar');
+  const [brands, setBrands] = useState<ApiBrandListItem[]>([]);
+  const [brandId, setBrandId] = useState('');
   const [competitors, setCompetitors] = useState<Competitor[]>([]);
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -49,13 +59,29 @@ export default function CompetitorsPage() {
     return { from: from.toISOString(), to: to.toISOString() };
   }, [period]);
 
+  useEffect(() => {
+    void listScopedBrands()
+      .then((items) => {
+        setBrands(items);
+        setBrandId((current) => current || items[0]?.id || '');
+        if (!items.length) setLoading(false);
+      })
+      .catch((e) => {
+        setError(
+          e instanceof Error ? e.message : ar ? 'تعذر تحميل البراندات' : 'Unable to load brands',
+        );
+        setLoading(false);
+      });
+  }, [ar]);
+
   const load = useCallback(async () => {
+    if (!brandId) return;
     setLoading(true);
     setError(null);
     try {
       const [items, data] = await Promise.all([
-        listCompetitors(),
-        getCompetitorOverview(dateRange.from, dateRange.to, platform || undefined),
+        listCompetitors(brandId),
+        getCompetitorOverview(dateRange.from, dateRange.to, platform || undefined, brandId),
       ]);
       setCompetitors(items);
       setOverview(data);
@@ -65,6 +91,7 @@ export default function CompetitorsPage() {
           dateRange.from,
           dateRange.to,
           platform || undefined,
+          brandId,
         ),
       );
     } catch (e) {
@@ -78,17 +105,18 @@ export default function CompetitorsPage() {
     } finally {
       setLoading(false);
     }
-  }, [ar, dateRange, platform]);
+  }, [ar, brandId, dateRange, platform]);
 
   useEffect(() => void load(), [load]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!name.trim() || (!handle.trim() && !accountId.trim())) return;
+    if (!brandId || !name.trim() || (!handle.trim() && !accountId.trim())) return;
     setSaving(true);
     setError(null);
     try {
       await createCompetitor({
+        brandId,
         name: name.trim(),
         accounts: [
           {
@@ -116,7 +144,7 @@ export default function CompetitorsPage() {
     setSyncing(true);
     setError(null);
     try {
-      await syncCompetitors();
+      await syncCompetitors(undefined, brandId);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : ar ? 'تعذر بدء المزامنة' : 'Unable to start sync');
@@ -157,15 +185,15 @@ export default function CompetitorsPage() {
         </div>
         <div className="oma-pa-top__end">
           <select
-            className="oma-pa-select"
-            value={platform}
-            onChange={(e) => setPlatform(e.target.value)}
-            aria-label={ar ? 'المنصة' : 'Platform'}
+            className="oma-pa-select oma-competitor-brand-select"
+            value={brandId}
+            onChange={(e) => setBrandId(e.target.value)}
+            aria-label={ar ? 'البراند' : 'Brand'}
           >
-            <option value="">{ar ? 'كل المنصات' : 'All platforms'}</option>
-            {PLATFORMS.map((p) => (
-              <option key={p} value={p}>
-                {p}
+            <option value="">{ar ? 'اختر البراند' : 'Select brand'}</option>
+            {brands.map((brand) => (
+              <option key={brand.id} value={brand.id}>
+                {brand.name}
               </option>
             ))}
           </select>
@@ -173,7 +201,7 @@ export default function CompetitorsPage() {
             className="oma-pa-btn"
             type="button"
             onClick={() => void sync()}
-            disabled={syncing || !competitors.length}
+            disabled={syncing || !brandId || !competitors.length}
           >
             {syncing ? (ar ? 'جارٍ...' : 'Syncing...') : ar ? 'مزامنة الآن' : 'Sync now'}
           </button>
@@ -181,11 +209,44 @@ export default function CompetitorsPage() {
             className="oma-pa-btn oma-pa-btn--primary"
             type="button"
             onClick={() => setShowAdd(true)}
+            disabled={!brandId}
           >
             {ar ? 'إضافة منافس' : 'Add competitor'}
           </button>
         </div>
       </header>
+
+      <div
+        className="oma-competitor-platforms"
+        role="tablist"
+        aria-label={ar ? 'المنصة' : 'Platform'}
+      >
+        <button
+          className={`oma-competitor-platform-card${platform ? '' : ' is-active'}`}
+          type="button"
+          role="tab"
+          aria-selected={!platform}
+          onClick={() => setPlatform('')}
+        >
+          <strong>ALL</strong>
+          <span>{ar ? 'كل المنصات' : 'All platforms'}</span>
+        </button>
+        {PLATFORMS.map(([value, label]) => (
+          <button
+            className={`oma-competitor-platform-card${platform === value ? ' is-active' : ''}`}
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={platform === value}
+            onClick={() => setPlatform(value)}
+          >
+            <strong>
+              {value === 'YOUTUBE' ? 'YT' : value === 'INSTAGRAM' ? 'IG' : value.slice(0, 2)}
+            </strong>
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
 
       <div className="oma-competitor-status">
         <span
@@ -227,16 +288,18 @@ export default function CompetitorsPage() {
               ? 'أضف حسابًا عامًا لمنافس. لن نطلب OAuth للمنافسين، وستبقى المؤشرات غير المتاحة فارغة بوضوح.'
               : 'Add a public competitor account. Competitors never require OAuth, and unsupported metrics remain clearly unavailable.'}
           </p>
-          <button
-            className="oma-pa-btn oma-pa-btn--primary"
-            type="button"
-            onClick={() => setShowAdd(true)}
-          >
-            {ar ? 'إضافة أول منافس' : 'Add your first competitor'}
-          </button>
-          <Link className="oma-pa-btn" href="/app/listening/competitors">
-            {ar ? 'تتبع الإشارات في Listening' : 'Track mentions in Listening'}
-          </Link>
+          <div className="oma-competitor-empty__actions">
+            <button
+              className="oma-pa-btn oma-pa-btn--primary"
+              type="button"
+              onClick={() => setShowAdd(true)}
+            >
+              {ar ? 'إضافة أول منافس' : 'Add your first competitor'}
+            </button>
+            <Link className="oma-pa-btn" href="/app/listening/competitors">
+              {ar ? 'تتبع الإشارات في Listening' : 'Track mentions in Listening'}
+            </Link>
+          </div>
         </section>
       ) : null}
 
@@ -378,8 +441,10 @@ export default function CompetitorsPage() {
             <label>
               {ar ? 'المنصة' : 'Platform'}
               <select value={accountPlatform} onChange={(e) => setAccountPlatform(e.target.value)}>
-                {PLATFORMS.map((p) => (
-                  <option key={p}>{p}</option>
+                {PLATFORMS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
                 ))}
               </select>
             </label>

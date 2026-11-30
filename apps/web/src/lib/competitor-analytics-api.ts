@@ -14,6 +14,7 @@ export type CompetitorAccount = {
   isActive: boolean;
 };
 export type Competitor = {
+  brandId: string | null;
   id: string;
   name: string;
   description: string | null;
@@ -29,14 +30,21 @@ export type Overview = {
   generatedAt: string;
 };
 
-export async function listCompetitors() {
-  return (await api<{ items: Competitor[] }>('/api/v1/analytics/competitors')).items;
+export async function listCompetitors(brandId?: string) {
+  const qs = brandId ? `?brandId=${encodeURIComponent(brandId)}` : '';
+  return (await api<{ items: Competitor[] }>(`/api/v1/analytics/competitors${qs}`)).items;
 }
-export async function getCompetitorOverview(from?: string, to?: string, platform?: string) {
+export async function getCompetitorOverview(
+  from?: string,
+  to?: string,
+  platform?: string,
+  brandId?: string,
+) {
   const qs = new URLSearchParams();
   if (from) qs.set('from', from);
   if (to) qs.set('to', to);
   if (platform) qs.set('platform', platform);
+  if (brandId) qs.set('brandId', brandId);
   return api<Overview>(`/api/v1/analytics/competitors/overview?${qs}`);
 }
 export async function getCompetitorTimeseries(
@@ -44,11 +52,13 @@ export async function getCompetitorTimeseries(
   from?: string,
   to?: string,
   platform?: string,
+  brandId?: string,
 ) {
   const qs = new URLSearchParams({ metric });
   if (from) qs.set('from', from);
   if (to) qs.set('to', to);
   if (platform) qs.set('platform', platform);
+  if (brandId) qs.set('brandId', brandId);
   return api<{
     metric: string;
     series: Array<{
@@ -60,6 +70,7 @@ export async function getCompetitorTimeseries(
   }>(`/api/v1/analytics/competitors/timeseries?${qs}`);
 }
 export async function createCompetitor(body: {
+  brandId: string;
   name: string;
   description?: string;
   accounts: Array<{
@@ -76,10 +87,13 @@ export async function createCompetitor(body: {
   invalidateApiCache('/api/v1/analytics/competitors');
   return result;
 }
-export async function syncCompetitors(competitorId?: string) {
+export async function syncCompetitors(competitorId?: string, brandId?: string) {
   const result = await api('/api/v1/analytics/competitors/sync', {
     method: 'POST',
-    body: JSON.stringify(competitorId ? { competitorId } : {}),
+    body: JSON.stringify({
+      ...(competitorId ? { competitorId } : {}),
+      ...(brandId ? { brandId } : {}),
+    }),
   });
   invalidateApiCache('/api/v1/analytics/competitors');
   return result;
