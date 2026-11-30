@@ -35,6 +35,7 @@ export default function CompetitorsPage() {
   const ar = locale.startsWith('ar');
   const [brands, setBrands] = useState<ApiBrandListItem[]>([]);
   const [brandId, setBrandId] = useState('');
+  const [showBrandPicker, setShowBrandPicker] = useState(false);
   const [competitors, setCompetitors] = useState<Competitor[]>([]);
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,6 +59,7 @@ export default function CompetitorsPage() {
     from.setDate(from.getDate() - Number(period));
     return { from: from.toISOString(), to: to.toISOString() };
   }, [period]);
+  const selectedBrand = brands.find((brand) => brand.id === brandId);
 
   useEffect(() => {
     void listScopedBrands()
@@ -184,19 +186,42 @@ export default function CompetitorsPage() {
           </h1>
         </div>
         <div className="oma-pa-top__end">
-          <select
-            className="oma-pa-select oma-competitor-brand-select"
-            value={brandId}
-            onChange={(e) => setBrandId(e.target.value)}
-            aria-label={ar ? 'البراند' : 'Brand'}
-          >
-            <option value="">{ar ? 'اختر البراند' : 'Select brand'}</option>
-            {brands.map((brand) => (
-              <option key={brand.id} value={brand.id}>
-                {brand.name}
-              </option>
-            ))}
-          </select>
+          <div className="oma-competitor-picker">
+            <button
+              className="oma-competitor-picker__trigger"
+              type="button"
+              onClick={() => setShowBrandPicker((open) => !open)}
+              aria-expanded={showBrandPicker}
+              aria-haspopup="listbox"
+            >
+              <span className="oma-competitor-picker__eyebrow">{ar ? 'البراند' : 'Brand'}</span>
+              <strong>{selectedBrand?.name || (ar ? 'اختر البراند' : 'Select brand')}</strong>
+              <span className="oma-competitor-picker__chevron">⌄</span>
+            </button>
+            {showBrandPicker ? (
+              <div className="oma-competitor-picker__menu" role="listbox">
+                {brands.map((brand) => (
+                  <button
+                    className={brand.id === brandId ? 'is-selected' : ''}
+                    key={brand.id}
+                    type="button"
+                    role="option"
+                    aria-selected={brand.id === brandId}
+                    onClick={() => {
+                      setBrandId(brand.id);
+                      setShowBrandPicker(false);
+                    }}
+                  >
+                    <span className="oma-competitor-picker__avatar">
+                      {(brand.name || '?').slice(0, 1).toUpperCase()}
+                    </span>
+                    <span>{brand.name}</span>
+                    {brand.id === brandId ? <b>✓</b> : null}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
           <button
             className="oma-pa-btn"
             type="button"
@@ -206,7 +231,7 @@ export default function CompetitorsPage() {
             {syncing ? (ar ? 'جارٍ...' : 'Syncing...') : ar ? 'مزامنة الآن' : 'Sync now'}
           </button>
           <button
-            className="oma-pa-btn oma-pa-btn--primary"
+            className="oma-pa-btn"
             type="button"
             onClick={() => setShowAdd(true)}
             disabled={!brandId}
@@ -289,11 +314,7 @@ export default function CompetitorsPage() {
               : 'Add a public competitor account. Competitors never require OAuth, and unsupported metrics remain clearly unavailable.'}
           </p>
           <div className="oma-competitor-empty__actions">
-            <button
-              className="oma-pa-btn oma-pa-btn--primary"
-              type="button"
-              onClick={() => setShowAdd(true)}
-            >
+            <button className="oma-pa-btn" type="button" onClick={() => setShowAdd(true)}>
               {ar ? 'إضافة أول منافس' : 'Add your first competitor'}
             </button>
             <Link className="oma-pa-btn" href="/app/listening/competitors">
@@ -324,16 +345,28 @@ export default function CompetitorsPage() {
                     : 'Successful follower snapshots across the selected period.'}
                 </p>
               </div>
-              <select
-                className="oma-pa-select"
-                value={period}
-                onChange={(e) => setPeriod(e.target.value)}
+              <div
+                className="oma-competitor-period-picker"
+                role="tablist"
                 aria-label={ar ? 'الفترة الزمنية' : 'Time period'}
               >
-                <option value="7">{ar ? 'آخر 7 أيام' : 'Last 7 days'}</option>
-                <option value="30">{ar ? 'آخر 30 يومًا' : 'Last 30 days'}</option>
-                <option value="90">{ar ? 'آخر 90 يومًا' : 'Last 90 days'}</option>
-              </select>
+                {[
+                  ['7', ar ? '7 أيام' : '7 days'],
+                  ['30', ar ? '30 يومًا' : '30 days'],
+                  ['90', ar ? '90 يومًا' : '90 days'],
+                ].map(([value, label]) => (
+                  <button
+                    className={period === value ? 'is-active' : ''}
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={period === value}
+                    onClick={() => setPeriod(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
             {timeseries?.series.some((series) =>
               series.points.some((point) => point.value != null),
