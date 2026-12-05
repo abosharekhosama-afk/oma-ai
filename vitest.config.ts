@@ -29,6 +29,7 @@ export default defineConfig({
       '@oma/observability': path.resolve(__dirname, 'packages/observability/src/index.ts'),
       '@oma/i18n': path.resolve(__dirname, 'packages/i18n/src/index.ts'),
       '@oma/ui/controls': path.resolve(__dirname, 'packages/ui/src/controls.tsx'),
+      '@oma/ui/date-controls': path.resolve(__dirname, 'packages/ui/src/date-controls.tsx'),
       '@oma/ui': path.resolve(__dirname, 'packages/ui/src/index.ts'),
       '@oma/demo': path.resolve(__dirname, 'packages/demo/src/index.ts'),
     },

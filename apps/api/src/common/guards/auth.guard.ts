@@ -1,9 +1,22 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
-import { DomainError, hashSessionToken } from '@oma/domain';
+import { DomainError, hashSessionToken, type SystemRole } from '@oma/domain';
+import { createIdentityCache } from '../auth/identity-cache';
 import { getPrisma } from '@oma/db';
 import type { Request, Response } from 'express';
 import { ensureCsrfCookie, setSessionCookie } from '../../identity/session-cookie';
 import { applyBrandScope, resolveBrandAccess } from '../../brand/brand-access';
+
+type CachedSession = {
+  id: string;
+  userId: string;
+  activeTenantId: string | null;
+  revokedAt: Date | null;
+  expiresAt: Date;
+  lastSeenAt: Date;
+  user: { status: string; systemRole: SystemRole };
+};
+
+const sessionCache = createIdentityCache<CachedSession>();
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -19,35 +32,57 @@ export class AuthGuard implements CanActivate {
         'errors.unauthenticated',
       );
     const prisma = getPrisma();
-    const session = await prisma.session.findUnique({
-      where: { tokenHash: hashSessionToken(token) },
-      include: { user: true },
-    });
+    const tokenHash = hashSessionToken(token);
+    // Session + user + active-tenant membership are cached for a few seconds per token
+    // (cleared by any mutating request), so a page that fires 10 requests at once does not
+    // repeat the same 2–3 lookups 10 times.
+    let session = sessionCache.get(tokenHash);
+    if (!session) {
+      const row = await prisma.session.findUnique({
+        where: { tokenHash },
+        select: {
+          id: true,
+          userId: true,
+          activeTenantId: true,
+          revokedAt: true,
+          expiresAt: true,
+          lastSeenAt: true,
+          user: { select: { status: true, systemRole: true } },
+        },
+      });
+      if (row && row.activeTenantId) {
+        const membership = await prisma.membership.findFirst({
+          where: { tenantId: row.activeTenantId, userId: row.userId, status: 'ACTIVE' },
+          select: { id: true },
+        });
+        if (!membership) {
+          await prisma.session.updateMany({
+            where: { userId: row.userId, activeTenantId: row.activeTenantId, revokedAt: null },
+            data: { activeTenantId: null },
+          });
+          row.activeTenantId = null;
+        }
+      }
+      session = row ?? undefined;
+      if (session && !session.revokedAt && session.user.status === 'ACTIVE') {
+        sessionCache.set(tokenHash, session);
+      }
+    }
     if (
       !session ||
       session.revokedAt ||
       session.expiresAt < new Date() ||
       session.user.status !== 'ACTIVE'
     ) {
+      sessionCache.delete(tokenHash);
       throw new DomainError('UNAUTHENTICATED', 'Session invalid', 401, 'errors.unauthenticated');
     }
-    let activeTenantId = session.activeTenantId;
-    if (activeTenantId) {
-      const membership = await prisma.membership.findFirst({
-        where: { tenantId: activeTenantId, userId: session.userId, status: 'ACTIVE' },
-        select: { id: true },
-      });
-      if (!membership) {
-        await prisma.session.updateMany({
-          where: { userId: session.userId, activeTenantId, revokedAt: null },
-          data: { activeTenantId: null },
-        });
-        activeTenantId = null;
-      }
-    }
+    const activeTenantId = session.activeTenantId;
     // Throttle the lastSeenAt write: at most once per minute per session (was every request).
     if (Date.now() - session.lastSeenAt.getTime() > 60_000) {
-      await prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } });
+      const lastSeenAt = new Date();
+      await prisma.session.update({ where: { id: session.id }, data: { lastSeenAt } });
+      session.lastSeenAt = lastSeenAt;
     }
     const res = context.switchToHttp().getResponse<Response>();
     // Sliding session: once less than half the TTL is left, extend it and refresh the cookie so
@@ -57,6 +92,7 @@ export class AuthGuard implements CanActivate {
     if (res && typeof res.cookie === 'function' && expiresAt.getTime() - Date.now() < ttlMs / 2) {
       expiresAt = new Date(Date.now() + ttlMs);
       await prisma.session.update({ where: { id: session.id }, data: { expiresAt } });
+      session.expiresAt = expiresAt;
       setSessionCookie(res, token);
     }
     // Repair a missing CSRF cookie (older browsers kept the session cookie but dropped this one).

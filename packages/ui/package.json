@@ -6,7 +6,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./controls": "./src/controls.tsx"
+    "./controls": "./src/controls.tsx",
+    "./date-controls": "./src/date-controls.tsx"
   },
   "peerDependencies": {
     "react": "^19.0.0",

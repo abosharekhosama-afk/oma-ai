@@ -2,10 +2,10 @@ import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import { MOBILE_OPS_ATTR, MOBILE_OPS_VALUE } from '../lib/mobile-ops-flag';
 import { cookies, headers } from 'next/headers';
-import { resolveDir, resolveLocale, t, type Locale } from '@oma/i18n';
+import { getCatalog, resolveDir, resolveLocale, t, type Locale } from '@oma/i18n';
 import { publicSiteIndexable, resolvePublicSiteUrl } from '../lib/public-site';
 import { OmaAntdProvider } from '../components/ui/oma-antd-provider';
-import { LocaleProvider } from '../lib/locale-context';
+import { I18nCatalog, LocaleProvider } from '../lib/locale-context';
 import './globals.css';
 import '../styles/oma-fonts.css';
 import '../styles/ui-polish.css';
@@ -17,8 +17,15 @@ import '../styles/oma-workspace-surfaces.css';
 import '../styles/oma-shimmer-mobile.css';
 import '../styles/oma-mobile-feed-surfaces.css';
 import '../styles/oma-content-calendar-mobile.css';
+import '../styles/oma-list-virtualization.css';
 
 const siteUrl = resolvePublicSiteUrl();
+
+/**
+ * Run server rendering in Frankfurt (Vercel defaulted to iad1 / Washington): closer to the
+ * users and to the API, so every full page load saves a transatlantic round trip.
+ */
+export const preferredRegion = ['fra1'];
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
@@ -60,6 +67,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <a href="#main" className="oma-skip-link">
           {t(locale, 'shell.skip')}
         </a>
+        {/* Must stay before every client component: registers the browser's messages. */}
+        <I18nCatalog locale={locale} messages={getCatalog(locale)} />
         <OmaAntdProvider locale={locale}>
           <LocaleProvider locale={locale}>{children}</LocaleProvider>
         </OmaAntdProvider>

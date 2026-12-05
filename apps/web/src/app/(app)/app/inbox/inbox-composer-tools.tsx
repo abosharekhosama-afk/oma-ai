@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { PictureOutlined, SmileOutlined } from '../../../../components/ui/lucide-icons';
-import { MediaPickerDialog } from '../../../../components/content/media-picker';
+import { LazyMediaPickerDialog as MediaPickerDialog } from '../../../../components/content/lazy-media-picker';
 import type { MediaAsset } from '../../../../lib/workdrive-api';
 
 type Tr = (key: string) => string;

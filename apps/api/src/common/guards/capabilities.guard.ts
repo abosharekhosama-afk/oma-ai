@@ -9,6 +9,18 @@ import {
   type BrandAccess,
 } from '../../brand/brand-access';
 import type { Request } from 'express';
+import { createIdentityCache } from '../auth/identity-cache';
+
+function loadMembershipGrants(tenantId: string, userId: string) {
+  return getPrisma().membership.findMany({
+    where: tenantWhere(tenantId, { userId, status: 'ACTIVE' }),
+    include: { grants: { where: { revokedAt: null } } },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+const membershipGrantsCache =
+  createIdentityCache<Awaited<ReturnType<typeof loadMembershipGrants>>>();
 
 const routeRequirements: Record<string, string[]> = {
   'POST /api/v1/tenants/current/invitations': ['membership.invite'],
@@ -64,6 +76,7 @@ const routeRequirements: Record<string, string[]> = {
   'GET /api/v1/media/:assetId/view': ['brand.read'],
   'GET /api/v1/media/:assetId/stream': ['brand.read'],
   'GET /api/v1/home': ['brand.read'],
+  'GET /api/v1/home/brands': ['brand.read'],
   'GET /api/v1/activity': ['brand.read'],
   'GET /api/v1/notifications': ['notification.read'],
   'GET /api/v1/notifications/unread-count': ['notification.read'],
@@ -830,14 +843,14 @@ export class CapabilitiesGuard implements CanActivate {
         'errors.tenant_required',
       );
 
-    const prisma = getPrisma();
     // A user may hold more than one ACTIVE membership row in a tenant, so the
     // effective capability set is the union across those rows.
-    const memberships = await prisma.membership.findMany({
-      where: tenantWhere(req.oma.tenantId, { userId: req.oma.userId, status: 'ACTIVE' }),
-      include: { grants: { where: { revokedAt: null } } },
-      orderBy: { createdAt: 'asc' },
-    });
+    const tenantId = req.oma.tenantId;
+    const userId = req.oma.userId;
+    // Cached for a few seconds per tenant+user (see identity-cache).
+    const memberships = await membershipGrantsCache.getOrLoad(`${tenantId}:${userId}`, () =>
+      loadMembershipGrants(tenantId, userId),
+    );
     const primary = memberships[0];
     if (!primary)
       throw new DomainError(

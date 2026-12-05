@@ -1,4 +1,4 @@
-import { api, friendlyApiMessage } from './api';
+import { api, friendlyApiMessage, isAbortError } from './api';
 
 export function newIdempotencyKey(prefix: string): string {
   return `${prefix}:${crypto.randomUUID()}`;
@@ -20,6 +20,9 @@ export function getApiError(err: unknown): {
   code?: string;
   details?: unknown[];
 } {
+  // A request cancelled on purpose (superseded / unmounted) is not an error: an empty message
+  // keeps `setError(getApiError(err).message)` call sites from showing anything.
+  if (isAbortError(err)) return { message: '', code: 'ABORTED' };
   if (err instanceof Error) {
     const e = err as Error & {
       status?: number;

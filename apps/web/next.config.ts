@@ -3,6 +3,15 @@ import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
 import fs from 'node:fs';
 import path from 'node:path';
 
+type BundleCompilation = {
+  chunks: Iterable<{ files: Set<string> }>;
+  chunkGraph: {
+    getChunkModulesIterable: (
+      c: unknown,
+    ) => Iterable<{ identifier: () => string; size: () => number }>;
+  };
+};
+
 const api = process.env.API_PUBLIC_URL ?? 'http://127.0.0.1:3001';
 
 /**
@@ -53,6 +62,41 @@ const nextConfig = (phase: string): NextConfig => {
     },
     typescript: {
       ignoreBuildErrors: true,
+    },
+
+    webpack(config, { isServer }) {
+      if (!isServer) {
+        // Browser bundles get the catalog-less i18n build: the root layout sends only the
+        // active locale's messages instead of shipping both JSON catalogs in a shared chunk.
+        config.resolve.alias = {
+          ...config.resolve.alias,
+          '@oma/i18n$': path.join(__dirname, '../../packages/i18n/src/client.ts'),
+        };
+      }
+      if (!isServer && process.env.OMA_BUNDLE_STATS === '1') {
+        // Local bundle audit: writes chunk -> module sizes to .next/chunk-modules.json.
+        config.plugins.push({
+          apply(compiler: {
+            hooks: { emit: { tap: (n: string, f: (c: BundleCompilation) => void) => void } };
+          }) {
+            compiler.hooks.emit.tap('OmaBundleStats', (compilation) => {
+              const out: Record<string, Array<[string, number]>> = {};
+              for (const chunk of compilation.chunks) {
+                const mods: Array<[string, number]> = [];
+                for (const m of compilation.chunkGraph.getChunkModulesIterable(chunk)) {
+                  mods.push([String(m.identifier()).split('!').pop() ?? '', m.size()]);
+                }
+                out[[...chunk.files].join(',')] = mods.sort((x, y) => y[1] - x[1]).slice(0, 60);
+              }
+              fs.writeFileSync(
+                path.join(__dirname, '.next/chunk-modules.json'),
+                JSON.stringify(out),
+              );
+            });
+          },
+        });
+      }
+      return config;
     },
 
     async rewrites() {

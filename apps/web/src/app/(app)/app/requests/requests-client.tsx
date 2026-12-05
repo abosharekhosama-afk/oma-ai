@@ -7,14 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { DemoGraph } from '@oma/demo';
-import {
-  Button,
-  DatePicker,
-  Drawer as AntDrawer,
-  Input,
-  OmaSelect,
-  TextArea,
-} from '@oma/ui/controls';
+import { Button, Drawer as AntDrawer, Input, OmaSelect, TextArea } from '@oma/ui/controls';
+import { DatePicker } from '../../../../components/ui/lazy-date-picker';
 import { ShellIcon } from '../../../../components/shell/shell-icons';
 import { OmaIconAction } from '../../../../components/ui/oma-icon-action';
 import dayjs from 'dayjs';

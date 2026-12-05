@@ -16,6 +16,7 @@ import {
   type AppNotification,
 } from '../../lib/notifications-api';
 import { getApiError } from '../../lib/brand-api';
+import { setVisibleInterval } from '../../lib/use-request-signal';
 
 export type NotificationCategory =
   'approvals' | 'publishing' | 'feedback' | 'tasks' | 'workspace' | 'listening' | 'inbox';
@@ -309,18 +310,16 @@ export function NotificationsBell() {
       setItems([]);
     }
   }, []);
-  useEffect(() => {
-    if (open) void load();
-  }, [open, load]);
+  // One load on mount and whenever the panel opens/closes (this used to fire twice on open),
+  // then a background refresh that pauses while the tab is hidden.
   useEffect(() => {
     void load();
-    const id = window.setInterval(
+    return setVisibleInterval(
       () => {
         void load();
       },
       open ? 15_000 : 60_000,
     );
-    return () => window.clearInterval(id);
   }, [load, open]);
   async function markRead(id: string) {
     try {

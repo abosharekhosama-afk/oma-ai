@@ -139,6 +139,93 @@ export function summarizeBrands(
   });
 }
 
+/**
+ * Sidebar/Home brand cards: live brands, their connected pages and per-brand counts. Counts are
+ * grouped in the database instead of loading every content item of the tenant. Also served on
+ * its own (`GET /api/v1/home/brands`) so the app shell does not build the whole Home payload
+ * on every page load just to list brands.
+ */
+export async function loadBrandSummaries(tenantId: string, now = new Date()) {
+  const prisma = getPrisma();
+  const weekEnd = new Date(now.getTime() + 7 * DAY);
+  const live = { archivedAt: null };
+  const liveBrands = await prisma.brandWorkspace.findMany({
+    where: tenantWhere(tenantId, { ...live, deletedAt: null }),
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, name: true, logoUrl: true },
+  });
+  if (liveBrands.length === 0) return [];
+  const [socialPages, channelRows, pendingRows, weekRows] = await Promise.all([
+    prisma.socialPage.findMany({
+      where: {
+        tenantId,
+        brandId: { in: liveBrands.map((b) => b.id) },
+        status: { not: 'DISCONNECTED' },
+      },
+      select: { brandId: true, network: true, name: true, avatarUrl: true, status: true },
+      orderBy: [{ network: 'asc' }],
+    }),
+    prisma.contentItem.groupBy({
+      by: ['brandId', 'channel'],
+      where: tenantWhere(tenantId, live),
+    }),
+    prisma.contentItem.groupBy({
+      by: ['brandId'],
+      where: tenantWhere(tenantId, { ...live, approvalState: { in: [...PENDING_APPROVAL] } }),
+      _count: { _all: true },
+    }),
+    prisma.contentItem.groupBy({
+      by: ['brandId'],
+      where: tenantWhere(tenantId, {
+        ...live,
+        scheduleState: 'SCHEDULED',
+        scheduledAt: { gte: now, lt: weekEnd },
+      }),
+      _count: { _all: true },
+    }),
+  ]);
+  return summarizeBrandAggregates(liveBrands, {
+    pages: socialPages,
+    channels: channelRows,
+    awaiting: pendingRows,
+    scheduledThisWeek: weekRows,
+  });
+}
+
+/** Same output as {@link summarizeBrands}, from database aggregates. */
+export function summarizeBrandAggregates(
+  brands: Array<{ id: string; name: string; logoUrl?: string | null }>,
+  agg: {
+    pages: BrandSocialPage[];
+    channels: Array<{ brandId: string; channel: string }>;
+    awaiting: Array<{ brandId: string; _count: { _all: number } }>;
+    scheduledThisWeek: Array<{ brandId: string; _count: { _all: number } }>;
+  },
+) {
+  const awaiting = new Map(agg.awaiting.map((r) => [r.brandId, r._count._all]));
+  const week = new Map(agg.scheduledThisWeek.map((r) => [r.brandId, r._count._all]));
+  return brands.map((b) => ({
+    id: b.id,
+    name: b.name,
+    logo_url: b.logoUrl ?? null,
+    social_pages: agg.pages
+      .filter((p) => p.brandId === b.id)
+      .map((p) => ({
+        network: p.network.toLowerCase(),
+        name: p.name,
+        avatar_url: p.avatarUrl,
+        status: p.status,
+      })),
+    channels: [
+      ...new Set(
+        agg.channels.filter((r) => r.brandId === b.id).map((r) => r.channel.toLowerCase()),
+      ),
+    ].sort(),
+    awaiting_approval: awaiting.get(b.id) ?? 0,
+    scheduled_this_week: week.get(b.id) ?? 0,
+  }));
+}
+
 /** Real, tenant-scoped command-center payload for Home. */
 export async function buildHome(
   tenantId: string,
@@ -297,33 +384,9 @@ export async function buildHome(
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(todayKey, i));
   const dayStart = zonedMidnight(todayKey, weekTz);
   const stripEnd = zonedMidnight(addDays(todayKey, 7), weekTz);
-  const liveBrands = await prisma.brandWorkspace.findMany({
-    where: tenantWhere(tenantId, { ...live, deletedAt: null }),
-    orderBy: { createdAt: 'asc' },
-    select: { id: true, name: true, logoUrl: true },
-  });
-  const socialPages = liveBrands.length
-    ? await prisma.socialPage.findMany({
-        where: {
-          tenantId,
-          brandId: { in: liveBrands.map((b) => b.id) },
-          status: { not: 'DISCONNECTED' },
-        },
-        select: { brandId: true, network: true, name: true, avatarUrl: true, status: true },
-        orderBy: [{ network: 'asc' }],
-      })
-    : [];
-  const [brandItems, pendingItems, weekItems] = await Promise.all([
-    prisma.contentItem.findMany({
-      where: tenantWhere(tenantId, live),
-      select: {
-        brandId: true,
-        channel: true,
-        approvalState: true,
-        scheduleState: true,
-        scheduledAt: true,
-      },
-    }),
+  const [brandSummaries, pendingItems, weekItems] = await Promise.all([
+    // Aggregated in the database (was: every live content item of the tenant, unbounded).
+    loadBrandSummaries(tenantId, now),
     opts.canApprove === false
       ? Promise.resolve([])
       : prisma.contentItem.findMany({
@@ -442,7 +505,7 @@ export async function buildHome(
         brand: brandName.get(c.brandId) ?? null,
         href: `/app/content?item=${encodeURIComponent(c.id)}`,
       })),
-      brand_summaries: summarizeBrands(liveBrands, brandItems, now, weekEnd, socialPages),
+      brand_summaries: brandSummaries,
       awaiting_me: awaiting.map((c) => ({
         id: c.id,
         title: copy(c.titleEn, c.titleAr),

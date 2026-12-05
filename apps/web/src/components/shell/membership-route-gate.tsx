@@ -24,6 +24,11 @@ export function MembershipRouteGate({ children }: { children: React.ReactNode })
   // sessionStorage in useState caused React #418 across every /app page).
   // Soft navigations still skip the long skeleton via the effect short-circuit below.
   const [ready, setReady] = useState(false);
+  // After hydration the page mounts hidden behind the skeleton, so its code and data requests
+  // run in parallel with the session check instead of waiting for it (one round trip less on
+  // every full page load). SSR output is unchanged: the server only renders the skeleton.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -109,18 +114,30 @@ export function MembershipRouteGate({ children }: { children: React.ReactNode })
     };
   }, [pathname, router]);
 
-  if (!ready) {
-    // Screens with their own shimmer render it in the real page geometry (no extra inset), so
-    // it continues seamlessly into the page's chunk/data shimmer — never two different skeletons.
-    const screen = screenShimmerFor(pathname);
-    return (
-      <div
-        className={screen ? 'oma-route-skeleton oma-route-skeleton--screen' : 'oma-route-skeleton'}
-        data-testid="route-skeleton"
-      >
-        {screen ?? <PageSkeleton rows={6} />}
-      </div>
-    );
-  }
-  return children;
+  // Screens with their own shimmer render it in the real page geometry (no extra inset), so
+  // it continues seamlessly into the page's chunk/data shimmer — never two different skeletons.
+  const screen = ready ? null : screenShimmerFor(pathname);
+  return (
+    <>
+      {ready ? null : (
+        <div
+          className={
+            screen ? 'oma-route-skeleton oma-route-skeleton--screen' : 'oma-route-skeleton'
+          }
+          data-testid="route-skeleton"
+        >
+          {screen ?? <PageSkeleton rows={6} />}
+        </div>
+      )}
+      {mounted || ready ? (
+        <div
+          data-route-gate=""
+          style={ready ? { display: 'contents' } : { display: 'none' }}
+          aria-hidden={ready ? undefined : true}
+        >
+          {children}
+        </div>
+      ) : null}
+    </>
+  );
 }

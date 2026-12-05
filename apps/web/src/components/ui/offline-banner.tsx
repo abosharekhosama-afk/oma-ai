@@ -45,6 +45,10 @@ export function OfflineBanner() {
         setBackOnline(false);
         return;
       }
+      // Only a real offline -> online transition drops the GET cache. Running this on mount
+      // wiped the cache and the in-flight map on every page load, so every request the shell
+      // had already started was sent a second time.
+      if (!wasOffline.current) return;
       invalidateApiCache('/api/v1/');
       emitNetworkRecovered();
       showBackOnline();

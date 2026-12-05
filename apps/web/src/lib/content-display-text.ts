@@ -1,4 +1,4 @@
-import { isRawId } from './demo/stage3-content';
+import { isRawId } from './demo/stage3-labels';
 import type { DemoLocaleCopy } from './demo/use-demo-api';
 
 /** Prefer active locale, then the other; never surface raw ids as copy. */

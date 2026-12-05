@@ -1,9 +1,11 @@
+import { IdentityCacheMiddleware } from './common/middleware/identity-cache.middleware';
 import { SocialController } from './social/social.controller';
 import { MediaController, WorkDriveController } from './media/media.controller';
 import { WorkDriveWebhookController } from './media/workdrive-webhook.controller';
 import { BrandScopeMiddleware } from './common/middleware/brand-scope.middleware';
 import { PlatformAdminSupportMiddleware } from './common/middleware/platform-admin-support.middleware';
 import { ActivityController, HomeController } from './home/home.controller';
+import { HomeBrandsController } from './home/home-brands.controller';
 import { WorkspaceSettingsController } from './workspace/workspace-settings.controller';
 import { PublishQueuesController } from './workspace/publish-queues.controller';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
@@ -91,6 +93,7 @@ import { SupportController } from './platform/support.controller';
     WorkspaceSettingsController,
     PublishQueuesController,
     HomeController,
+    HomeBrandsController,
     ActivityController,
     SocialController,
     WorkDriveController,
@@ -117,7 +120,12 @@ import { SupportController } from './platform/support.controller';
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
-      .apply(CorrelationMiddleware, BrandScopeMiddleware, PlatformAdminSupportMiddleware)
+      .apply(
+        CorrelationMiddleware,
+        IdentityCacheMiddleware,
+        BrandScopeMiddleware,
+        PlatformAdminSupportMiddleware,
+      )
       .forRoutes('*');
   }
 }

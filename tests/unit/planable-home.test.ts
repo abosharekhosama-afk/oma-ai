@@ -286,3 +286,55 @@ describe('home source guards', () => {
     expect(css).not.toMatch(/margin-left|margin-right|padding-left|padding-right|\bleft:|\bright:/);
   });
 });
+
+describe('home API: brand summaries from aggregates', () => {
+  it('matches summarizeBrands for the same data', async () => {
+    const { summarizeBrandAggregates } = await import('../../apps/api/src/home/home.service');
+    const out = summarizeBrandAggregates(
+      [
+        { id: 'b1', name: 'Velvet', logoUrl: null },
+        { id: 'b2', name: 'Empty' },
+      ],
+      {
+        pages: [
+          {
+            brandId: 'b1',
+            network: 'INSTAGRAM',
+            name: 'velvet',
+            avatarUrl: null,
+            status: 'CONNECTED',
+          },
+        ],
+        channels: [
+          { brandId: 'b1', channel: 'Instagram' },
+          { brandId: 'b1', channel: 'facebook' },
+          { brandId: 'b1', channel: 'instagram' },
+        ],
+        awaiting: [{ brandId: 'b1', _count: { _all: 3 } }],
+        scheduledThisWeek: [{ brandId: 'b1', _count: { _all: 2 } }],
+      },
+    );
+    expect(out).toEqual([
+      {
+        id: 'b1',
+        name: 'Velvet',
+        logo_url: null,
+        social_pages: [
+          { network: 'instagram', name: 'velvet', avatar_url: null, status: 'CONNECTED' },
+        ],
+        channels: ['facebook', 'instagram'],
+        awaiting_approval: 3,
+        scheduled_this_week: 2,
+      },
+      {
+        id: 'b2',
+        name: 'Empty',
+        logo_url: null,
+        social_pages: [],
+        channels: [],
+        awaiting_approval: 0,
+        scheduled_this_week: 0,
+      },
+    ]);
+  });
+});

@@ -23,6 +23,8 @@ import {
   type InboxStats,
 } from '../../../../lib/inbox-api';
 import { proposeInboxReply } from '../../../../lib/content-ai';
+import { isAbortError, runWithSignal } from '../../../../lib/api';
+import { setVisibleInterval, useRequestSignal } from '../../../../lib/use-request-signal';
 import { useLocale, useT } from '../../../../lib/use-locale';
 import type { MediaAsset } from '../../../../lib/workdrive-api';
 import { resolveActiveBrand, useActiveBrandId } from '../../../../lib/active-brand';
@@ -204,6 +206,9 @@ export function InboxClient({ mode }: { mode: InboxMode }) {
       .catch(() => undefined);
   }, [activeBrandId]);
 
+  const nextListSignal = useRequestSignal();
+  const nextDetailSignal = useRequestSignal();
+
   const listTitle =
     mode === 'dms'
       ? t('inbox.directMessages') || 'Direct messages'
@@ -211,20 +216,24 @@ export function InboxClient({ mode }: { mode: InboxMode }) {
 
   const loadList = useCallback(
     async (opts?: { silent?: boolean }) => {
+      // A newer list load (filter, tab, brand, search or poll) supersedes the pending one.
+      const signal = nextListSignal();
       if (!opts?.silent) setLoading(true);
       setError(null);
       try {
-        const [res, stats] = await Promise.all([
-          listInboxConversations({
-            category: mode,
-            limit: 100,
-            brandId: activeBrandId || undefined,
-            q: debouncedQ || undefined,
-            platform: platformFilter === 'all' ? undefined : platformFilter,
-            unanswered: unansweredOnly || undefined,
-          }),
-          getInboxStats(activeBrandId).catch(() => null),
-        ]);
+        const [res, stats] = await runWithSignal(signal, () =>
+          Promise.all([
+            listInboxConversations({
+              category: mode,
+              limit: 100,
+              brandId: activeBrandId || undefined,
+              q: debouncedQ || undefined,
+              platform: platformFilter === 'all' ? undefined : platformFilter,
+              unanswered: unansweredOnly || undefined,
+            }),
+            getInboxStats(activeBrandId).catch(() => null),
+          ]),
+        );
         if (stats) setStatusCounts(stats);
         const filtered = filterByStatusTab(res.items, statusTab);
         setItems(filtered);
@@ -234,11 +243,12 @@ export function InboxClient({ mode }: { mode: InboxMode }) {
           return filtered[0]?.id ?? null;
         });
       } catch (e) {
+        if (isAbortError(e)) return;
         setError(e instanceof Error ? e.message : 'Failed to load inbox');
         setItems([]);
         setSelectedId(null);
       } finally {
-        if (!opts?.silent) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     },
     [
@@ -249,24 +259,31 @@ export function InboxClient({ mode }: { mode: InboxMode }) {
       platformFilter,
       unansweredOnly,
       conversationFromUrl,
+      nextListSignal,
     ],
   );
 
-  const loadDetail = useCallback(async (id: string, opts?: { silent?: boolean }) => {
-    if (!opts?.silent) setDetailLoading(true);
-    try {
-      const d = await getInboxConversation(id);
-      setDetail(d);
-      setItems((prev) =>
-        prev.map((it) => (it.id === id ? { ...it, unreadCount: 0, status: d.status } : it)),
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load conversation');
-      setDetail(null);
-    } finally {
-      if (!opts?.silent) setDetailLoading(false);
-    }
-  }, []);
+  const loadDetail = useCallback(
+    async (id: string, opts?: { silent?: boolean }) => {
+      // Opening another conversation cancels the previous conversation's request.
+      const signal = nextDetailSignal();
+      if (!opts?.silent) setDetailLoading(true);
+      try {
+        const d = await runWithSignal(signal, () => getInboxConversation(id));
+        setDetail(d);
+        setItems((prev) =>
+          prev.map((it) => (it.id === id ? { ...it, unreadCount: 0, status: d.status } : it)),
+        );
+      } catch (e) {
+        if (isAbortError(e)) return;
+        setError(e instanceof Error ? e.message : 'Failed to load conversation');
+        setDetail(null);
+      } finally {
+        if (!signal.aborted) setDetailLoading(false);
+      }
+    },
+    [nextDetailSignal],
+  );
 
   const runSync = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -291,13 +308,15 @@ export function InboxClient({ mode }: { mode: InboxMode }) {
     void loadList();
   }, [loadList]);
 
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      void loadList({ silent: true });
-      if (selectedId) void loadDetail(selectedId, { silent: true });
-    }, 15_000);
-    return () => window.clearInterval(id);
-  }, [loadList, loadDetail, selectedId]);
+  useEffect(
+    () =>
+      // Background refresh only while the tab is visible (hidden tabs make no requests).
+      setVisibleInterval(() => {
+        void loadList({ silent: true });
+        if (selectedId) void loadDetail(selectedId, { silent: true });
+      }, 15_000),
+    [loadList, loadDetail, selectedId],
+  );
 
   useEffect(() => {
     if (conversationFromUrl) setSelectedId(conversationFromUrl);
