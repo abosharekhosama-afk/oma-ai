@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, invalidateApiCache } from './api';
 
 export type ActivityItem = {
   id: string;
@@ -20,75 +20,65 @@ export type ActivityItem = {
   } | null;
 };
 
-let cache: { at: number; data: { items: ActivityItem[]; next_cursor: string | null } } | null =
-  null;
-let inflight: Promise<{ items: ActivityItem[]; next_cursor: string | null }> | null = null;
-const CACHE_MS = 12_000;
+export type ActivityCategory = ActivityItem['category'];
+export type ActivityPage = { items: ActivityItem[]; next_cursor: string | null };
 
+/** Page size for the feed: small enough to render instantly, large enough to fill a tall screen. */
+export const ACTIVITY_PAGE_SIZE = 30;
+
+/** Drop the cached first pages (used by the refresh button so it never returns stale data). */
+export function invalidateActivityCache() {
+  invalidateApiCache('/api/v1/activity');
+  invalidateApiCache('/api/v1/audit-events');
+}
+
+/**
+ * One page of the feed. The category filter and the cursor are applied by the server (keyset
+ * pagination), so the client never downloads rows it does not show. GET caching and in-flight
+ * de-duplication come from `api()`.
+ */
 export async function listActivity(params?: {
   limit?: number;
-  cursor?: string;
-}): Promise<{ items: ActivityItem[]; next_cursor: string | null }> {
-  const useCache = !params?.cursor;
-  if (useCache && cache && Date.now() - cache.at < CACHE_MS) return cache.data;
-  if (useCache && inflight) return inflight;
-
+  cursor?: string | null;
+  category?: ActivityCategory | null;
+}): Promise<ActivityPage> {
   const qs = new URLSearchParams();
-  if (params?.limit) qs.set('limit', String(params.limit));
+  qs.set('limit', String(params?.limit ?? ACTIVITY_PAGE_SIZE));
   if (params?.cursor) qs.set('cursor', params.cursor);
-  const q = qs.toString() ? `?${qs}` : '';
+  if (params?.category) qs.set('category', params.category);
+  const q = `?${qs}`;
 
-  const run = async () => {
-    // Prefer human-readable endpoint
-    try {
-      const res = await api<{ items: ActivityItem[]; next_cursor: string | null }>(
-        `/api/v1/activity${q}`,
-      );
-      const mapped = {
-        items: res.items || [],
-        next_cursor: res.next_cursor ?? null,
-      };
-      if (useCache) cache = { at: Date.now(), data: mapped };
-      return mapped;
-    } catch (err: unknown) {
-      const status = (err as { status?: number })?.status;
-      if (status === 429) throw err;
-      // Fallback: feed then minimal client map (still hide raw IDs as best-effort)
-      const res = await api<{
-        items: Array<{
-          id: string;
-          occurredAt: string;
-          action: string;
-          actorUserId?: string | null;
-          actorType?: string;
-          targetType?: string | null;
-          afterRef?: string | null;
-        }>;
-        next_cursor: string | null;
-      }>(`/api/v1/audit-events/feed${q}`);
-      const mapped = {
-        items: (res.items || []).map((e) => ({
-          id: e.id,
-          at: e.occurredAt,
-          action: e.action,
-          category: 'other' as const,
-          title: e.action.replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-          summary: e.targetType ? `${e.action} · ${e.targetType}` : e.action,
-          actor_name: e.actorType === 'SYSTEM' ? 'System' : 'A teammate',
-          actor_email: null,
-        })),
-        next_cursor: res.next_cursor ?? null,
-      };
-      if (useCache) cache = { at: Date.now(), data: mapped };
-      return mapped;
-    }
-  };
-
-  if (useCache) {
-    inflight = run().finally(() => {
-      inflight = null;
-    });
-    return inflight;
+  try {
+    const res = await api<ActivityPage>(`/api/v1/activity${q}`);
+    return { items: res.items || [], next_cursor: res.next_cursor ?? null };
+  } catch (err: unknown) {
+    const status = (err as { status?: number })?.status;
+    if (status === 429) throw err;
+    // Fallback: raw audit feed with a minimal client mapping (still hides raw IDs).
+    const res = await api<{
+      items: Array<{
+        id: string;
+        occurredAt: string;
+        action: string;
+        actorUserId?: string | null;
+        actorType?: string;
+        targetType?: string | null;
+        afterRef?: string | null;
+      }>;
+      next_cursor: string | null;
+    }>(`/api/v1/audit-events/feed${q}`);
+    return {
+      items: (res.items || []).map((e) => ({
+        id: e.id,
+        at: e.occurredAt,
+        action: e.action,
+        category: 'other' as const,
+        title: e.action.replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+        summary: e.targetType ? `${e.action} · ${e.targetType}` : e.action,
+        actor_name: e.actorType === 'SYSTEM' ? 'System' : 'A teammate',
+        actor_email: null,
+      })),
+      next_cursor: res.next_cursor ?? null,
+    };
   }
-  return run();
 }

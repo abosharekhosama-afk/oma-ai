@@ -5,6 +5,15 @@ import { RequireCapabilities } from '../common/decorators/require-capabilities.d
 import { getPrisma, tenantWhere } from '@oma/db';
 import { DomainError } from '@oma/domain';
 import type { Request } from 'express';
+import {
+  ACTIVITY_DEFAULT_LIMIT,
+  categoryForAction,
+  categoryWhere,
+  clampActivityLimit,
+  decodeActivityCursor,
+  encodeActivityCursor,
+  keysetWhere,
+} from './activity-pagination';
 
 const ACTION_LABELS: Record<string, string> = {
   'capability.assigned': 'Permissions updated',
@@ -66,22 +75,6 @@ function humanizeCaps(raw?: string | null): string | null {
   return `${unique.slice(0, 4).join(', ')} +${unique.length - 4} more`;
 }
 
-function categoryFor(action: string): string {
-  const a = action.toLowerCase();
-  if (a.includes('membership') || a.includes('invite') || a.includes('capability'))
-    return 'members';
-  if (a.includes('approv') || a.includes('review')) return 'approvals';
-  if (
-    a.includes('content') ||
-    a.includes('post') ||
-    a.includes('campaign') ||
-    a.includes('publish')
-  )
-    return 'content';
-  if (a.includes('setting') || a.includes('preference') || a.includes('tenant')) return 'settings';
-  return 'other';
-}
-
 @Controller('api/v1/audit-events')
 export class AuditController {
   @Get()
@@ -95,20 +88,20 @@ export class AuditController {
         409,
         'errors.tenant_required',
       );
-    const take = Math.min(Number(limit) || 25, 100);
-    const rows = await getPrisma().auditEvent.findMany({
-      where: tenantWhere(req.oma.tenantId, cursor ? { id: { lt: cursor } } : {}),
-      orderBy: { occurredAt: 'desc' },
-      take,
-    });
-    return { items: rows, next_cursor: rows.at(-1)?.id ?? null };
+    const { rows, nextCursor } = await this.page(req.oma.tenantId, cursor, limit);
+    return { items: rows, next_cursor: nextCursor };
   }
 
   /** Activity feed for any authenticated tenant member. */
   @Get('feed')
   @UseGuards(AuthGuard)
-  async feed(@Req() req: Request, @Query('cursor') cursor?: string, @Query('limit') limit = '25') {
-    return this.activity(req, cursor, limit);
+  async feed(
+    @Req() req: Request,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit = String(ACTIVITY_DEFAULT_LIMIT),
+    @Query('category') category?: string,
+  ) {
+    return this.activity(req, cursor, limit, category);
   }
 
   /**
@@ -120,7 +113,8 @@ export class AuditController {
   async activity(
     @Req() req: Request,
     @Query('cursor') cursor?: string,
-    @Query('limit') limit = '25',
+    @Query('limit') limit = String(ACTIVITY_DEFAULT_LIMIT),
+    @Query('category') category?: string,
   ) {
     if (!req.oma?.tenantId)
       throw new DomainError(
@@ -129,13 +123,8 @@ export class AuditController {
         409,
         'errors.tenant_required',
       );
-    const take = Math.min(Number(limit) || 25, 100);
     const prisma = getPrisma();
-    const rows = await prisma.auditEvent.findMany({
-      where: tenantWhere(req.oma.tenantId, cursor ? { id: { lt: cursor } } : {}),
-      orderBy: { occurredAt: 'desc' },
-      take,
-    });
+    const { rows, nextCursor } = await this.page(req.oma.tenantId, cursor, limit, category);
 
     const actorIds = [
       ...new Set(rows.map((r) => r.actorUserId).filter((id): id is string => Boolean(id))),
@@ -205,7 +194,7 @@ export class AuditController {
         id: r.id,
         at: r.occurredAt,
         action: r.action,
-        category: categoryFor(r.action),
+        category: categoryForAction(r.action),
         title,
         summary,
         actor_name: actorName,
@@ -219,7 +208,41 @@ export class AuditController {
       };
     });
 
-    return { items, next_cursor: rows.at(-1)?.id ?? null };
+    return { items, next_cursor: nextCursor, has_more: nextCursor !== null };
+  }
+
+  /**
+   * One keyset page of audit events (newest first). Fetches `limit + 1` rows so the cursor is only
+   * returned when another page really exists; the category filter runs in SQL, so a filtered page
+   * is always full instead of being thinned out after the fact.
+   */
+  private async page(tenantId: string, cursor?: string, limit?: unknown, category?: string) {
+    const take = clampActivityLimit(limit);
+    const prisma = getPrisma();
+    const and: Record<string, unknown>[] = [];
+    const decoded = decodeActivityCursor(cursor);
+    if (decoded) {
+      if ('legacyId' in decoded) {
+        const anchor = await prisma.auditEvent.findFirst({
+          where: tenantWhere(tenantId, { id: decoded.legacyId }),
+          select: { id: true, occurredAt: true },
+        });
+        if (anchor) and.push(keysetWhere({ at: anchor.occurredAt, id: anchor.id }));
+      } else {
+        and.push(keysetWhere(decoded));
+      }
+    }
+    const cat = categoryWhere(category);
+    if (cat) and.push(cat);
+    const fetched = await prisma.auditEvent.findMany({
+      where: tenantWhere(tenantId, and.length ? { AND: and } : {}),
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+      take: take + 1,
+    });
+    const hasMore = fetched.length > take;
+    const rows = hasMore ? fetched.slice(0, take) : fetched;
+    const last = rows.at(-1);
+    return { rows, nextCursor: hasMore && last ? encodeActivityCursor(last) : null };
   }
 }
 
@@ -231,6 +254,10 @@ type ActivityTarget = {
   snippet?: { en: string; ar: string } | null;
   snippet_kind?: 'caption' | 'comment' | null;
 };
+
+/** Only real URLs/paths ship in the feed; inline `data:` blobs would bloat every page by MBs. */
+const safeThumb = (u: string | null | undefined): u is string =>
+  !!u && u.length < 2048 && /^(https?:|\/)/.test(u);
 
 const clip = (v: string | null | undefined, n = 140) => {
   const t = (v ?? '')
@@ -324,8 +351,11 @@ async function resolveActivityTargets(
       type: 'content',
       name: { en: c.titleEn, ar: c.titleAr || c.titleEn },
       href: `/app/content?item=${encodeURIComponent(c.id)}`,
-      thumbnail_url:
-        c.previewAssetUrl ?? (c.previewAssetId ? `/api/v1/media/${c.previewAssetId}/view` : null),
+      thumbnail_url: safeThumb(c.previewAssetUrl)
+        ? c.previewAssetUrl
+        : c.previewAssetId
+          ? `/api/v1/media/${c.previewAssetId}/view`
+          : null,
       snippet: snippet
         ? { en: clip(c.captionEn) || snippet, ar: clip(c.captionAr) || snippet }
         : null,
@@ -366,12 +396,12 @@ async function resolveActivityTargets(
       type: 'deliverable',
       name: { en: d.titleEn, ar: d.titleAr || d.titleEn },
       href: `/app/deliverables/${encodeURIComponent(d.id)}`,
-      thumbnail_url: d.assetUrl && /^(https?:|\/)/.test(d.assetUrl) ? d.assetUrl : null,
+      thumbnail_url: safeThumb(d.assetUrl) ? d.assetUrl : null,
     });
   for (const v of versions) {
     const d = out.get(`WorkDeliverable:${v.deliverableId}`);
     if (!d) continue;
-    const thumb = v.assetUrl && /^(https?:|\/)/.test(v.assetUrl) ? v.assetUrl : d.thumbnail_url;
+    const thumb = safeThumb(v.assetUrl) ? v.assetUrl : d.thumbnail_url;
     out.set(`WorkDeliverableVersion:${v.id}`, { ...d, thumbnail_url: thumb ?? null });
   }
   for (const b of brands)

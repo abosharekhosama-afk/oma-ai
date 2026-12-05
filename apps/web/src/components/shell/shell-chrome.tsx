@@ -411,7 +411,8 @@ export function ShellChrome({ children }: { children: ReactNode }) {
       const el =
         node instanceof Element ? node : node === document ? document.documentElement : null;
       if (!el) return;
-      el.setAttribute('data-scrolling', 'true');
+      // Capture-phase listener fires for every scroll event: only touch the DOM on the first one.
+      if (el.getAttribute('data-scrolling') !== 'true') el.setAttribute('data-scrolling', 'true');
       const previous = timers.get(el);
       if (previous) window.clearTimeout(previous);
       timers.set(

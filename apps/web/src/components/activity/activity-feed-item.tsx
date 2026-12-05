@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import type { ActivityItem } from '../../lib/activity-api';
-import { MediaSurface } from '../content/media-surface';
+import { kindFromUrl, mediaIdFromUrl } from '../content/media-surface';
 
 type T = (key: string) => string;
 
@@ -40,6 +40,50 @@ export function relativeTime(iso: string, locale: string, now = Date.now()): str
   if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour');
   if (abs < 7 * 86400) return rtf.format(Math.round(diff / 86400), 'day');
   return new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric' }).format(new Date(at));
+}
+
+/**
+ * Row thumbnail. Deliberately a plain lazy `<img>`: the shared MediaSurface resolves every opaque
+ * media URL with its own API request and can mount a `<video>` per row, which multiplied by an
+ * ever-growing feed made scrolling stutter. A video or broken image falls back to the actor
+ * initials instead.
+ */
+function ActivityThumb({
+  src,
+  alt,
+  fallback,
+}: {
+  src: string;
+  alt: string;
+  fallback: React.ReactNode;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (failed || kindFromUrl(src) === 'video') return <>{fallback}</>;
+  const id = mediaIdFromUrl(src);
+  return (
+    <img
+      className="oma-plx-activity-card__thumb"
+      src={id ? `/api/v1/media/${id}/view` : src}
+      alt={alt}
+      width={40}
+      height={40}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+const FULL_TIME_CACHE = new Map<string, Intl.DateTimeFormat>();
+
+/** Cached formatter: `Date#toLocaleString` builds a new Intl formatter on every call (slow per row). */
+function fullTimeFormatter(lang: 'ar' | 'en') {
+  let f = FULL_TIME_CACHE.get(lang);
+  if (!f) {
+    f = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
+    FULL_TIME_CACHE.set(lang, f);
+  }
+  return f;
 }
 
 function initials(name: string): string {
@@ -79,9 +123,25 @@ export const ActivityFeedItem = memo(function ActivityFeedItem({
           ? target.snippet.ar || target.snippet.en
           : target.snippet.en
         : '';
-  const fullTime = new Date(item.at).toLocaleString(isAr ? 'ar' : 'en');
+  const fullTime = fullTimeFormatter(isAr ? 'ar' : 'en').format(new Date(item.at));
   const catLabel =
     t(`activity.filter.${item.category}`) || CATEGORY_LABEL[item.category] || item.category;
+
+  const avatar = item.actor_avatar_url ? (
+    <img
+      className="oma-plx-listening-card__avatar oma-plx-activity-card__avatar-img"
+      src={item.actor_avatar_url}
+      alt={item.actor_name}
+      width={40}
+      height={40}
+      loading="lazy"
+      decoding="async"
+    />
+  ) : (
+    <span className="oma-plx-listening-card__avatar oma-plx-activity-card__avatar" aria-hidden>
+      {initials(item.actor_name || '?')}
+    </span>
+  );
 
   return (
     <li
@@ -93,25 +153,9 @@ export const ActivityFeedItem = memo(function ActivityFeedItem({
       <div className="oma-plx-listening-card__top oma-plx-activity-card__top">
         <div className="oma-plx-listening-card__author">
           {isContentActivity && target?.thumbnail_url ? (
-            <MediaSurface
-              className="oma-plx-activity-card__thumb"
-              src={target.thumbnail_url}
-              alt={targetName || ''}
-            />
-          ) : item.actor_avatar_url ? (
-            <img
-              className="oma-plx-listening-card__avatar oma-plx-activity-card__avatar-img"
-              src={item.actor_avatar_url}
-              alt={item.actor_name}
-              loading="lazy"
-            />
+            <ActivityThumb src={target.thumbnail_url} alt={targetName || ''} fallback={avatar} />
           ) : (
-            <span
-              className="oma-plx-listening-card__avatar oma-plx-activity-card__avatar"
-              aria-hidden
-            >
-              {initials(item.actor_name || '?')}
-            </span>
+            avatar
           )}
           <div className="oma-plx-listening-card__author-text">
             <div className="oma-plx-listening-card__name-row">
@@ -131,6 +175,8 @@ export const ActivityFeedItem = memo(function ActivityFeedItem({
           {target && targetName ? (
             <Link
               href={target.href}
+              // Dozens of rows would otherwise each prefetch their route while the list scrolls.
+              prefetch={false}
               className="oma-plx-activity-card__target"
               data-testid="activity-item-link"
             >
