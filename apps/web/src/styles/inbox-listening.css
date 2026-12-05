@@ -4341,6 +4341,15 @@ html[data-plx-filter-open='true'] .oma-plx-workspace-surface {
 .oma-plx-activity-card {
   margin: 0;
   padding: 14px 16px;
+  /* Off-screen rows skip layout/paint entirely, so a feed of hundreds of rows scrolls like a short one. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px;
+}
+
+.oma-plx-activity-load-more__hint {
+  align-self: center;
+  color: #6b7280;
+  font-size: 12px;
 }
 
 .oma-plx-activity-card__top {
@@ -4433,6 +4442,8 @@ html[data-plx-filter-open='true'] .oma-plx-workspace-surface {
 .oma-plx-activity-load-more {
   display: flex;
   justify-content: center;
+  align-items: center;
+  min-height: 48px;
   margin-top: 16px;
 }
 

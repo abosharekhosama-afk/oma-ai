@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { resolveLocale, t, type Locale } from '@oma/i18n';
 import { useLocale } from './locale-context';
 
@@ -18,7 +19,9 @@ export function getClientLocale(): Locale {
 
 export function useT(): (key: string) => string {
   const locale = useLocale();
-  return (key: string) => t(locale, key);
+  // Stable identity per locale: components that receive `t` as a prop (memoised rows, effect deps)
+  // must not see a "new" function on every parent render.
+  return useMemo(() => (key: string) => t(locale, key), [locale]);
 }
 
 export { useLocale };

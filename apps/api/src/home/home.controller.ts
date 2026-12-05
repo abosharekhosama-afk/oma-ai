@@ -31,8 +31,6 @@ export class HomeController {
   }
 }
 
-const ACTIVITY_CATEGORIES = new Set(['members', 'approvals', 'content', 'settings', 'other']);
-
 /** Workspace activity feed from audit events (readable actors/targets). Requires brand.read. */
 @Controller('api/v1/activity')
 @UseGuards(AuthGuard, CapabilitiesGuard)
@@ -47,8 +45,7 @@ export class ActivityController {
     @Query('category') category?: string,
   ) {
     requireTenant(req);
-    const res = await this.audit.activity(req, cursor, limit);
-    if (!category || !ACTIVITY_CATEGORIES.has(category)) return res;
-    return { ...res, items: res.items.filter((i) => i.category === category) };
+    // Pagination and the category filter are applied in the query (keyset), never after the fetch.
+    return this.audit.activity(req, cursor, limit, category);
   }
 }
