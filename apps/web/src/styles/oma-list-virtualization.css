@@ -1,0 +1,44 @@
+/*
+ * Long-list virtualization without changing the DOM: rows that are off screen skip style,
+ * layout and paint (content-visibility) and keep a reserved height so the scrollbar,
+ * infinite-scroll sentinels, RTL and mobile layouts behave exactly as before. A row that
+ * holds focus, or the selected row, is always rendered so focus rings and keyboard
+ * navigation are never clipped. Only the block size is reserved; the inline size still
+ * comes from the list/grid track.
+ */
+.oma-plx-inbox-row {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 76px;
+}
+
+.oma-post-card--list {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 92px;
+}
+
+.oma-post-card--grid {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 300px;
+}
+
+.oma-ml-item {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 150px;
+}
+
+.oma-plx-inbox-row.is-active,
+.oma-plx-inbox-row:focus-within,
+.oma-post-card--list:focus-within,
+.oma-post-card--grid:focus-within,
+.oma-ml-item:focus-visible {
+  content-visibility: visible;
+}
+
+@media print {
+  .oma-plx-inbox-row,
+  .oma-post-card--list,
+  .oma-post-card--grid,
+  .oma-ml-item {
+    content-visibility: visible;
+  }
+}

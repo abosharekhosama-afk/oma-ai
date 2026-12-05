@@ -55,7 +55,7 @@ import {
   type CampaignRow,
   type ContentRow,
 } from '../../../../lib/demo/stage3-campaigns';
-import { statusLabel } from '../../../../lib/demo/stage3-content';
+import { statusLabel } from '../../../../lib/demo/stage3-labels';
 import {
   readCampaignLayoutPref,
   writeCampaignLayoutPref,

@@ -17,6 +17,7 @@ import '../styles/oma-workspace-surfaces.css';
 import '../styles/oma-shimmer-mobile.css';
 import '../styles/oma-mobile-feed-surfaces.css';
 import '../styles/oma-content-calendar-mobile.css';
+import '../styles/oma-list-virtualization.css';
 
 const siteUrl = resolvePublicSiteUrl();
 

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { NetworkIcon } from '../content/network-icon';
 import { ConfirmActionDialog } from '../ui/confirm-action-dialog';
 import { initials } from '../content/post-preview-model';
-import { MediaPickerDialog } from '../content/media-picker';
+import { LazyMediaPickerDialog as MediaPickerDialog } from '../content/lazy-media-picker';
 import { useLocale } from '../../lib/use-locale';
 import { BrandApprovalsSettings } from './brand-approvals-settings';
 import {

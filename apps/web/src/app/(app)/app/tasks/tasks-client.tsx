@@ -8,12 +8,12 @@ import type { DemoGraph, DemoTaskStatus } from '@oma/demo';
 import {
   Button,
   Checkbox,
-  DatePicker,
   Drawer as AntDrawer,
   Input,
   SelectField,
   TextArea,
 } from '@oma/ui/controls';
+import { DatePicker } from '../../../../components/ui/lazy-date-picker';
 import { Dialog } from '../../../../components/ui/dialog';
 import { OmaIconAction } from '../../../../components/ui/oma-icon-action';
 import { AssigneePicker } from '../../../../components/ui/assignee-picker';

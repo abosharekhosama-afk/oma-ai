@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { getHomeBrandSummaries, type HomeBrandSummary } from '../../lib/home-api';
+import { useEffect, useMemo, useState } from 'react';
+import type { HomeBrandSummary, HomeData } from '../../lib/home-api';
+import { useApiData } from '../../lib/use-api-data';
 import { useT } from '../../lib/use-locale';
 import { NetworkIcon } from '../content/network-icon';
 import { initials } from '../content/post-preview-model';
@@ -13,31 +14,34 @@ import { Tooltip } from '../ui/tooltip';
 /** Planable-style "Pages": workspace brands with their connected network icons. */
 export function BrandPagesNav({ collapsed }: { collapsed: boolean }) {
   const t = useT();
-  const [brands, setBrands] = useState<HomeBrandSummary[] | null>(null);
+  // Shared, session-cached brand list: painted from cache on every navigation and reload,
+  // refreshed in the background, and refetched only after a brand write or workspace switch
+  // (see stale-while-revalidate in lib/api.ts).
+  const primary = useApiData<{ data?: { brand_summaries?: HomeBrandSummary[] } }>(
+    '/api/v1/home/brands',
+  );
+  // Older API without /home/brands: fall back to the full Home payload.
+  const legacy = useApiData<{ data?: HomeData }>(
+    (primary.error as { status?: number } | null)?.status === 404 ? '/api/v1/home' : null,
+  );
+  const loaded = primary.data?.data?.brand_summaries ?? legacy.data?.data?.brand_summaries;
+  const failed = Boolean(primary.error) && (!legacy.loading || Boolean(legacy.error));
+  const [logoOverrides, setLogoOverrides] = useState<Record<string, string | null>>({});
+  const brands = useMemo<HomeBrandSummary[] | null>(() => {
+    const rows = loaded ?? (failed ? [] : null);
+    if (!rows) return null;
+    return rows.map((b) => (b.id in logoOverrides ? { ...b, logo_url: logoOverrides[b.id] } : b));
+  }, [loaded, failed, logoOverrides]);
 
   useEffect(() => {
-    let cancelled = false;
-    const load = () => {
-      getHomeBrandSummaries()
-        .then((rows) => !cancelled && setBrands(rows))
-        .catch(() => !cancelled && setBrands([]));
-    };
-    load();
     const onLogo = (event: Event) => {
       const detail = (event as CustomEvent<{ id?: string; logo_url?: string | null }>).detail;
       if (!detail?.id) return;
-      setBrands(
-        (rows) =>
-          rows?.map((b) =>
-            b.id === detail.id ? { ...b, logo_url: detail.logo_url ?? null } : b,
-          ) ?? rows,
-      );
+      const id = detail.id;
+      setLogoOverrides((prev) => ({ ...prev, [id]: detail.logo_url ?? null }));
     };
     window.addEventListener(BRAND_LOGO_EVENT, onLogo);
-    return () => {
-      cancelled = true;
-      window.removeEventListener(BRAND_LOGO_EVENT, onLogo);
-    };
+    return () => window.removeEventListener(BRAND_LOGO_EVENT, onLogo);
   }, []);
 
   const activeBrand = useActiveBrandId();

@@ -41,8 +41,6 @@ describe('Planable Ant Design theme contract', () => {
       'Input',
       'TextArea',
       'OmaSelect',
-      'DatePicker',
-      'TimePicker',
       'Checkbox',
       'Modal',
       'Drawer',
@@ -53,6 +51,10 @@ describe('Planable Ant Design theme contract', () => {
       'useOmaFeedback',
     ]) {
       expect(controls).toContain(name);
+    }
+    const dateControls = readFileSync('packages/ui/src/date-controls.tsx', 'utf8');
+    for (const name of ['DatePicker', 'TimePicker', 'RangePicker']) {
+      expect(dateControls).toContain(name);
     }
     expect(readFileSync('apps/web/src/components/ui/toast.tsx', 'utf8')).toContain(
       'useOmaFeedback',

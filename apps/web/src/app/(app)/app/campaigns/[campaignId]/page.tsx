@@ -40,7 +40,7 @@ import {
   strategyHref,
 } from '../../../../../lib/demo/stage3-campaigns';
 import { mediaAlt } from '../../../../../lib/demo/demo-media';
-import { statusLabel } from '../../../../../lib/demo/stage3-content';
+import { statusLabel } from '../../../../../lib/demo/stage3-labels';
 import { useLocale, useT } from '../../../../../lib/use-locale';
 import { getStrategyById, listStrategiesForBrand } from '../../../../../lib/strategy-api';
 import { listWorkspaceMembers, type WorkspaceMember } from '../../../../../lib/team-api';

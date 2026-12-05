@@ -1,4 +1,6 @@
-'use client';
+// No 'use client' here on purpose: every importer is already a client module, and a
+// 'use client' barrel is a client-reference entry whose exports can never be tree-shaken
+// (it pulled every antd control into ~56 pages). Date/time pickers live in ./date-controls.
 
 import {
   Children,
@@ -23,7 +25,6 @@ import {
   Button,
   Card,
   Checkbox,
-  DatePicker,
   Drawer,
   Dropdown,
   Empty,
@@ -41,7 +42,6 @@ import {
   Table,
   Tabs,
   Tag,
-  TimePicker,
   Tooltip,
   Upload,
   Alert,
@@ -59,7 +59,6 @@ export {
   Button,
   Card,
   Checkbox,
-  DatePicker,
   Drawer,
   Dropdown,
   Empty,
@@ -77,7 +76,6 @@ export {
   Table,
   Tabs,
   Tag,
-  TimePicker,
   Tooltip,
   Upload,
   Alert,
@@ -180,10 +178,6 @@ export const PasswordInput = Input.Password;
 /** Text field without Ant Design's extra search button, so a page Search action stays unique. */
 export function SearchInput(props: ComponentProps<typeof Input>) {
   return <Input {...props} />;
-}
-
-export function RangePicker(props: ComponentProps<typeof DatePicker.RangePicker>) {
-  return <DatePicker.RangePicker {...props} />;
 }
 
 type DateChange = { target: { value: string } };

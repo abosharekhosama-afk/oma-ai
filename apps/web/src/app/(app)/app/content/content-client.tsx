@@ -62,7 +62,8 @@ import {
   writeContentUrl,
   type CalendarDisplay,
 } from '../../../../lib/content-views';
-import { Button, DatePicker, Input, SurfaceButton, TextArea } from '@oma/ui/controls';
+import { Button, Input, SurfaceButton, TextArea } from '@oma/ui/controls';
+import { DatePicker } from '../../../../components/ui/lazy-date-picker';
 import dayjs from 'dayjs';
 import {
   AppstoreOutlined,
