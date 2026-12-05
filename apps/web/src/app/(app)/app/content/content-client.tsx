@@ -1,5 +1,6 @@
 'use client';
 
+import { runWithSignal } from '../../../../lib/api';
 import { useReloadOnBrandChange } from '../../../../lib/active-brand';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -2004,9 +2005,11 @@ export default function ContentPage() {
       return;
     }
     let cancelled = false;
+    // Switching rows quickly cancels the previous row's detail request instead of queueing it.
+    const controller = new AbortController();
     (async () => {
       try {
-        const detail = await getContentDetail(selectedId);
+        const detail = await runWithSignal(controller.signal, () => getContentDetail(selectedId));
         if (cancelled) return;
         setApprovalEvents(detail.approval_events ?? []);
         setProdComments(detail.comments ?? []);
@@ -2024,6 +2027,7 @@ export default function ContentPage() {
     })();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [selectedId, detailRev]);
 
@@ -2034,9 +2038,12 @@ export default function ContentPage() {
       return;
     }
     let cancelled = false;
+    const controller = new AbortController();
     setChannelAnalyticsLoading(true);
     setChannelAnalyticsError(null);
-    void getContentChannelAnalytics(selectedId, previewChannel || undefined)
+    void runWithSignal(controller.signal, () =>
+      getContentChannelAnalytics(selectedId, previewChannel || undefined),
+    )
       .then((data) => {
         if (!cancelled) {
           setChannelAnalytics(data);
@@ -2054,6 +2061,7 @@ export default function ContentPage() {
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [selectedId, previewChannel, detailRev]);
 

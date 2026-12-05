@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { getHome, type HomeBrandSummary } from '../../lib/home-api';
+import { getHomeBrandSummaries, type HomeBrandSummary } from '../../lib/home-api';
 import { useT } from '../../lib/use-locale';
 import { NetworkIcon } from '../content/network-icon';
 import { initials } from '../content/post-preview-model';
@@ -18,8 +18,8 @@ export function BrandPagesNav({ collapsed }: { collapsed: boolean }) {
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      getHome()
-        .then((h) => !cancelled && setBrands(h.brand_summaries ?? []))
+      getHomeBrandSummaries()
+        .then((rows) => !cancelled && setBrands(rows))
         .catch(() => !cancelled && setBrands([]));
     };
     load();

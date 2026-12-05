@@ -51,6 +51,7 @@ import {
 } from './listening-utils';
 import { ListeningRulePanel } from './listening-rule-panel';
 import { useCapabilities } from '../../../../lib/use-capabilities';
+import { invalidateApiCache } from '../../../../lib/api';
 
 type SortKey = 'relevance' | 'engagement' | 'recency';
 type SentimentFilter = 'all' | 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE';
@@ -321,7 +322,11 @@ export function ListeningClient({ view }: { view: ListeningView }) {
   const watchId = activeRule?.id;
   useEffect(() => {
     if (!watchId || (watchStatus !== 'QUEUED' && watchStatus !== 'RUNNING')) return;
-    const timer = window.setInterval(() => void load(true), 4000);
+    const timer = window.setInterval(() => {
+      // The sync status changes every few seconds; drop the 12s GET cache so polls see it.
+      invalidateApiCache('/api/v1/listening');
+      void load(true);
+    }, 4000);
     const stop = window.setTimeout(() => window.clearInterval(timer), 20000);
     return () => {
       window.clearInterval(timer);

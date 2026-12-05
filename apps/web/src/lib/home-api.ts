@@ -101,3 +101,21 @@ export async function getHome(): Promise<HomeData> {
   const res = await api<{ data: HomeData }>('/api/v1/home');
   return res.data;
 }
+
+/**
+ * Brand cards for the shell sidebar (GET /api/v1/home/brands): a few grouped queries instead
+ * of the whole Home payload on every page load. Falls back to `/api/v1/home` while an older
+ * API without the route is still deployed.
+ */
+export async function getHomeBrandSummaries(): Promise<HomeBrandSummary[]> {
+  try {
+    const res = await api<{ data: { brand_summaries?: HomeBrandSummary[] } }>(
+      '/api/v1/home/brands',
+    );
+    return res.data?.brand_summaries ?? [];
+  } catch (err) {
+    if ((err as { status?: number })?.status !== 404) throw err;
+    const home = await getHome();
+    return home.brand_summaries ?? [];
+  }
+}

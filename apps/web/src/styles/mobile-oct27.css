@@ -459,12 +459,14 @@ html body .oma-ws-table-scroll:focus-visible {
 }
 
 /* ---------- 7. Activity: the feed card fills the screen down to the bottom (all widths) ---------- */
-html body main#main:has(> [data-testid='activity-page-planable']) {
+html body main#main:has(> [data-testid='activity-page-planable']),
+html body main#main:has(> [data-route-gate] > [data-testid='activity-page-planable']) {
   display: flex !important;
   flex-direction: column !important;
   padding-bottom: 16px !important;
 }
-html body main#main > [data-testid='activity-page-planable'] {
+html body main#main > [data-testid='activity-page-planable'],
+html body main#main > [data-route-gate] > [data-testid='activity-page-planable'] {
   flex: 1 0 auto !important;
   display: flex !important;
   flex-direction: column !important;

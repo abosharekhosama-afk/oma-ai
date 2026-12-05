@@ -1,3 +1,4 @@
+import { createIdentityCache } from '../common/auth/identity-cache';
 import { currentBrandScope, getPrisma, withoutBrandScope } from '@oma/db';
 import type { BrandMemberRole } from '@oma/domain';
 
@@ -30,7 +31,16 @@ export function membershipIsWorkspaceAdmin(m: MembershipRow): boolean {
  * - Explicit BrandMember rows → only those brands
  * - No BrandMember rows → no brand visibility until assigned (capability gates still apply)
  */
+const brandAccessCache = createIdentityCache<BrandAccess>();
+
+/** Brand access for a user in a tenant (cached for a few seconds; see identity-cache). */
 export async function resolveBrandAccess(tenantId: string, userId: string): Promise<BrandAccess> {
+  return brandAccessCache.getOrLoad(`${tenantId}:${userId}`, () =>
+    loadBrandAccess(tenantId, userId),
+  );
+}
+
+async function loadBrandAccess(tenantId: string, userId: string): Promise<BrandAccess> {
   return withoutBrandScope(async () => {
     const prisma = getPrisma();
     const admin = await prisma.capabilityGrant.findFirst({

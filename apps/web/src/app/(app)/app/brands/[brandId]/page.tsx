@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../../../../lib/api';
+import { setVisibleInterval } from '../../../../../lib/use-request-signal';
 import type { BrandDetail, Paginated, ScanDetail } from '../../../../../lib/brand-types';
 import {
   getApiError,
@@ -52,7 +53,10 @@ export default function BrandDetailPage() {
 
   const refreshActiveScan = useCallback(
     async (scanId: string) => {
-      const scan = await api<{ data: ScanDetail }>(`/api/v1/brands/${brandId}/scans/${scanId}`);
+      const scan = await api<{ data: ScanDetail }>(`/api/v1/brands/${brandId}/scans/${scanId}`, {
+        // Polled every 2s: skip the short GET cache or progress only moves every 12s.
+        cache: 'no-store',
+      });
       setScanDetail(scan.data);
       setScanHistory((prev) => prev.map((row) => (row.id === scan.data.id ? scan.data : row)));
       setBrand((prev) =>
@@ -99,10 +103,9 @@ export default function BrandDetailPage() {
     const scanId = scanDetail?.id;
     const status = scanDetail?.status;
     if (!scanId || !status || SCAN_TERMINAL.has(status)) return;
-    const id = window.setInterval(() => {
+    return setVisibleInterval(() => {
       refreshActiveScan(scanId).catch(() => undefined);
     }, SCAN_POLL_MS);
-    return () => window.clearInterval(id);
   }, [scanDetail?.id, scanDetail?.status, refreshActiveScan]);
 
   useEffect(() => {

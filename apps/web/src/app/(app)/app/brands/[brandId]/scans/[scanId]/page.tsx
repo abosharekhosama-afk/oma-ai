@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../../../../../../lib/api';
+import { setVisibleInterval } from '../../../../../../../lib/use-request-signal';
 import {
   apiMutate,
   getApiError,
@@ -75,7 +76,10 @@ export default function ScanDetailPage() {
       throw new Error('offline');
     }
     setNetworkOnline(true);
-    const res = await api<{ data: ScanDetail }>(`/api/v1/brands/${brandId}/scans/${scanId}`);
+    const res = await api<{ data: ScanDetail }>(`/api/v1/brands/${brandId}/scans/${scanId}`, {
+      // Polled every 2s: skip the short GET cache or progress only moves every 12s.
+      cache: 'no-store',
+    });
     setScan(res.data);
     pollFailRef.current = 0;
     setSyncLost(false);
@@ -129,13 +133,12 @@ export default function ScanDetailPage() {
         scan.analysis_status !== 'ANALYZING')
     )
       return;
-    const id = window.setInterval(() => {
+    return setVisibleInterval(() => {
       loadScan().catch(() => {
         pollFailRef.current += 1;
         if (pollFailRef.current >= 2) setSyncLost(true);
       });
     }, POLL_MS);
-    return () => window.clearInterval(id);
   }, [scan, loadScan]);
 
   useEffect(() => {

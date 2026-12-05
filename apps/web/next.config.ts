@@ -55,6 +55,18 @@ const nextConfig = (phase: string): NextConfig => {
       ignoreBuildErrors: true,
     },
 
+    webpack(config, { isServer }) {
+      if (!isServer) {
+        // Browser bundles get the catalog-less i18n build: the root layout sends only the
+        // active locale's messages instead of shipping both JSON catalogs in a shared chunk.
+        config.resolve.alias = {
+          ...config.resolve.alias,
+          '@oma/i18n$': path.join(__dirname, '../../packages/i18n/src/client.ts'),
+        };
+      }
+      return config;
+    },
+
     async rewrites() {
       return [
         {
