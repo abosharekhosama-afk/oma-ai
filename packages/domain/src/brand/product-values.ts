@@ -40,6 +40,8 @@ export type ExtractedProduct = {
   variantCount?: number;
   /** Other facts the store publishes (age, material, brand …). */
   attributes?: ProductAttribute[];
+  /** Merchandising badges / collections seen on the store (e.g. "Best seller", "ترند"). */
+  merchandisingLabels?: string[];
   extractionSource?: ProductExtractionSource;
   /** 0..1 — how sure we are this is a real product with correct fields. */
   confidence?: number;

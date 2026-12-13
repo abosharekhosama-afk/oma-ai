@@ -120,6 +120,7 @@ import {
 import { ComposeMediaToolbar } from '../../../../components/content/compose-media-toolbar';
 import { ComposeMetaPills } from '../../../../components/content/compose-meta-pills';
 import { ContentEmojiPicker } from '../../../../components/content/content-emoji-picker';
+import { SlotPostGenerator } from '../../../../components/content/slot-post-generator';
 import {
   PostChannelAnalytics,
   type ChannelAnalytics,
@@ -160,7 +161,10 @@ import {
   appendAiRunId,
   fallbackReasonText,
   proposeContentText,
+  postProductionNotes,
   type ContentAiProposal,
+  type GeneratedPostProposal,
+  type GeneratedPostVariant,
 } from '../../../../lib/content-ai';
 import {
   loadContentWorkspace,
@@ -2967,6 +2971,37 @@ export default function ContentPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  /** Content loop phase 2: apply a generated post (caption + AI run) and keep its production plan. */
+  async function applyGeneratedPost(
+    variant: GeneratedPostVariant,
+    proposal: GeneratedPostProposal,
+  ) {
+    if (!selected) return;
+    const contentId = selected.id;
+    const aiRunIds = appendAiRunId([], proposal);
+    const apiRow = await updateContentProduction(contentId, {
+      caption: mergeLocaleCopy(selected.caption, variant.composedCaption, locale),
+      ...(aiRunIds.length ? { ai_run_ids: aiRunIds } : {}),
+    });
+    const updated = toContentRow(apiRow);
+    setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+    if (selectedId === contentId) {
+      const next = draftFromItem(updated, locale);
+      setDraft(next);
+      setBaseline(next);
+    }
+    const notes = postProductionNotes(variant, proposal.contentType, locale);
+    if (notes.includes('\n')) {
+      try {
+        const c = await addContentComment(contentId, { en: notes, ar: notes }, { internal: true });
+        if (selectedId === contentId) setProdComments((prev) => [...prev, c]);
+      } catch {
+        // The caption is applied; a failed internal note must not undo it.
+      }
+    }
+    toast.push(t('content.postGen.applySuccess'), 'success');
   }
 
   async function runLifecycle(
@@ -5919,6 +5954,18 @@ export default function ContentPage() {
                         ? ` · ${t('content.strategyKeyword')}: ${(selected as ContentRowExtra).targetKeyword}`
                         : ''}
                     </p>
+                  ) : null}
+                  {mayCreate && selected.status !== 'PUBLISHED_DEMO' ? (
+                    <SlotPostGenerator
+                      key={selected.id}
+                      contentId={selected.id}
+                      contentType={selected.contentType}
+                      channel={selected.channel}
+                      locale={locale}
+                      brandName={brandName(selected.brandId)}
+                      pillarName={pillarChipText((selected as ContentRowExtra).pillarName, locale)}
+                      onApply={applyGeneratedPost}
+                    />
                   ) : null}
                   {detailPreviewMode !== 'edit' ? (
                     <div

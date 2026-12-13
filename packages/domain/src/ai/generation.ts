@@ -45,6 +45,140 @@ export function channelLimits(channel?: string | null): ChannelLimits {
   return { channel: key, ...limits };
 }
 
+/** Post formats OMA plans and generates (VIDEO is treated as REEL). */
+export const POST_CONTENT_TYPES = ['POST', 'STATIC', 'REEL', 'CAROUSEL', 'STORY'] as const;
+export type PostContentType = (typeof POST_CONTENT_TYPES)[number];
+
+export function normalizePostContentType(raw?: string | null): PostContentType {
+  const v = (raw ?? '').trim().toUpperCase();
+  if (v === 'VIDEO' || v === 'SHORT' || v === 'SHORTS') return 'REEL';
+  if (v === 'IMAGE') return 'STATIC';
+  return (POST_CONTENT_TYPES as readonly string[]).includes(v) ? (v as PostContentType) : 'POST';
+}
+
+export type FormatSpec = ChannelLimits & {
+  contentType: PostContentType;
+  /** Recommended media aspect ratio, e.g. "4:5" or "9:16". */
+  aspectRatio: string;
+  /** Short platform note for prompts and the UI. */
+  note: string;
+  reel: {
+    minSeconds: number;
+    maxSeconds: number;
+    recommendedSeconds: number;
+    minScenes: number;
+    maxScenes: number;
+  } | null;
+  carousel: { minSlides: number; maxSlides: number; recommendedSlides: number } | null;
+  story: {
+    minFrames: number;
+    maxFrames: number;
+    recommendedFrames: number;
+    frameTextMax: number;
+  } | null;
+};
+
+const ASPECT: Record<string, Partial<Record<PostContentType, string>>> = {
+  instagram: { POST: '4:5', STATIC: '4:5', CAROUSEL: '4:5', REEL: '9:16', STORY: '9:16' },
+  facebook: { POST: '4:5', STATIC: '1:1', CAROUSEL: '1:1', REEL: '9:16', STORY: '9:16' },
+  x: { POST: '16:9', STATIC: '16:9', CAROUSEL: '16:9', REEL: '9:16', STORY: '9:16' },
+  linkedin: { POST: '1:1', STATIC: '1.91:1', CAROUSEL: '4:5', REEL: '9:16', STORY: '9:16' },
+  tiktok: { POST: '9:16', STATIC: '9:16', CAROUSEL: '9:16', REEL: '9:16', STORY: '9:16' },
+  youtube: { POST: '16:9', STATIC: '16:9', CAROUSEL: '1:1', REEL: '9:16', STORY: '9:16' },
+  threads: { POST: '4:5', STATIC: '4:5', CAROUSEL: '4:5', REEL: '9:16', STORY: '9:16' },
+  pinterest: { POST: '2:3', STATIC: '2:3', CAROUSEL: '2:3', REEL: '9:16', STORY: '9:16' },
+  snapchat: { POST: '9:16', STATIC: '9:16', CAROUSEL: '9:16', REEL: '9:16', STORY: '9:16' },
+  whatsapp: { POST: '1:1', STATIC: '1:1', CAROUSEL: '1:1', REEL: '9:16', STORY: '9:16' },
+};
+
+const REEL_SECONDS: Record<string, { min: number; max: number; rec: number }> = {
+  instagram: { min: 7, max: 90, rec: 20 },
+  facebook: { min: 7, max: 90, rec: 20 },
+  tiktok: { min: 9, max: 60, rec: 25 },
+  youtube: { min: 15, max: 60, rec: 30 },
+  snapchat: { min: 5, max: 60, rec: 15 },
+  x: { min: 6, max: 140, rec: 20 },
+  linkedin: { min: 15, max: 90, rec: 30 },
+};
+
+const CAROUSEL_SLIDES: Record<string, { min: number; max: number; rec: number }> = {
+  instagram: { min: 3, max: 10, rec: 5 },
+  facebook: { min: 2, max: 10, rec: 5 },
+  linkedin: { min: 3, max: 10, rec: 6 },
+  threads: { min: 2, max: 10, rec: 5 },
+  tiktok: { min: 3, max: 10, rec: 5 },
+  x: { min: 2, max: 4, rec: 4 },
+  pinterest: { min: 2, max: 5, rec: 4 },
+};
+
+/**
+ * Format-aware limits for one channel + post format: caption/hashtag limits from
+ * `channelLimits`, plus aspect ratio, Reel duration/scene count, Carousel slide count and
+ * Story frame count. Used by full-post generation (prompt + contract) and shown in the UI.
+ */
+export function formatSpec(channel?: string | null, contentType?: string | null): FormatSpec {
+  const limits = channelLimits(channel);
+  const type = normalizePostContentType(contentType);
+  const aspectRatio =
+    ASPECT[limits.channel]?.[type] ?? (type === 'REEL' || type === 'STORY' ? '9:16' : '4:5');
+  if (type === 'REEL') {
+    const s = REEL_SECONDS[limits.channel] ?? { min: 7, max: 60, rec: 20 };
+    return {
+      ...limits,
+      contentType: type,
+      aspectRatio,
+      note: `Vertical video ${aspectRatio}, ${s.rec}s recommended (${s.min}–${s.max}s). Hook in the first 2 seconds, captions on screen.`,
+      reel: {
+        minSeconds: s.min,
+        maxSeconds: s.max,
+        recommendedSeconds: s.rec,
+        minScenes: 3,
+        maxScenes: 7,
+      },
+      carousel: null,
+      story: null,
+    };
+  }
+  if (type === 'CAROUSEL') {
+    const c = CAROUSEL_SLIDES[limits.channel] ?? { min: 2, max: 10, rec: 5 };
+    return {
+      ...limits,
+      contentType: type,
+      aspectRatio,
+      note: `Multi-slide ${aspectRatio}, ${c.rec} slides recommended (${c.min}–${c.max}). Cover slide hooks, last slide is the CTA.`,
+      reel: null,
+      carousel: { minSlides: c.min, maxSlides: c.max, recommendedSlides: c.rec },
+      story: null,
+    };
+  }
+  if (type === 'STORY') {
+    return {
+      ...limits,
+      captionMax: Math.min(limits.captionMax || 500, 500),
+      hashtagMax: Math.min(limits.hashtagMax, 3),
+      recommendedHashtags: Math.min(limits.recommendedHashtags, 1),
+      contentType: type,
+      aspectRatio,
+      note: `Full-screen ${aspectRatio} frames, 3–5 frames, one short line each, one interactive sticker.`,
+      reel: null,
+      carousel: null,
+      story: { minFrames: 2, maxFrames: 6, recommendedFrames: 4, frameTextMax: 120 },
+    };
+  }
+  return {
+    ...limits,
+    contentType: type,
+    aspectRatio,
+    note:
+      type === 'STATIC'
+        ? `Single image ${aspectRatio}: short headline hook that works with one product photo.`
+        : `Feed post ${aspectRatio}: strong first-line hook, short paragraphs, one clear CTA.`,
+    reel: null,
+    carousel: null,
+    story: null,
+  };
+}
+
 export function lengthBudget(length: ContentLength | undefined, limits: ChannelLimits): number {
   if (length === 'short')
     return Math.min(limits.captionMax, Math.max(80, Math.round(limits.captionMax * 0.25)));

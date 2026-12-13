@@ -2721,3 +2721,178 @@
 }
 
 /* ========== Content UI fixes (compose pickers, calendar, path view) ========== */
+
+/* Content loop phase 2: "Generate post" for one planned slot (format-aware AI). */
+.oma-postgen {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--oma-border, #e5e7eb);
+  border-radius: 12px;
+  background: var(--oma-surface, #fff);
+  min-width: 0;
+}
+.oma-postgen__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.oma-postgen__intro {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.oma-postgen__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.oma-postgen__hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.oma-postgen__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.oma-postgen__chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--oma-surface-muted, #f3f4f6);
+  font-size: 12px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.oma-postgen__chip--product {
+  background: var(--oma-accent-soft, #eef2ff);
+  color: var(--oma-accent, #4338ca);
+  font-weight: 600;
+}
+.oma-postgen__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.oma-postgen__field {
+  display: grid;
+  gap: 4px;
+  min-width: 140px;
+  flex: 1 1 140px;
+  font-size: 12px;
+}
+.oma-postgen__variants,
+.oma-postgen__scenes,
+.oma-postgen__slides,
+.oma-postgen__frames {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oma-postgen__variant {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--oma-border, #e5e7eb);
+  border-radius: 10px;
+  min-width: 0;
+}
+.oma-postgen__variant-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.oma-postgen__body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.oma-postgen__slides,
+.oma-postgen__frames {
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+}
+.oma-postgen__card {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--oma-surface-muted, #f9fafb);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.oma-postgen__card p {
+  margin: 0;
+  font-size: 13px;
+}
+.oma-postgen__card--cta {
+  background: var(--oma-accent-soft, #eef2ff);
+}
+.oma-postgen__card--frame {
+  aspect-ratio: 9 / 12;
+  align-content: start;
+}
+.oma-postgen__card-num {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--oma-text-muted, #6b7280);
+}
+.oma-postgen__field-row {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.oma-postgen__label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--oma-text-muted, #6b7280);
+}
+.oma-postgen__value {
+  font-size: 13px;
+}
+.oma-postgen__sticker {
+  color: var(--oma-accent, #4338ca);
+}
+.oma-postgen__why summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+.oma-postgen__why p {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+[dir='rtl'] .oma-postgen,
+.oma-postgen:dir(rtl) {
+  text-align: start;
+}
+@media (max-width: 480px) {
+  .oma-postgen {
+    padding: 10px;
+    margin: 8px 0;
+  }
+  .oma-postgen__controls > * {
+    flex: 1 1 100%;
+  }
+  .oma-postgen__controls button {
+    width: 100%;
+  }
+  .oma-postgen__slides,
+  .oma-postgen__frames {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .oma-postgen__card--frame {
+    aspect-ratio: auto;
+  }
+}

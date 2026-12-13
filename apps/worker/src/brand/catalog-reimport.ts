@@ -13,6 +13,7 @@ import {
   productDedupeKey,
   newId,
   type ExtractedProduct,
+  productAttributesJson,
   type WebsiteConnectorPort,
 } from '@oma/domain';
 import { fetchRenderedPageHtml } from './rendered-page-fetch';
@@ -90,7 +91,7 @@ function rowData(product: ExtractedProduct) {
     sourceUrl: product.sourceUrl ?? null,
     platformId: product.platformId ?? null,
     variantCount: product.variantCount ?? null,
-    attributesJson: product.attributes?.length ? JSON.stringify(product.attributes) : null,
+    attributesJson: productAttributesJson(product),
     extractionSource: product.extractionSource ?? null,
     confidence: product.confidence ?? null,
   };

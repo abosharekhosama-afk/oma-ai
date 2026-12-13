@@ -39,3 +39,4 @@ export * from './product-detection';
 export * from './platform-catalog';
 export * from './product-catalog';
 export * from './weekly-product-picks';
+export * from './trend-signals';

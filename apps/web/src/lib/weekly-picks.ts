@@ -47,6 +47,11 @@ export type WeeklyPicksData = {
   generated: boolean;
   candidates_count: number;
   search_signal: boolean;
+  /** Competitor / listening trend topics were available for scoring (phase 2). */
+  market_trend_signal?: boolean;
+  market_trend_topics?: string[];
+  /** Products the store marks as bestseller / trending / featured. */
+  store_trend_products?: number;
   picks: WeeklyPick[];
   dismissed: WeeklyPick[];
   alternatives: WeeklyPickAlternative[];

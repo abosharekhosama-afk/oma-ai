@@ -5,6 +5,15 @@ import { AuthGuard } from '../common/guards/auth.guard';
 import { CapabilitiesGuard } from '../common/guards/capabilities.guard';
 import { CsrfGuard } from '../common/guards/csrf.guard';
 import { generateBrandContent } from './content-generation.service';
+import { generatePostForContent } from './post-generation.service';
+
+type GeneratePostBody = {
+  tone?: string;
+  length?: string;
+  language?: string;
+  variant_count?: number;
+  idempotency_key?: string;
+};
 
 type GenerateBody = {
   kind?: ContentGenerationKind;
@@ -114,5 +123,28 @@ export class ContentGenerationController {
   @UseGuards(CsrfGuard)
   hashtags(@Req() req: Request, @Param('brandId') brandId: string, @Body() body: GenerateBody) {
     return this.run(req, brandId, 'hashtags', body);
+  }
+
+  /** Content loop phase 2: full format-aware post (Reel scenes, Carousel slides, Story frames). */
+  @Post('api/v1/content/:contentId/ai/generate-post')
+  @UseGuards(CsrfGuard)
+  async generatePost(
+    @Req() req: Request,
+    @Param('contentId') contentId: string,
+    @Body() body: GeneratePostBody,
+  ) {
+    const actor = this.actor(req);
+    const data = await generatePostForContent({
+      tenantId: actor.tenantId!,
+      actorUserId: actor.userId!,
+      contentId,
+      tone: typeof body?.tone === 'string' ? body.tone : undefined,
+      length: typeof body?.length === 'string' ? body.length : undefined,
+      language: typeof body?.language === 'string' ? body.language : undefined,
+      variantCount: typeof body?.variant_count === 'number' ? body.variant_count : undefined,
+      idempotencyKey: req.header('idempotency-key') || body?.idempotency_key || undefined,
+      correlationId: actor.correlationId,
+    });
+    return { data };
   }
 }

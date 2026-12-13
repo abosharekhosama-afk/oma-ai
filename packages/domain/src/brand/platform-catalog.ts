@@ -270,6 +270,9 @@ export function parseWooStoreProducts(
       platformId: p.id != null ? `woocommerce:${p.id}` : undefined,
       variantCount: p.variations?.length || undefined,
       attributes,
+      merchandisingLabels: (p.categories ?? [])
+        .map((c) => cleanText(c.name, 80))
+        .filter((c): c is string => Boolean(c)),
       extractionSource: 'PLATFORM_API',
       confidence: SOURCE_CONFIDENCE.PLATFORM_API,
     });

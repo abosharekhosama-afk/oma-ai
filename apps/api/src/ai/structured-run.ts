@@ -104,6 +104,8 @@ export async function runStructuredGeneration<T>(input: {
   serialize: (value: T) => unknown;
   brandProfileVersionId?: string | null;
   metadata?: Record<string, unknown>;
+  /** Output token budget for this call (long structured outputs); env cap still wins when set. */
+  maxOutputTokens?: number;
 }): Promise<{
   value: T;
   runId: string;
@@ -171,7 +173,8 @@ export async function runStructuredGeneration<T>(input: {
   }
 
   const limits = aiBudgetLimitsFromEnv();
-  const maxOutputTokens = limits.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+  const maxOutputTokens =
+    limits.maxOutputTokens ?? input.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
   const priceTable = parsePriceTable(process.env.AI_MODEL_PRICES_JSON);
   const routed = routeModel(input.useCase, defaultAiModels());
   const provider = useTest ? 'test-adapter' : configuredAiProvider();
