@@ -173,6 +173,22 @@ export function pillarSourceKey(key: string): string {
   return legacy ? `organic:pillar:${Number(legacy[1]) - 1}` : `organic:pillar:${key}`;
 }
 
+/**
+ * Phase 1: puts formats the brand has measured as above-typical (evidence pack, D7 normalized
+ * score) first, keeping only formats the plan already uses. Unknown formats keep their order.
+ */
+export function orderFormatsByEvidence(
+  formats: string[],
+  provenFormats: readonly string[] | null | undefined,
+): string[] {
+  if (!provenFormats?.length || formats.length < 2) return formats;
+  const rank = new Map(provenFormats.map((f, i) => [f.trim().toUpperCase(), i]));
+  return formats
+    .map((f, i) => ({ f, i, r: rank.get(f.trim().toUpperCase()) }))
+    .sort((a, b) => (a.r ?? Infinity) - (b.r ?? Infinity) || a.i - b.i)
+    .map((x) => x.f);
+}
+
 export function buildPlanWorkRequestDrafts(input: {
   strategyName: string;
   foundation: Record<string, unknown>;
@@ -205,6 +221,8 @@ export function buildPlanWorkRequestDrafts(input: {
    * and are the default selection; otherwise the legacy "first 10 with media" applies.
    */
   weeklyPicks?: PlanWeeklyPickInput[] | null;
+  /** Phase 1: formats measured above typical (best first) from the strategy evidence pack. */
+  provenFormats?: string[] | null;
 }): PlanWorkRequestDraft[] {
   const goals = Array.isArray(input.foundation.goals) ? input.foundation.goals : [];
   const keyMessages = Array.isArray(input.foundation.keyMessages)
@@ -239,9 +257,10 @@ export function buildPlanWorkRequestDrafts(input: {
   const organicChannels = activeCadence.length
     ? activeCadence.map((c) => c.channel)
     : legacyChannels;
-  const organicFormats = activeCadence.length
-    ? [...new Set(activeCadence.flatMap((c) => c.formats))]
-    : legacyFormats;
+  const organicFormats = orderFormatsByEvidence(
+    activeCadence.length ? [...new Set(activeCadence.flatMap((c) => c.formats))] : legacyFormats,
+    input.provenFormats,
+  );
 
   if (input.organicEnabled && v2Pillars.length > 0) {
     const growth = input.organic?.growth_goals?.trim() || '';

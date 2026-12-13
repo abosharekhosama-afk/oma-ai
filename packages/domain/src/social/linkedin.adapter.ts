@@ -1,4 +1,5 @@
 import {
+  type AccountInsights,
   expiresIn,
   httpError,
   throwIfAccountLevelInsightsHttpError,
@@ -221,6 +222,69 @@ export class LinkedInAdapter implements SocialProviderAdapter {
       }
     }
     return out;
+  }
+
+  /**
+   * Organization pages only (needs r_organization_admin): follower count from networkSizes,
+   * and yesterday's page views / unique impressions from page + share statistics. Member
+   * profiles have no follower API → null.
+   */
+  async fetchAccountInsights(page: PublishablePage): Promise<AccountInsights | null> {
+    const org = page.externalId.trim();
+    if (!org.startsWith('urn:li:organization:')) return null;
+    const headers = this.headers(page.accessToken);
+    const getJson = async (url: string): Promise<Record<string, unknown> | null> => {
+      const res = await this.fetchFn(url, { headers });
+      const body = await readJson(res);
+      if (!res.ok) {
+        throwIfAccountLevelInsightsHttpError('linkedin', res, body);
+        return null;
+      }
+      return body;
+    };
+    const out: AccountInsights = { fetchedAt: new Date().toISOString() };
+    const orgParam = encodeURIComponent(org);
+    const sizes = await getJson(
+      'https://api.linkedin.com/rest/networkSizes/' +
+        orgParam +
+        '?edgeType=COMPANY_FOLLOWED_BY_MEMBER',
+    );
+    const followers = Number(sizes?.firstDegreeSize);
+    if (sizes && Number.isFinite(followers)) out.followers = followers;
+    const end = new Date();
+    end.setUTCHours(0, 0, 0, 0);
+    const start = end.getTime() - 86_400_000;
+    const interval =
+      '(timeRange:(start:' + start + ',end:' + end.getTime() + '),timeGranularityType:DAY)';
+    const pageStats = await getJson(
+      'https://api.linkedin.com/rest/organizationPageStatistics?q=organization&organization=' +
+        orgParam +
+        '&timeIntervals=' +
+        interval,
+    );
+    const views = (
+      pageStats?.elements as
+        | Array<{ totalPageStatistics?: { views?: { allPageViews?: { pageViews?: number } } } }>
+        | undefined
+    )?.[0]?.totalPageStatistics?.views?.allPageViews?.pageViews;
+    if (typeof views === 'number' && Number.isFinite(views)) out.profileViews = views;
+    const shareStats = await getJson(
+      'https://api.linkedin.com/rest/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=' +
+        orgParam +
+        '&timeIntervals=' +
+        interval,
+    );
+    const total = (
+      shareStats?.elements as Array<{ totalShareStatistics?: Record<string, number> }> | undefined
+    )?.[0]?.totalShareStatistics;
+    if (total && typeof total.uniqueImpressionsCount === 'number') {
+      out.reach = total.uniqueImpressionsCount;
+    }
+    if (total && typeof total.impressionCount === 'number') out.impressions = total.impressionCount;
+    const has = [out.followers, out.reach, out.impressions, out.profileViews].some(
+      (v) => typeof v === 'number',
+    );
+    return has ? out : null;
   }
 
   /**

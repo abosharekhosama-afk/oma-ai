@@ -2,6 +2,7 @@ import { publishMediaUrls } from '../time/publish-media';
 import { isAccountLevelInsightsError } from '../analytics/insights-schedule';
 import {
   httpError,
+  type AccountInsights,
   type InsightsFetchOptions,
   readJson,
   SocialProviderError,
@@ -455,6 +456,67 @@ export class MetaAdapter implements SocialProviderAdapter {
     };
   }
 
+  /**
+   * Daily account snapshot. Facebook Page: followers_count (fan_count fallback), page views and
+   * unique reach (needs read_insights / pages_read_engagement). Instagram professional account:
+   * followers_count, reach and profile_views (needs instagram_manage_insights). Unknown metric
+   * names are skipped; token / rate-limit / permission errors propagate.
+   */
+  async fetchAccountInsights(page: PublishablePage): Promise<AccountInsights | null> {
+    const id = page.externalId.trim();
+    if (!id) return null;
+    const tolerant = async <T>(run: () => Promise<T>): Promise<T | null> => {
+      try {
+        return await run();
+      } catch (error) {
+        if (isAccountLevelInsightsError(error)) throw error;
+        return null;
+      }
+    };
+    const firstMetric = async (
+      candidates: string[],
+      extra: Record<string, string> = {},
+    ): Promise<number | undefined> => {
+      for (const metric of candidates) {
+        const body = await tolerant(() =>
+          this.get(id + '/insights', {
+            metric,
+            period: 'day',
+            ...extra,
+            access_token: page.accessToken,
+          }),
+        );
+        const v = body ? accountMetricValue(body, metric) : undefined;
+        if (v !== undefined) return v;
+      }
+      return undefined;
+    };
+    const out: AccountInsights = { fetchedAt: new Date().toISOString() };
+    if (this.network === 'facebook') {
+      const info = (await tolerant(() =>
+        this.get(id, { fields: 'followers_count,fan_count', access_token: page.accessToken }),
+      )) as { followers_count?: number; fan_count?: number } | null;
+      const followers =
+        typeof info?.followers_count === 'number' ? info.followers_count : info?.fan_count;
+      if (typeof followers === 'number' && Number.isFinite(followers)) out.followers = followers;
+      out.reach = await firstMetric(['page_total_media_view_unique', 'page_impressions_unique']);
+      out.impressions = await firstMetric(['page_media_view', 'page_impressions']);
+      out.profileViews = await firstMetric(['page_views_total']);
+    } else {
+      const info = (await tolerant(() =>
+        this.get(id, { fields: 'followers_count', access_token: page.accessToken }),
+      )) as { followers_count?: number } | null;
+      if (typeof info?.followers_count === 'number') out.followers = info.followers_count;
+      out.reach = await firstMetric(['reach']);
+      out.profileViews = await firstMetric(['profile_views'], { metric_type: 'total_value' });
+      out.impressions = await firstMetric(['views'], { metric_type: 'total_value' });
+    }
+    const has = [out.followers, out.reach, out.impressions, out.profileViews].some(
+      (v) => typeof v === 'number',
+    );
+    return has ? out : null;
+  }
+
   async listRecentPosts(
     page: PublishablePage,
     opts?: { limit?: number; since?: Date },
@@ -514,6 +576,27 @@ export class MetaAdapter implements SocialProviderAdapter {
     }
     return rows;
   }
+}
+
+/** One metric from an insights body: `values[last].value` (period) or `total_value.value`. */
+export function accountMetricValue(
+  body: Record<string, unknown>,
+  name: string,
+): number | undefined {
+  const rows = Array.isArray(body.data) ? body.data : [];
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    const r = row as {
+      name?: string;
+      values?: Array<{ value?: unknown }>;
+      total_value?: { value?: unknown };
+    };
+    if (r.name !== name) continue;
+    const raw = r.total_value?.value ?? r.values?.[r.values.length - 1]?.value;
+    const n = typeof raw === 'number' ? raw : Number(raw);
+    if (raw != null && Number.isFinite(n)) return n;
+  }
+  return undefined;
 }
 
 function insightValues(body: Record<string, unknown>): Record<string, number> {

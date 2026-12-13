@@ -70,6 +70,8 @@ export * from './analytics/publish-queue';
 export * from './analytics/post-metric-window';
 export * from './analytics/insights-schedule';
 export * from './analytics/performance-attribution';
+export * from './analytics/normalized-score';
+export * from './strategy/evidence-pack';
 export * from './work/brief-entity';
 export * from './work/brief-legacy';
 export * from './platform/worker-heartbeat';

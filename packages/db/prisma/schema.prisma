@@ -2614,31 +2614,39 @@ model ContentPublishTarget {
 /// A connected social profile/page for a brand. Tokens are AES-256-GCM encrypted at rest
 /// (SOCIAL_TOKEN_ENCRYPTION_KEY); never returned by the API.
 model SocialPage {
-  id               String                   @id
-  tenantId         String
-  brandId          String
-  network          SocialNetwork
-  externalId       String
-  name             String
-  avatarUrl        String?
-  status           SocialPageStatus         @default(CONNECTED)
-  accessTokenEnc   String
-  refreshTokenEnc  String?
-  tokenExpiresAt   DateTime?
-  refreshExpiresAt DateTime?
-  scopes           String[]                 @default([])
+  id                       String                       @id
+  tenantId                 String
+  brandId                  String
+  network                  SocialNetwork
+  externalId               String
+  name                     String
+  avatarUrl                String?
+  status                   SocialPageStatus             @default(CONNECTED)
+  accessTokenEnc           String
+  refreshTokenEnc          String?
+  tokenExpiresAt           DateTime?
+  refreshExpiresAt         DateTime?
+  scopes                   String[]                     @default([])
   /// Network-specific ids (e.g. Instagram business account's parent Facebook page).
-  metaJson         String                   @default("{}")
-  lastError        String?
-  lastRefreshedAt  DateTime?
-  connectedBy      String
-  createdAt        DateTime                 @default(now())
-  updatedAt        DateTime                 @updatedAt
-  publishTargets   ContentPublishTarget[]
-  metricSnapshots  PostMetricSnapshot[]
-  activityBuckets  AudienceActivityBucket[]
-  optimalTimeSlots OptimalTimeSlot[]
-  publishQueue     PublishQueue?
+  metaJson                 String                       @default("{}")
+  lastError                String?
+  lastRefreshedAt          DateTime?
+  /// Phase 1: daily account-level snapshot schedule (followers / profile views / reach).
+  /// ok | unsupported | reauth | rate_limited | permission | failed
+  accountInsightsStatus    String?
+  nextAccountInsightsAt    DateTime?
+  lastAccountInsightsAt    DateTime?
+  lastAccountInsightsError String?
+  accountInsightsFailures  Int                          @default(0)
+  connectedBy              String
+  createdAt                DateTime                     @default(now())
+  updatedAt                DateTime                     @updatedAt
+  publishTargets           ContentPublishTarget[]
+  metricSnapshots          PostMetricSnapshot[]
+  activityBuckets          AudienceActivityBucket[]
+  optimalTimeSlots         OptimalTimeSlot[]
+  publishQueue             PublishQueue?
+  accountSnapshots         SocialAccountDailySnapshot[]
 
   @@unique([brandId, network, externalId])
   @@index([tenantId, brandId])
@@ -2750,6 +2758,30 @@ model PostMetricHistory {
   @@unique([publishTargetId, window])
   @@index([tenantId, brandId, window])
   @@index([tenantId, brandId, brandProductId])
+}
+
+/// Phase 1 (close the loop): one row per connected account per UTC day with account-level
+/// metrics where the network exposes them (Meta FB/IG, LinkedIn organizations). Feeds
+/// follower growth and the D7 normalized post score (followers at publish time).
+model SocialAccountDailySnapshot {
+  id           String        @id
+  tenantId     String
+  brandId      String
+  socialPageId String
+  network      SocialNetwork
+  /// UTC day, YYYY-MM-DD.
+  day          String
+  followers    Int?
+  profileViews Int?
+  reach        Int?
+  impressions  Int?
+  capturedAt   DateTime
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  socialPage   SocialPage    @relation(fields: [socialPageId], references: [id], onDelete: Cascade)
+
+  @@unique([socialPageId, day])
+  @@index([tenantId, brandId, day])
 }
 
 /// Precomputed 7x24 engagement bucket for a connected account (0 = Sunday).

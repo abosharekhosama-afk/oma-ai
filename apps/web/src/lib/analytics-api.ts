@@ -151,7 +151,7 @@ export type ContentOverview = {
     total_rows: number;
     totals: { comments: number; approvals: number; changes_requested: number };
   };
-  social: { connected: boolean; unavailable: string[] };
+  social: SocialOverview;
   filters: {
     brand_id: string | null;
     channels: string[];
@@ -159,6 +159,49 @@ export type ContentOverview = {
     available_channels: Array<{ channel: string; posts: number }>;
   };
   generated_at: string;
+};
+
+/** Phase 1 — measured social metrics (post snapshots + daily account snapshots). */
+export type SocialMetricKey =
+  'reach' | 'impressions' | 'engagements' | 'engagement_rate' | 'followers';
+type SocialKpi = { value: number | null; previous: number | null; delta: number | null };
+export type SocialOverview = {
+  connected: boolean;
+  connected_accounts?: number;
+  source?: 'measured';
+  unavailable: string[];
+  posts_measured: number;
+  kpis: Record<
+    | 'reach'
+    | 'impressions'
+    | 'engagements'
+    | 'engagement_rate'
+    | 'views'
+    | 'followers'
+    | 'follower_growth'
+    | 'profile_views',
+    SocialKpi
+  >;
+  series: Array<{
+    bucket: string;
+    posts: number;
+    reach: number | null;
+    impressions: number | null;
+    engagements: number | null;
+    engagement_rate: number | null;
+    views: number | null;
+    followers: number | null;
+  }>;
+  by_network: Array<{
+    network: string;
+    posts: number;
+    reach: number;
+    impressions: number;
+    engagements: number;
+    engagement_rate: number | null;
+    followers: number | null;
+    follower_growth: number | null;
+  }>;
 };
 
 export type OverviewParams = AnalyticsParams & {

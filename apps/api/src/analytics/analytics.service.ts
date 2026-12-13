@@ -1,4 +1,4 @@
-import { getPrisma, tenantWhere } from '@oma/db';
+import { getPrisma, loadAccountSnapshots, tenantWhere } from '@oma/db';
 import { DomainError } from '@oma/domain';
 import { resolveScheduleTimezone } from '../common/schedule-timezone';
 import {
@@ -15,6 +15,7 @@ import {
   parseGranularity,
   previousRange,
 } from './analytics-content';
+import { buildSocialOverview } from './analytics-social';
 
 const CONTENT_STATUSES = [
   'DRAFT',
@@ -26,6 +27,14 @@ const CONTENT_STATUSES = [
 const OPEN_CONTENT = ['DRAFT', 'IN_REVIEW', 'APPROVED'];
 type ContentStatusValue = (typeof CONTENT_STATUSES)[number];
 const CLOSED_TASK = ['DONE', 'CANCELLED'];
+const SOCIAL_NETWORK_ENUMS = new Set([
+  'FACEBOOK',
+  'INSTAGRAM',
+  'LINKEDIN',
+  'TIKTOK',
+  'X',
+  'WHATSAPP',
+]);
 /** Look back before `from` so approvals decided in range can be matched to their earlier request. */
 const LOOKBACK_MS = 120 * 86400_000;
 const DELIVERABLE_ACTION: Record<string, string> = {
@@ -47,8 +56,8 @@ export type AnalyticsQuery = {
 
 /**
  * Internal work analytics (content pipeline, approvals, on-time delivery, team throughput)
- * computed from tenant data. Social reach/engagement is intentionally absent: no platform
- * connectors exist yet.
+ * computed from tenant data. Social reach/engagement/followers come from measured snapshots
+ * (see analytics-social.ts), never estimates.
  */
 export class AnalyticsService {
   /** Planable-style overview: KPIs vs previous period, series by day/week, per-channel split, content table. */
@@ -89,6 +98,42 @@ export class AnalyticsService {
       ...(brandId ? { brandId } : {}),
       ...channelWhere,
     };
+    // Phase 1: measured social metrics (post snapshots + daily account snapshots).
+    const networkFilter = channels
+      ? channels.map((c) => c.toUpperCase()).filter((c) => SOCIAL_NETWORK_ENUMS.has(c))
+      : null;
+    const pageScope = {
+      tenantId,
+      ...(brandId ? { brandId } : {}),
+      ...(networkFilter ? { network: { in: networkFilter as never[] } } : {}),
+    };
+    const socialPromise = Promise.all([
+      prisma.postMetricSnapshot.findMany({
+        where: {
+          tenantId,
+          excluded: false,
+          ...(brandId ? { brandId } : {}),
+          publishedAt: window,
+          ...(networkFilter ? { socialPage: { network: { in: networkFilter as never[] } } } : {}),
+        },
+        take: 20_000,
+        select: {
+          publishedAt: true,
+          reach: true,
+          impressions: true,
+          likes: true,
+          comments: true,
+          shares: true,
+          views: true,
+          socialPage: { select: { network: true } },
+        },
+      }),
+      loadAccountSnapshots({ tenantId, brandId, from: prev.from, to: range.to }),
+      prisma.socialPage.count({ where: { ...pageScope, status: 'CONNECTED' } }),
+    ]).catch((err: unknown) => {
+      console.warn('[analytics] social metrics unavailable', String(err));
+      return null;
+    });
     const [content, channelCounts, events, comments] = await Promise.all([
       prisma.contentItem.findMany({
         where: { AND: [scope, channelWhere, dated] },
@@ -123,6 +168,7 @@ export class AnalyticsService {
         select: { contentId: true, createdAt: true, content: { select: { channel: true } } },
       }),
     ]);
+    const social = await socialPromise;
     const available = channelCounts
       .map((c) => ({ channel: c.channel, posts: c._count._all }))
       .sort((a, b) => b.posts - a.posts || a.channel.localeCompare(b.channel));
@@ -136,6 +182,18 @@ export class AnalyticsService {
           events: events.map((e) => ({ ...e, channel: e.content.channel })),
           comments: comments.map((c) => ({ ...c, channel: c.content.channel })),
           brandName: (id) => names.get(id) ?? '—',
+        }),
+        social: buildSocialOverview({
+          range,
+          granularity,
+          posts: (social?.[0] ?? []).map((p) => ({
+            ...p,
+            network: String(p.socialPage?.network ?? 'unknown').toLowerCase(),
+          })),
+          accounts: (social?.[1] ?? []).filter(
+            (a) => !networkFilter || networkFilter.includes(a.network.toUpperCase()),
+          ),
+          connectedAccounts: social?.[2] ?? 0,
         }),
         filters: {
           brand_id: brandId ?? null,

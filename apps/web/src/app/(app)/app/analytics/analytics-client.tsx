@@ -4,6 +4,7 @@ import { NetworkIcon } from '../../../../components/content/network-icon';
 import { resolveNetwork } from '../../../../components/content/post-preview-model';
 import { MediaSurface } from '../../../../components/content/media-surface';
 import { ContentPerformanceSection } from '../../../../components/analytics/content-performance-section';
+import { SocialMetricsSection } from '../../../../components/analytics/social-metrics-section';
 import { ErrorState, errorKindOf, type ErrorKind } from '../../../../components/ui/error-state';
 import {
   getActiveBrandId,
@@ -464,6 +465,12 @@ export default function AnalyticsPage() {
                   </tfoot>
                 </table>
               </section>
+
+              <SocialMetricsSection
+                social={data.social}
+                rtl={rtl}
+                bucketLabel={(b) => dayFmt.format(new Date(`${b}T00:00:00Z`))}
+              />
 
               <section
                 className="oma-pa-card oma-pa-social"

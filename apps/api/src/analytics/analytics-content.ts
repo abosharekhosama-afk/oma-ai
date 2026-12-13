@@ -245,10 +245,10 @@ export function buildContentOverview(input: {
         { comments: 0, approvals: 0, changes_requested: 0 },
       ),
     },
-    // Network metrics need channel connections OMA doesn't have yet.
+    // Placeholder; AnalyticsService.contentOverview replaces it with measured social metrics.
     social: {
       connected: false,
       unavailable: ['followers', 'impressions', 'engagements', 'engagement_rate'],
-    },
+    } as Record<string, unknown>,
   };
 }

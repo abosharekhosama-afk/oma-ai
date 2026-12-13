@@ -68,8 +68,13 @@ export type MonthlyPerformanceGroup = {
   /** Fraction (0.05 = 5%). */
   avg_engagement_rate: number | null;
   avg_reach?: number | null;
-  /** Lift vs the brand's own average for the month, whole percent. */
+  /**
+   * Lift vs the brand's own average for the month, whole percent. Phase 1: when avg_score is
+   * set this is the D7 normalized score lift (avg_score − 100) instead of raw metrics.
+   */
   vs_brand_avg_pct: number | null;
+  /** Phase 1: mean D7 normalized score (100 = typical comparable post at this account size). */
+  avg_score?: number | null;
 };
 
 /** Groups need this many published posts before their performance counts as a signal. */
@@ -95,6 +100,7 @@ function performanceFindings(
     avg_engagement_rate_pct:
       g.avg_engagement_rate == null ? null : Math.round(g.avg_engagement_rate * 1000) / 10,
     vs_brand_avg_pct: g.vs_brand_avg_pct,
+    ...(typeof g.avg_score === 'number' ? { d7_score: g.avg_score } : {}),
   });
   const out: MonthlyReviewFinding[] = [];
   const best = sorted[0]!;
