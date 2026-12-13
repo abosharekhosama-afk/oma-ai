@@ -1,6 +1,7 @@
 import {
   expiresIn,
   httpError,
+  throwIfAccountLevelInsightsHttpError,
   readJson,
   type ConnectedAccount,
   type FetchLike,
@@ -175,7 +176,10 @@ export class LinkedInAdapter implements SocialProviderAdapter {
       { headers: this.headers(page.accessToken) },
     );
     const body = await readJson(res);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      throwIfAccountLevelInsightsHttpError('linkedin', res, body);
+      return null;
+    }
     const likes = Number(
       (body.likesSummary as { totalLikes?: number } | undefined)?.totalLikes ?? 0,
     );
@@ -183,11 +187,40 @@ export class LinkedInAdapter implements SocialProviderAdapter {
       (body.commentsSummary as { totalFirstLevelComments?: number } | undefined)
         ?.totalFirstLevelComments ?? 0,
     );
-    return {
+    const out: PostInsights = {
       likes: Number.isFinite(likes) ? likes : 0,
       comments: Number.isFinite(comments) ? comments : 0,
       fetchedAt: new Date().toISOString(),
     };
+    // Organization pages: impressions / reach / shares from share statistics (best effort,
+    // needs r_organization_admin). Member posts have no impressions API.
+    const org = page.externalId.trim();
+    if (org.startsWith('urn:li:organization:')) {
+      const param = urn.startsWith('urn:li:ugcPost:') ? 'ugcPosts' : 'shares';
+      try {
+        const statsRes = await this.fetchFn(
+          `https://api.linkedin.com/rest/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(org)}&${param}=List(${encodeURIComponent(urn)})`,
+          { headers: this.headers(page.accessToken) },
+        );
+        const stats = await readJson(statsRes);
+        if (statsRes.ok) {
+          const total = ((
+            stats.elements as Array<{ totalShareStatistics?: Record<string, number> }> | undefined
+          )?.[0]?.totalShareStatistics ?? {}) as Record<string, number>;
+          const n = (k: string) =>
+            typeof total[k] === 'number' && Number.isFinite(total[k]) ? total[k] : undefined;
+          out.impressions = n('impressionCount');
+          out.views = n('impressionCount');
+          out.reach = n('uniqueImpressionsCount');
+          out.shares = n('shareCount');
+          out.likes = Math.max(out.likes ?? 0, n('likeCount') ?? 0);
+          out.comments = Math.max(out.comments ?? 0, n('commentCount') ?? 0);
+        }
+      } catch {
+        /* keep socialActions counts */
+      }
+    }
+    return out;
   }
 
   /**

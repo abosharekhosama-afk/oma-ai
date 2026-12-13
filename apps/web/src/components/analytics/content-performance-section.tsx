@@ -9,6 +9,7 @@ import {
   isContentFormatKey,
   liftTone,
   type ContentPerformance,
+  type MetricsCoverage,
   type PerformanceDays,
   type PerformanceGroupBy,
   type PerformanceGroupRow,
@@ -262,6 +263,9 @@ export function ContentPerformanceSection({ brandId }: { brandId: string | null 
               {t('analytics.performance.noGroups.' + groupBy)}
             </p>
           )}
+          {data.metrics_coverage && data.metrics_coverage.published_posts > 0 ? (
+            <MetricsCoverageNote coverage={data.metrics_coverage} locale={locale} t={t} />
+          ) : null}
           {data.unattributed_posts > 0 && data.groups.length ? (
             <p className="oma-pa-muted oma-perf__note">
               {t('analytics.performance.unattributed').replace(
@@ -273,5 +277,57 @@ export function ContentPerformanceSection({ brandId }: { brandId: string | null 
         </div>
       ) : null}
     </section>
+  );
+}
+
+function MetricsCoverageNote({
+  coverage,
+  locale,
+  t,
+}: {
+  coverage: MetricsCoverage;
+  locale: string;
+  t: (key: string) => string;
+}) {
+  const nf = new Intl.NumberFormat(locale === 'ar' ? 'ar' : 'en');
+  const when = coverage.last_fetched_at
+    ? new Date(coverage.last_fetched_at).toLocaleString(locale === 'ar' ? 'ar' : 'en', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      })
+    : t('analytics.performance.coverage.never');
+  const warnings: string[] = [];
+  if (coverage.needs_reconnect > 0) {
+    warnings.push(
+      t('analytics.performance.coverage.reconnect').replace(
+        '{count}',
+        nf.format(coverage.needs_reconnect),
+      ),
+    );
+  }
+  if (coverage.failing > 0) {
+    warnings.push(
+      t('analytics.performance.coverage.failing').replace('{count}', nf.format(coverage.failing)),
+    );
+  }
+  if (coverage.overdue > 0) {
+    warnings.push(
+      t('analytics.performance.coverage.overdue').replace('{count}', nf.format(coverage.overdue)),
+    );
+  }
+  return (
+    <div className="oma-perf__coverage" data-testid="performance-metrics-coverage">
+      <p className="oma-pa-muted oma-perf__note">
+        {t('analytics.performance.coverage.summary')
+          .replace('{tracked}', nf.format(coverage.tracked))
+          .replace('{total}', nf.format(coverage.published_posts))
+          .replace('{time}', when)}
+      </p>
+      {warnings.map((w) => (
+        <p key={w} className="oma-perf__note oma-perf__note--warn" role="status">
+          {w}
+        </p>
+      ))}
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import {
   expiresIn,
   httpError,
+  throwIfAccountLevelInsightsHttpError,
   readJson,
   SocialProviderError,
   type FetchLike,
@@ -137,7 +138,10 @@ export class XAdapter implements SocialProviderAdapter {
       headers: { authorization: `Bearer ${page.accessToken}` },
     });
     const b = await readJson(res);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      throwIfAccountLevelInsightsHttpError('x', res, b);
+      return null;
+    }
     const m = ((b.data as { public_metrics?: Record<string, number> } | undefined)
       ?.public_metrics ?? {}) as Record<string, number>;
     return {

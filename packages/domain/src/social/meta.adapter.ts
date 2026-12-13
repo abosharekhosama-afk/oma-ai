@@ -1,6 +1,8 @@
 import { publishMediaUrls } from '../time/publish-media';
+import { isAccountLevelInsightsError } from '../analytics/insights-schedule';
 import {
   httpError,
+  type InsightsFetchOptions,
   readJson,
   SocialProviderError,
   type ConnectedAccount,
@@ -340,16 +342,32 @@ export class MetaAdapter implements SocialProviderAdapter {
     return { externalId: postId, url: `https://www.facebook.com/${postId}` };
   }
 
-  async fetchInsights(page: PublishablePage, externalPostId: string): Promise<PostInsights | null> {
+  async fetchInsights(
+    page: PublishablePage,
+    externalPostId: string,
+    opts?: InsightsFetchOptions,
+  ): Promise<PostInsights | null> {
     const id = externalPostId.trim();
     if (!id) return null;
     const fetchedAt = new Date().toISOString();
+    // Unknown metric names differ by media type and Graph version, so per-metric errors fall
+    // through to the next set; account-level errors (token, rate limit, permission) propagate.
+    const tolerant = async <T>(run: () => Promise<T>): Promise<T | null> => {
+      try {
+        return await run();
+      } catch (error) {
+        if (isAccountLevelInsightsError(error)) throw error;
+        return null;
+      }
+    };
     const tryInsights = async (metric: string) =>
-      this.get(`${id}/insights`, { metric, access_token: page.accessToken }).catch(() => null);
+      tolerant(() => this.get(`${id}/insights`, { metric, access_token: page.accessToken }));
 
     if (this.network === 'facebook') {
       let body: Record<string, unknown> | null = null;
       for (const metric of [
+        // Graph 2025+: post_impressions* are being replaced by media views / viewers.
+        'post_media_view,post_total_media_view_unique,post_impressions_unique',
         'post_impressions,post_impressions_unique,post_engaged_users',
         'post_impressions,post_impressions_unique',
         'post_impressions',
@@ -357,10 +375,12 @@ export class MetaAdapter implements SocialProviderAdapter {
         body = await tryInsights(metric);
         if (body) break;
       }
-      const post = (await this.get(id, {
-        fields: 'shares,likes.summary(true),comments.summary(true)',
-        access_token: page.accessToken,
-      }).catch(() => null)) as {
+      const post = (await tolerant(() =>
+        this.get(id, {
+          fields: 'shares,likes.summary(true),comments.summary(true)',
+          access_token: page.accessToken,
+        }),
+      )) as {
         shares?: { count?: number };
         likes?: { summary?: { total_count?: number } };
         comments?: { summary?: { total_count?: number } };
@@ -377,9 +397,9 @@ export class MetaAdapter implements SocialProviderAdapter {
           : undefined;
       const shares = typeof post?.shares?.count === 'number' ? post.shares.count : undefined;
       return {
-        impressions: map.post_impressions,
-        reach: map.post_impressions_unique,
-        views: map.post_impressions,
+        impressions: map.post_impressions ?? map.post_media_view,
+        reach: map.post_impressions_unique ?? map.post_total_media_view_unique,
+        views: map.post_impressions ?? map.post_media_view,
         likes,
         comments,
         shares,
@@ -387,32 +407,50 @@ export class MetaAdapter implements SocialProviderAdapter {
       };
     }
 
+    const isStory = String(opts?.contentType ?? '').toUpperCase() === 'STORY';
+    const metricSets = isStory
+      ? // Stories have no likes / comments / saved; replies are story-only.
+        [
+          'views,reach,replies,shares,total_interactions',
+          'reach,replies,shares',
+          'impressions,reach,replies',
+          'reach',
+        ]
+      : [
+          // Current names first: impressions / plays are deprecated for newer media.
+          'views,reach,likes,comments,saved,shares,total_interactions',
+          'views,reach,likes,comments,saved,shares',
+          'reach,likes,comments,saved,shares',
+          'impressions,reach,likes,comments,saved,shares,plays,views',
+          'impressions,reach,saved,shares,plays,views',
+          'plays,reach,saved,shares',
+          'impressions,reach',
+        ];
     let body: Record<string, unknown> | null = null;
-    for (const metric of [
-      'impressions,reach,likes,comments,saved,shares,plays,views',
-      'impressions,reach,saved,shares,plays,views',
-      'views,reach,saved,shares,likes,comments',
-      'plays,reach,saved,shares',
-      'impressions,reach',
-    ]) {
+    for (const metric of metricSets) {
       body = await tryInsights(metric);
       if (body) break;
     }
-    const media = (await this.get(id, {
-      fields: 'like_count,comments_count',
-      access_token: page.accessToken,
-    }).catch(() => null)) as { like_count?: number; comments_count?: number } | null;
+    const media = isStory
+      ? null
+      : ((await tolerant(() =>
+          this.get(id, {
+            fields: 'like_count,comments_count',
+            access_token: page.accessToken,
+          }),
+        )) as { like_count?: number; comments_count?: number } | null);
     if (!body && !media) return null;
     const map = body ? insightValues(body) : {};
     return {
-      impressions: map.impressions,
+      impressions: map.impressions ?? map.views,
       reach: map.reach,
       likes: map.likes ?? (typeof media?.like_count === 'number' ? media.like_count : undefined),
       comments:
         map.comments ??
+        map.replies ??
         (typeof media?.comments_count === 'number' ? media.comments_count : undefined),
       shares: map.shares ?? map.saved,
-      views: map.plays ?? map.views ?? map.impressions,
+      views: map.views ?? map.plays ?? map.impressions,
       fetchedAt,
     };
   }

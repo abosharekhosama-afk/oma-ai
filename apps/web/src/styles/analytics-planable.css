@@ -1323,6 +1323,9 @@
   margin: 8px 0 0;
   font-size: 12px;
 }
+.oma-perf__note--warn {
+  color: var(--oma-warning, #b45309);
+}
 .oma-perf__empty p {
   margin: 4px 0 0;
 }

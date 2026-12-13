@@ -13,7 +13,14 @@ import {
 } from '../ui/lucide-icons';
 
 type ChannelAnalyticsStatus =
-  'not_published' | 'not_connected' | 'no_external_id' | 'no_data_yet' | 'unsupported' | 'ready';
+  | 'not_published'
+  | 'not_connected'
+  | 'no_external_id'
+  | 'no_data_yet'
+  | 'unsupported'
+  | 'needs_reconnect'
+  | 'fetch_failed'
+  | 'ready';
 
 type ChannelAnalytics = {
   channel: string;
@@ -25,6 +32,11 @@ type ChannelAnalytics = {
   insights_at?: string | null;
   external_post_id?: string | null;
   status?: ChannelAnalyticsStatus;
+  insights_status?: string | null;
+  insights_error?: string | null;
+  next_insights_at?: string | null;
+  insights_attention?: boolean;
+  insights_reconnect?: boolean;
   kpis: { views: number; engagements: number; reach: number };
   organic_views: {
     reach: number;
@@ -68,8 +80,47 @@ const STATUS_COPY: Record<ChannelAnalyticsStatus, { en: string; ar: string }> = 
     en: 'This channel does not provide per-post analytics.',
     ar: 'هذه القناة لا توفّر تحليلات لكل منشور.',
   },
+  needs_reconnect: {
+    en: 'Metrics stopped updating: reconnect this account in Brand settings → Accounts (token expired or insights permission missing).',
+    ar: 'توقّف تحديث المقاييس: أعد ربط هذا الحساب من إعدادات البراند ← الحسابات (انتهت صلاحية الربط أو تنقص صلاحية التحليلات).',
+  },
+  fetch_failed: {
+    en: 'Fetching metrics from the platform failed. We retry automatically.',
+    ar: 'فشل جلب المقاييس من المنصة. نعيد المحاولة تلقائيًا.',
+  },
   ready: { en: '', ar: '' },
 };
+
+/** One-line fetch health under the metrics: next update, tracking finished, or last failure. */
+function insightsHealthLine(data: ChannelAnalytics, ar: boolean, locale: string): string | null {
+  const s = data.insights_status;
+  if (!s) return null;
+  if (data.insights_reconnect && data.status === 'ready') {
+    return ar
+      ? 'المقاييس المعروضة قديمة: أعد ربط الحساب لاستئناف التحديث.'
+      : 'These metrics are stale: reconnect the account to resume updates.';
+  }
+  if (data.insights_attention && data.status === 'ready') {
+    return ar
+      ? 'فشل آخر تحديث للمقاييس، وستُعاد المحاولة تلقائيًا.'
+      : 'The last metrics update failed; retrying automatically.';
+  }
+  if (s === 'rate_limited') {
+    return ar
+      ? 'المنصة حدّت عدد الطلبات مؤقتًا؛ سيتم التحديث لاحقًا.'
+      : 'The platform rate-limited us; metrics will update later.';
+  }
+  if (s === 'complete') {
+    return ar
+      ? 'اكتمل تتبّع هذا المنشور (30 يومًا).'
+      : 'Tracking finished for this post (30 days).';
+  }
+  const next = formatSynced(data.next_insights_at, locale);
+  if (next && (s === 'ok' || s === 'scheduled')) {
+    return ar ? 'التحديث القادم: ' + next : 'Next update: ' + next;
+  }
+  return null;
+}
 
 function fmt(n: number, locale: string) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 2)}M`;
@@ -133,6 +184,7 @@ export function PostChannelAnalytics({
   const showProfileClicks = Boolean(data.organic_engagement.profile_clicks);
   const showReactions = rx.like + rx.love + rx.haha + rx.wow + rx.sad + rx.angry > 0;
   const synced = formatSynced(data.insights_at, locale);
+  const health = insightsHealthLine(data, ar, locale);
   const banner = isDemo
     ? ar
       ? 'تعرض هذه البطاقة أرقامًا تجريبية، وليست بيانات المنصة الفعلية.'
@@ -162,6 +214,19 @@ export function PostChannelAnalytics({
       {synced ? (
         <p className="oma-plx-post-an__synced" data-testid="content-channel-analytics-synced">
           {ar ? `آخر مزامنة: ${synced}` : `Last synced: ${synced}`}
+        </p>
+      ) : null}
+      {health ? (
+        <p
+          className={
+            'oma-plx-post-an__synced' +
+            (data.insights_attention ? ' oma-plx-post-an__synced--warn' : '')
+          }
+          data-testid="content-channel-analytics-health"
+          data-insights-status={data.insights_status ?? undefined}
+          title={data.insights_error ?? undefined}
+        >
+          {health}
         </p>
       ) : null}
 

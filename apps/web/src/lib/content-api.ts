@@ -832,7 +832,21 @@ export type ContentChannelAnalytics = {
   insights_at?: string | null;
   external_post_id?: string | null;
   status?:
-    'not_published' | 'not_connected' | 'no_external_id' | 'no_data_yet' | 'unsupported' | 'ready';
+    | 'not_published'
+    | 'not_connected'
+    | 'no_external_id'
+    | 'no_data_yet'
+    | 'unsupported'
+    | 'needs_reconnect'
+    | 'fetch_failed'
+    | 'ready';
+  /** Insights scheduler health for this post on this channel. */
+  insights_status?: string | null;
+  insights_error?: string | null;
+  next_insights_at?: string | null;
+  insights_failures?: number;
+  insights_attention?: boolean;
+  insights_reconnect?: boolean;
   kpis: { views: number; engagements: number; reach: number };
   organic_views: {
     reach: number;
