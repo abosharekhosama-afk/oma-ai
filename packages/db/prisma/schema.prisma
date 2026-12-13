@@ -990,6 +990,8 @@ model WeeklyProductPick {
   pinned              Boolean                   @default(false)
   status              WeeklyProductPickStatus   @default(ACTIVE)
   rank                Int                       @default(0)
+  /// Best-performing format for this product (phase 3 feedback loop), e.g. REEL.
+  recommendedFormat   String?
   createdBy           String?
   createdAt           DateTime                  @default(now())
   updatedAt           DateTime                  @updatedAt
@@ -2650,14 +2652,65 @@ model QueueSlot {
 
 /// Latest extracted insights for a published target (indexed columns for aggregation).
 model PostMetricSnapshot {
-  id              String     @id
+  id                  String     @id
+  tenantId            String
+  brandId             String
+  socialPageId        String
+  publishTargetId     String?    @unique
+  contentItemId       String?
+  externalPostId      String?
+  publishedAt         DateTime
+  impressions         Int?
+  reach               Int?
+  likes               Int?
+  comments            Int?
+  shares              Int?
+  views               Int?
+  engagementRate      Float?
+  excluded            Boolean    @default(false)
+  excludeReason       String?
+  source              String     @default("insights_json")
+  capturedAt          DateTime
+  /// Denormalized attribution (content loop phase 3) copied from ContentItem at capture time.
+  brandProductId      String?
+  discoveredProductId String?
+  contentType         String?
+  channel             String?
+  pillarKey           String?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  socialPage          SocialPage @relation(fields: [socialPageId], references: [id], onDelete: Cascade)
+
+  @@unique([socialPageId, externalPostId])
+  @@index([tenantId, socialPageId, publishedAt])
+  @@index([tenantId, brandId])
+  @@index([contentItemId])
+  @@index([tenantId, brandId, brandProductId])
+  @@index([tenantId, brandId, contentType])
+}
+
+enum PostMetricWindow {
+  H24
+  D7
+  D30
+}
+
+/// Post-age windowed metric history (content loop phase 3). One row per publish target per
+/// window; each insights tick upserts the window matching the post's age (≤36h H24, ≤10d D7,
+/// ≤35d D30), so the table never grows beyond 3 rows per published target.
+model PostMetricHistory {
+  id              String           @id
   tenantId        String
   brandId         String
-  socialPageId    String
-  publishTargetId String?    @unique
+  publishTargetId String
   contentItemId   String?
-  externalPostId  String?
-  publishedAt     DateTime
+  socialPageId    String
+  brandProductId  String?
+  contentType     String?
+  channel         String?
+  pillarKey       String?
+  window          PostMetricWindow
+  capturedAt      DateTime
   impressions     Int?
   reach           Int?
   likes           Int?
@@ -2665,18 +2718,12 @@ model PostMetricSnapshot {
   shares          Int?
   views           Int?
   engagementRate  Float?
-  excluded        Boolean    @default(false)
-  excludeReason   String?
-  source          String     @default("insights_json")
-  capturedAt      DateTime
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-  socialPage      SocialPage @relation(fields: [socialPageId], references: [id], onDelete: Cascade)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
-  @@unique([socialPageId, externalPostId])
-  @@index([tenantId, socialPageId, publishedAt])
-  @@index([tenantId, brandId])
-  @@index([contentItemId])
+  @@unique([publishTargetId, window])
+  @@index([tenantId, brandId, window])
+  @@index([tenantId, brandId, brandProductId])
 }
 
 /// Precomputed 7x24 engagement bucket for a connected account (0 = Sunday).

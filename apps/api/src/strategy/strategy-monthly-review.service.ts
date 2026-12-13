@@ -1,15 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { getPrisma, tenantWhere } from '@oma/db';
+import { getPrisma, loadBrandPerformanceRows, tenantWhere } from '@oma/db';
 import {
   DomainError,
   actionableFindings,
+  computePerformanceAttribution,
   expectedPostsInMonth,
   isMonthKey,
   monthWindow,
   monthlyReviewFindings,
   previousMonthKey,
+  type MonthlyPerformanceGroup,
   type MonthlyReviewFinding,
+  type PerformanceGroupBy,
 } from '@oma/domain';
 import type { AuditService } from '../audit/audit.service';
 import type { StrategyService } from './strategy.service';
@@ -114,7 +117,7 @@ export class StrategyMonthlyReviewService {
     const window = monthWindow(month);
     const asOf = window.to < now ? window.to : now;
     const prisma = getPrisma();
-    const [scorecard, paid, plan, published] = await Promise.all([
+    const [scorecard, paid, plan, published, performanceRows] = await Promise.all([
       this.scorecards.scorecard(tenantId, brandId, strategyId, versionId, asOf),
       version.paidEnabled
         ? this.paid.execution(tenantId, brandId, strategyId, versionId, asOf)
@@ -129,7 +132,28 @@ export class StrategyMonthlyReviewService {
         }),
         select: { channel: true, pillarKey: true },
       }),
+      // Phase 3: measured engagement of the month's posts (empty → no performance findings).
+      loadBrandPerformanceRows({ tenantId, brandId, from: window.from, to: window.to }).catch(
+        () => [],
+      ),
     ]);
+    const pillarNames = new Map(
+      (plan.organic.pillars ?? []).map((p) => [p.key, p.name_en || p.name_ar || p.key]),
+    );
+    const performanceGroups = (groupBy: PerformanceGroupBy): MonthlyPerformanceGroup[] =>
+      computePerformanceAttribution({
+        rows: performanceRows,
+        groupBy,
+        pillarLabels: pillarNames,
+        topCombos: 0,
+      }).groups.map((g) => ({
+        key: g.key,
+        label: g.label,
+        posts: g.postsCount,
+        avg_engagement_rate: g.avgEngagementRate,
+        avg_reach: g.avgReach,
+        vs_brand_avg_pct: g.vsBrandAvgPct,
+      }));
     const cadence = version.organicEnabled
       ? (plan.organic.cadence ?? []).filter((c) => c.posts_per_week > 0)
       : [];
@@ -179,6 +203,12 @@ export class StrategyMonthlyReviewService {
         status: e.status,
         winner_variant_key: e.winner_variant_key,
       })),
+      performance: performanceRows.length
+        ? {
+            formats: performanceGroups('format'),
+            pillars: version.organicEnabled ? performanceGroups('pillar') : [],
+          }
+        : null,
     });
   }
 

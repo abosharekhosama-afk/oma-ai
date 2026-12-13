@@ -1145,3 +1145,220 @@
     font-size: 18px;
   }
 }
+
+/* Content loop phase 3 — Content & Product Performance */
+.oma-perf__head {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.oma-perf__hint {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+.oma-perf__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.oma-perf__seg {
+  flex-wrap: wrap;
+}
+.oma-perf__body[data-loading='true'] {
+  opacity: 0.6;
+  transition: opacity 150ms ease;
+}
+.oma-perf__cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.oma-perf__card {
+  padding: 10px 12px;
+  border: 1px solid var(--pa-border);
+  border-radius: 6px;
+  background: var(--oma-canvas);
+}
+.oma-perf__card dt {
+  font-size: 12px;
+  color: var(--pa-muted);
+}
+.oma-perf__card dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.oma-perf__subtitle {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oma-perf__combos {
+  margin-block-end: 12px;
+}
+.oma-perf__combo-list {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+.oma-perf__combo {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 180px;
+  max-inline-size: 240px;
+  padding: 8px 10px;
+  border: 1px solid var(--pa-border);
+  border-radius: 6px;
+  background: var(--oma-surface);
+  scroll-snap-align: start;
+}
+.oma-perf__combo-name {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oma-perf__combo-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.oma-perf-lift {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  background: var(--oma-home-divider);
+  color: var(--pa-muted);
+}
+.oma-perf-lift[data-tone='up'] {
+  background: var(--oma-badge-success-bg, #ecfdf3);
+  color: var(--status-success);
+}
+.oma-perf-lift[data-tone='down'] {
+  background: var(--oma-badge-danger-bg, #fef3f2);
+  color: var(--status-danger);
+}
+.oma-perf__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oma-perf__row {
+  display: flex;
+  gap: 10px;
+  padding: 8px 4px;
+  border-block-end: 1px solid var(--oma-home-divider);
+}
+.oma-perf__row:last-child {
+  border-block-end: 0;
+}
+.oma-perf__rank {
+  flex: 0 0 22px;
+  block-size: 22px;
+  border-radius: 50%;
+  background: var(--pa-soft);
+  color: var(--oma-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+.oma-perf__main {
+  flex: 1;
+  min-inline-size: 0;
+}
+.oma-perf__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.oma-perf__name {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oma-perf__bar {
+  block-size: 4px;
+  margin: 6px 0;
+  border-radius: 2px;
+  background: var(--oma-primary);
+  opacity: 0.35;
+}
+.oma-perf__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 12px;
+}
+.oma-perf__stats div {
+  display: flex;
+  gap: 4px;
+}
+.oma-perf__stats dt {
+  color: var(--pa-muted);
+}
+.oma-perf__stats dd {
+  margin: 0;
+  font-weight: 600;
+}
+.oma-perf__note {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.oma-perf__empty p {
+  margin: 4px 0 0;
+}
+.oma-perf__skeleton {
+  display: grid;
+  gap: 8px;
+}
+.oma-perf__skeleton div {
+  block-size: 44px;
+  border-radius: 6px;
+  background: var(--oma-home-divider);
+  animation: oma-perf-pulse 1.2s ease-in-out infinite;
+}
+@keyframes oma-perf-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oma-perf__skeleton div {
+    animation: none;
+  }
+}
+@media (max-width: 640px) {
+  .oma-perf__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .oma-perf__tools,
+  .oma-perf__seg {
+    inline-size: 100%;
+  }
+  .oma-perf__seg button {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+  }
+  .oma-perf__card dd {
+    font-size: 16px;
+  }
+}

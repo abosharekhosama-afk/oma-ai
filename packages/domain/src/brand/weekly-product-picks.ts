@@ -4,6 +4,11 @@ import {
   productTrendTokens,
   type StoreTrendSignal,
 } from './trend-signals';
+import {
+  normalizeContentFormat,
+  type ContentFormat,
+  type ProductPerformanceSummary,
+} from '../analytics/performance-attribution';
 
 /**
  * Deterministic "products of the week" (content loop phase 1). No AI calls: a pure score over
@@ -35,7 +40,15 @@ export type WeeklyPickReasonCode =
   | 'new_arrival'
   | 'store_trending'
   | 'market_trend'
+  | 'high_performance'
+  | 'low_performance_cooldown'
   | 'pinned';
+
+/** Lift over the brand average (engagement rate, else reach) that earns high_performance. */
+export const HIGH_PERFORMANCE_MIN_PCT = 15;
+/** Below-average posts needed (and a negative lift) before the cooldown penalty applies. */
+export const LOW_PERFORMANCE_MIN_POSTS = 2;
+export const LOW_PERFORMANCE_MAX_PCT = -15;
 
 export type WeeklyPickReason = {
   code: WeeklyPickReasonCode;
@@ -69,7 +82,36 @@ export type WeeklyScoreContext = {
   searchQueries?: string[];
   /** Trending topic tokens from recent competitor / listening posts. */
   trendTopics?: string[];
+  /** Phase 3: measured performance of recent posts per brandProductId. */
+  performanceByProduct?: Readonly<Record<string, ProductPerformanceSummary>>;
+  /** Phase 3: brand-wide best-performing format (fallback recommendation). */
+  brandBestFormat?: string | null;
 };
+
+/** Performance inputs threaded through ranking / selection (phase 3 feedback loop). */
+export type WeeklyPerformanceInput = {
+  performanceByProduct?: Readonly<Record<string, ProductPerformanceSummary>>;
+  brandBestFormat?: string | null;
+};
+
+const FORMAT_LABELS: Record<ContentFormat, { en: string; ar: string }> = {
+  REEL: { en: 'Reel', ar: 'ريل' },
+  CAROUSEL: { en: 'Carousel', ar: 'كاروسيل' },
+  POST: { en: 'Post', ar: 'منشور' },
+  STORY: { en: 'Story', ar: 'ستوري' },
+  STATIC: { en: 'Static image', ar: 'صورة ثابتة' },
+};
+
+/** Product's best format when it has data, else the brand's best format, else null. */
+export function recommendedFormatFor(
+  performance: ProductPerformanceSummary | null | undefined,
+  brandBestFormat?: string | null,
+): ContentFormat | null {
+  return (
+    normalizeContentFormat(performance?.bestFormat ?? null) ??
+    normalizeContentFormat(brandBestFormat ?? null)
+  );
+}
 
 const STORE_SIGNAL_LABELS: Record<string, { en: string; ar: string }> = {
   bestseller: { en: 'best seller', ar: 'الأكثر مبيعًا' },
@@ -85,6 +127,8 @@ export type ScoredWeeklyCandidate = {
   discoveredProductId: string | null;
   score: number;
   reasons: WeeklyPickReason[];
+  /** Best format to post this product in (phase 3); null without performance data. */
+  recommendedFormat: ContentFormat | null;
 };
 
 export type WeeklyPickSelection = ScoredWeeklyCandidate & { pinned: boolean; rank: number };
@@ -334,6 +378,45 @@ export function scoreWeeklyCandidate(
     }
   }
 
+  const perf = ctx.performanceByProduct?.[candidate.brandProductId];
+  const recommendedFormat = recommendedFormatFor(perf, ctx.brandBestFormat);
+  if (perf && perf.postsCount > 0 && perf.vsBrandAvgPct != null) {
+    const lift = perf.vsBrandAvgPct;
+    const fmt = perf.bestFormat ? FORMAT_LABELS[perf.bestFormat] : null;
+    if (lift >= HIGH_PERFORMANCE_MIN_PCT) {
+      reasons.push(
+        reason(
+          'high_performance',
+          Math.min(25, 10 + Math.round(lift / 5)),
+          'Recent posts beat your average (+' +
+            lift +
+            '%' +
+            (fmt ? ', best as ' + fmt.en : '') +
+            ')',
+          'منشوراته الأخيرة تفوقت على متوسطك (+' +
+            lift +
+            '%' +
+            (fmt ? '، الأفضل كـ' + fmt.ar : '') +
+            ')',
+          '+' + lift + '%' + (perf.bestFormat ? ' | ' + perf.bestFormat : ''),
+        ),
+      );
+    } else if (
+      perf.underperformingPosts >= LOW_PERFORMANCE_MIN_POSTS &&
+      lift <= LOW_PERFORMANCE_MAX_PCT
+    ) {
+      reasons.push(
+        reason(
+          'low_performance_cooldown',
+          -15,
+          'Recent posts underperformed (' + lift + '%) — try a fresh angle or swap',
+          'منشوراته الأخيرة أقل من المتوسط (' + lift + '%) — جرّب زاوية جديدة أو استبدله',
+          lift + '% | ' + perf.underperformingPosts,
+        ),
+      );
+    }
+  }
+
   const firstSeen = toTime(candidate.firstSeenAt);
   if (firstSeen != null && (ctx.now.getTime() - firstSeen) / DAY_MS < WEEKLY_PICK_FRESHNESS_DAYS) {
     reasons.push(reason('new_arrival', 5, 'New in the catalog', 'جديد في الكتالوج'));
@@ -345,6 +428,7 @@ export function scoreWeeklyCandidate(
     discoveredProductId: candidate.discoveredProductId ?? null,
     score,
     reasons,
+    recommendedFormat,
   };
 }
 
@@ -353,18 +437,28 @@ function isOutOfStock(r: ScoredWeeklyCandidate): boolean {
 }
 
 /** Scores every product candidate (services excluded), best first, deterministic order. */
-export function rankWeeklyCandidates(input: {
-  candidates: WeeklyPickCandidate[];
-  now?: Date;
-  searchQueries?: string[];
-  trendTopics?: string[];
-}): ScoredWeeklyCandidate[] {
+export function rankWeeklyCandidates(
+  input: {
+    candidates: WeeklyPickCandidate[];
+    now?: Date;
+    searchQueries?: string[];
+    trendTopics?: string[];
+  } & WeeklyPerformanceInput,
+): ScoredWeeklyCandidate[] {
   const now = input.now ?? new Date();
   const products = input.candidates.filter((c) => (c.kind ?? 'PRODUCT') !== 'SERVICE');
   const names = new Map(products.map((c) => [c.brandProductId, c.name]));
   const trendTopics = discriminativeTrendTopics(input.trendTopics ?? [], products);
   return products
-    .map((c) => scoreWeeklyCandidate(c, { now, searchQueries: input.searchQueries, trendTopics }))
+    .map((c) =>
+      scoreWeeklyCandidate(c, {
+        now,
+        searchQueries: input.searchQueries,
+        trendTopics,
+        performanceByProduct: input.performanceByProduct,
+        brandBestFormat: input.brandBestFormat,
+      }),
+    )
     .sort(
       (a, b) =>
         b.score - a.score ||
@@ -378,15 +472,17 @@ export function rankWeeklyCandidates(input: {
  * scored. Excluded ids (dismissed / swapped out) are skipped. Out-of-stock items are only used
  * when nothing else is left.
  */
-export function selectWeeklyPicks(input: {
-  candidates: WeeklyPickCandidate[];
-  now?: Date;
-  count?: number;
-  pinnedIds?: string[];
-  excludedIds?: string[];
-  searchQueries?: string[];
-  trendTopics?: string[];
-}): WeeklyPickSelection[] {
+export function selectWeeklyPicks(
+  input: {
+    candidates: WeeklyPickCandidate[];
+    now?: Date;
+    count?: number;
+    pinnedIds?: string[];
+    excludedIds?: string[];
+    searchQueries?: string[];
+    trendTopics?: string[];
+  } & WeeklyPerformanceInput,
+): WeeklyPickSelection[] {
   const count = clampWeeklyPickCount(input.count ?? DEFAULT_WEEKLY_PICK_COUNT);
   const ranked = rankWeeklyCandidates(input);
   const byId = new Map(ranked.map((r) => [r.brandProductId, r]));
@@ -420,14 +516,16 @@ export function selectWeeklyPicks(input: {
  * Best replacement for a swap: the highest-scored candidate that is not already picked and
  * not excluded (in-stock first). Returns null when nothing is left.
  */
-export function nextWeeklyAlternative(input: {
-  candidates: WeeklyPickCandidate[];
-  now?: Date;
-  currentIds: string[];
-  excludedIds?: string[];
-  searchQueries?: string[];
-  trendTopics?: string[];
-}): ScoredWeeklyCandidate | null {
+export function nextWeeklyAlternative(
+  input: {
+    candidates: WeeklyPickCandidate[];
+    now?: Date;
+    currentIds: string[];
+    excludedIds?: string[];
+    searchQueries?: string[];
+    trendTopics?: string[];
+  } & WeeklyPerformanceInput,
+): ScoredWeeklyCandidate | null {
   const skip = new Set([...input.currentIds, ...(input.excludedIds ?? [])]);
   const ranked = rankWeeklyCandidates(input).filter((r) => !skip.has(r.brandProductId));
   return ranked.find((r) => !isOutOfStock(r)) ?? ranked[0] ?? null;

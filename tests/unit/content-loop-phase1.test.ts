@@ -13,6 +13,15 @@ vi.mock('@oma/db', () => ({
   getPrisma: () => db,
   tenantWhere: (tenantId: string, where: Record<string, unknown>) => ({ tenantId, ...where }),
   syncBrandProductsFromScan: vi.fn(),
+  USABLE_PRODUCT_MEDIA: { reviewStatus: { not: 'REJECTED' } },
+  WEEKLY_PICK_SNAPSHOT_SELECT: {},
+  ensureBrandProductsForLatestScan: vi.fn(),
+  generateWeeklyPicksForBrand: vi.fn(),
+  loadWeeklyPerformanceSignals: vi.fn(),
+  loadWeeklyPickCandidates: vi.fn(),
+  recentMarketTrendTopics: vi.fn(),
+  recentSearchQueries: vi.fn(),
+  weeklyPickReasonsJson: (r: unknown) => r,
   Prisma: {},
 }));
 vi.mock('../../apps/api/src/billing/billing.service', () => ({
