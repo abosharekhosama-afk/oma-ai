@@ -18,6 +18,7 @@ import { AnalyticsInvalidationInterceptor } from './common/interceptors/analytic
 import { HealthController } from './health/health.controller';
 import { AuthController } from './identity/auth.controller';
 import { RecoveryController } from './identity/recovery.controller';
+import { EmailVerificationController } from './identity/email-verification.controller';
 import { AuditController } from './audit/audit.controller';
 import { TenantController } from './tenant/tenant.controller';
 import { MembershipController } from './tenant/membership.controller';
@@ -64,6 +65,7 @@ import { SupportController } from './platform/support.controller';
     HealthController,
     AuthController,
     RecoveryController,
+    EmailVerificationController,
     AuditController,
     TenantController,
     MembershipController,

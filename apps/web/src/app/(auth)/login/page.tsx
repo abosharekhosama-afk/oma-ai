@@ -107,7 +107,7 @@ export default function LoginPage() {
     setBusy(true);
     try {
       saveLocalTermsConsent(true);
-      await api('/api/v1/auth/login', {
+      const loginRes = await api<{ email_verification_required?: boolean }>('/api/v1/auth/login', {
         method: 'POST',
         body: JSON.stringify({
           email,
@@ -124,6 +124,10 @@ export default function LoginPage() {
         }
       } catch {
         /* non-blocking */
+      }
+      if (loginRes.email_verification_required) {
+        window.location.assign(`/verify-email?next=${encodeURIComponent(next)}`);
+        return;
       }
       const dest = await resolvePostLoginPath(next);
       window.location.assign(dest);

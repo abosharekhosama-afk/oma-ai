@@ -49,7 +49,8 @@ export type ErrorCode =
   | 'ADDON_REQUIRED'
   | 'BRAND_PROFILE_NOT_APPROVED'
   | 'WORKSPACE_LIMIT_REACHED'
-  | 'SERVICE_UNAVAILABLE';
+  | 'SERVICE_UNAVAILABLE'
+  | 'EMAIL_NOT_VERIFIED';
 
 export class DomainError extends Error {
   constructor(

@@ -11,7 +11,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { identityService, tenantService } from '../container';
+import { emailVerificationService, identityService, tenantService } from '../container';
+import { isEmailVerificationEnforced } from './email-verification.service';
 import { AuthGuard } from '../common/guards/auth.guard';
 import { CsrfGuard } from '../common/guards/csrf.guard';
 import {
@@ -42,10 +43,13 @@ export class AuthController {
       name: string;
       terms_accepted?: boolean;
       terms_version?: string;
+      locale?: string;
     },
     @Res({ passthrough: true }) res: Response,
   ) {
     const user = await identityService.register(body);
+    // Email the verification code right away. Never fail sign-up because of email.
+    await emailVerificationService.send(user.id, { locale: body.locale }).catch(() => undefined);
     const csrf = setCsrfCookie(res);
     return {
       user: {
@@ -87,7 +91,12 @@ export class AuthController {
         name: result.user.name,
         terms_accepted_at: result.user.termsAcceptedAt?.toISOString() ?? null,
         terms_version: result.user.termsVersion ?? null,
+        email_verified: Boolean(result.user.emailVerifiedAt),
       },
+      email_verification_required:
+        !result.user.emailVerifiedAt &&
+        result.user.systemRole === 'USER' &&
+        isEmailVerificationEnforced(),
       csrf_token: csrf,
     };
   }

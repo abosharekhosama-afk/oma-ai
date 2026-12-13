@@ -10,6 +10,9 @@ export type MailJobPayload = {
   payload: {
     to?: string;
     token?: string;
+    /** 6-digit email verification code (mail.verify_email). */
+    code?: string;
+    locale?: string;
     membershipId?: string;
     subject?: string;
     text?: string;

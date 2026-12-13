@@ -9,6 +9,15 @@ settings to tell the UI whether email delivery is configured.
 المزوّدان المدعومان: **[Resend](https://resend.com)** و **[Brevo](https://www.brevo.com)**.
 يتولى **الـ worker** الإرسال الفعلي، بينما تقرأ **الـ API** الإعدادات نفسها لتُظهر في الواجهة ما إذا كان البريد مُعدًّا.
 
+## Auth emails (verification code & password reset)
+
+- **Sign-up** emails a 6-digit code (valid 15 min, 5 attempts, resend after 60 s, max 5 per hour); the app is blocked until it is entered at `/verify-email`. Existing accounts are marked verified by the migration.
+- **Password reset** emails a single-use link to `/reset-password?token=…` (valid 30 min; a new request cancels the old link; all sessions are signed out on success).
+- Both are sent **directly from the API** (no queue). If the API call fails or the API has no provider, they fall back to the outbox → worker, which retries. So set `MAIL_PROVIDER`, the provider key and `MAIL_FROM` on the **API and the worker**.
+- `WEB_ORIGIN` must be the bare origin, e.g. `https://oma-ai-ecru.vercel.app` (a trailing `/app` is tolerated, but fix it).
+- `EMAIL_VERIFICATION_REQUIRED=false` turns the gate off. With no provider configured the gate is off automatically (dev logs the code).
+- Brevo has no per-message switch for click tracking: turn it off in the Brevo dashboard (Transactional → Settings → tracking) so the reset link is not wrapped by sendibt2.com.
+
 ---
 
 ## English

@@ -8,6 +8,7 @@ import { screenShimmerFor } from '../ui/screen-shimmer';
 import { loginUrlFor, SESSION_OK_KEY } from '../../lib/session';
 
 type Me = {
+  email_verification_required?: boolean;
   active_tenant_id: string | null;
   memberships: Array<{ tenant_id: string }>;
   membership_route?: 'ONBOARDING' | 'AUTO_ACTIVATE' | 'SELECT_COMPANY' | 'PROCEED';
@@ -59,6 +60,12 @@ export function MembershipRouteGate({ children }: { children: React.ReactNode })
           window.sessionStorage.setItem(SESSION_OK_KEY, '1');
         } catch {
           /* ignore */
+        }
+        if (me.email_verification_required) {
+          window.location.assign(
+            `/verify-email?next=${encodeURIComponent(window.location.pathname)}`,
+          );
+          return;
         }
         const route = me.membership_route;
 
