@@ -4,6 +4,7 @@ import {
   productTrendTokens,
   type StoreTrendSignal,
 } from './trend-signals';
+import { risingClustersForProduct, type ClusterLike } from '../listening/topics';
 import {
   normalizeContentFormat,
   type ContentFormat,
@@ -40,6 +41,7 @@ export type WeeklyPickReasonCode =
   | 'new_arrival'
   | 'store_trending'
   | 'market_trend'
+  | 'audience_demand'
   | 'high_performance'
   | 'low_performance_cooldown'
   | 'pinned';
@@ -86,12 +88,15 @@ export type WeeklyScoreContext = {
   performanceByProduct?: Readonly<Record<string, ProductPerformanceSummary>>;
   /** Phase 3: brand-wide best-performing format (fallback recommendation). */
   brandBestFormat?: string | null;
+  /** Weekly listening clusters (topics / questions): a rising one matching the product boosts it. */
+  audienceClusters?: ReadonlyArray<ClusterLike>;
 };
 
 /** Performance inputs threaded through ranking / selection (phase 3 feedback loop). */
 export type WeeklyPerformanceInput = {
   performanceByProduct?: Readonly<Record<string, ProductPerformanceSummary>>;
   brandBestFormat?: string | null;
+  audienceClusters?: ReadonlyArray<ClusterLike>;
 };
 
 const FORMAT_LABELS: Record<ContentFormat, { en: string; ar: string }> = {
@@ -378,6 +383,26 @@ export function scoreWeeklyCandidate(
     }
   }
 
+  const rising = risingClustersForProduct(ctx.audienceClusters ?? [], {
+    name: candidate.name,
+    category: candidate.category,
+  });
+  if (rising.length) {
+    const labels = rising.slice(0, 2).map((c) => c.label);
+    reasons.push(
+      reason(
+        'audience_demand',
+        Math.min(
+          18,
+          8 + 4 * Math.min(2, rising.length) + (rising.some((c) => c.kind === 'QUESTION') ? 2 : 0),
+        ),
+        'Your audience is talking about it more this week (listening)',
+        'جمهورك يتحدث عنه أكثر هذا الأسبوع (الرصد الاجتماعي)',
+        labels.join(' | '),
+      ),
+    );
+  }
+
   const perf = ctx.performanceByProduct?.[candidate.brandProductId];
   const recommendedFormat = recommendedFormatFor(perf, ctx.brandBestFormat);
   if (perf && perf.postsCount > 0 && perf.vsBrandAvgPct != null) {
@@ -475,6 +500,7 @@ export function rankWeeklyCandidates(
         trendTopics,
         performanceByProduct: input.performanceByProduct,
         brandBestFormat: input.brandBestFormat,
+        audienceClusters: input.audienceClusters,
       }),
     )
     .sort(

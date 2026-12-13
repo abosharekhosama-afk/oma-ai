@@ -82,6 +82,30 @@ async function main() {
       .catch((err) => log.error({ err: String(err) }, 'weekly picks sync failed'));
   setTimeout(weeklyPicks, 2 * 60_000);
   setInterval(weeklyPicks, 6 * 60 * 60 * 1000);
+  // Listening: weekly topic / question / complaint clusters. DB-state driven, so the first tick
+  // after boot catches up anything missed (LISTENING_TOPICS_JOB=false disables).
+  const listeningTopics = () =>
+    void import('./listening/topics-job')
+      .then(({ runListeningTopicsTick }) => runListeningTopicsTick())
+      .then((res) => {
+        if (!res.skipped && (res.computed || res.failed)) log.info(res, 'listening topics tick');
+      })
+      .catch((err) => log.error({ err: String(err) }, 'listening topics tick failed'));
+  setTimeout(listeningTopics, 3 * 60_000);
+  setInterval(listeningTopics, 6 * 60 * 60 * 1000);
+  // Listening: AI sentiment for unclear NEW mentions (batched, per-brand daily cap, cached;
+  // skipped silently unless live AI is configured; LISTENING_AI_SENTIMENT=false disables).
+  const listeningSentimentAi = () =>
+    void import('./listening/sentiment-ai')
+      .then(({ runListeningSentimentAiTick }) => runListeningSentimentAiTick())
+      .then((res) => {
+        if (!res.skipped && (res.relabelled || res.failedBatches)) {
+          log.info(res, 'listening sentiment ai tick');
+        }
+      })
+      .catch((err) => log.error({ err: String(err) }, 'listening sentiment ai tick failed'));
+  setTimeout(listeningSentimentAi, 4 * 60_000);
+  setInterval(listeningSentimentAi, 15 * 60_000);
   // DEC-029 4.8: daily read-only Meta Ads insights (META_ADS_MODE=live only).
   const metaAdsDaily = () =>
     void import('./brand/meta-ads-daily-sync')

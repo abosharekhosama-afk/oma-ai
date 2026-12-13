@@ -244,6 +244,10 @@ export type ListeningAngle = {
   text: string;
   /** Matching mentions behind it. */
   mentions: number;
+  /** Week-over-week trend when the angle comes from a weekly cluster. */
+  trend?: 'new' | 'up' | 'down' | 'flat';
+  /** 'cluster' = weekly listening cluster; 'hits' = raw recent mentions (no clusters yet). */
+  source?: 'cluster' | 'hits';
 };
 
 export type GenerationAngle = {
@@ -259,6 +263,7 @@ export type GenerationAngle = {
 const ANGLE_REASON_ORDER: readonly string[] = [
   'store_trending',
   'market_trend',
+  'audience_demand',
   'search_signal',
   'high_performance',
   'discount',
@@ -394,12 +399,12 @@ export function generationAngleText(angle: GenerationAngle | null | undefined): 
     );
   }
   if (angle.listening) {
+    const rising = angle.listening.trend === 'up' || angle.listening.trend === 'new';
+    const when = ' related mention(s)' + (rising ? ', rising this week' : '') + '): "';
     lines.push(
       (angle.listening.kind === 'question'
-        ? 'Answer this audience question (asked in ' +
-          angle.listening.mentions +
-          ' related mention(s)): "'
-        : 'Audience topic to address (in ' + angle.listening.mentions + ' related mention(s)): "') +
+        ? 'Answer this audience question (asked in ' + angle.listening.mentions + when
+        : 'Audience topic to address (in ' + angle.listening.mentions + when) +
         angle.listening.text +
         '"',
     );

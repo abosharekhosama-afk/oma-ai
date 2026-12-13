@@ -3466,6 +3466,12 @@ model ListeningHit {
   shareCount          Int             @default(0)
   /// When true, polling must not overwrite sentiment.
   sentimentLocked     Boolean         @default(false)
+  /// −1…1 from the lexicon classifier (or the AI label mapped to ±0.7 / 0). Null on mentions captured before this existed.
+  sentimentScore      Float?
+  /// 0…1. Null on older rows: only rows with a confidence are ever considered for AI re-labelling.
+  sentimentConfidence Float?
+  /// LEXICON | AI. Null on older rows.
+  sentimentSource     String?
   matchedKeywordsJson String          @default("[]")
   capturedAt          DateTime        @default(now())
   tenant              Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -3476,6 +3482,86 @@ model ListeningHit {
   @@index([tenantId, ruleId, capturedAt])
   @@index([tenantId, isHighPriority, capturedAt])
   @@index([tenantId, sentiment])
+  @@index([sentimentSource, capturedAt])
+}
+
+/// One weekly topic/question/complaint clustering run per brand (Monday 00:00 UTC week). Also the
+/// idempotency + catch-up marker for the worker job.
+model ListeningTopicRun {
+  id           String                  @id
+  tenantId     String
+  brandId      String
+  weekStart    DateTime
+  mentions     Int                     @default(0)
+  prevMentions Int                     @default(0)
+  clusterCount Int                     @default(0)
+  /// NONE | LABELED | SKIPPED | FAILED
+  aiStatus     String                  @default("NONE")
+  computedAt   DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+  clusters     ListeningTopicCluster[]
+
+  @@unique([tenantId, brandId, weekStart])
+}
+
+/// A topic, audience question or complaint cluster of one weekly run.
+model ListeningTopicCluster {
+  id           String            @id
+  runId        String
+  tenantId     String
+  brandId      String
+  weekStart    DateTime
+  /// TOPIC | QUESTION | COMPLAINT
+  kind         String
+  clusterKey   String
+  label        String
+  /// RULE | AI
+  labelSource  String            @default("RULE")
+  termsJson    String            @default("[]")
+  mentions     Int
+  prevMentions Int               @default(0)
+  /// new | up | down | flat
+  trend        String            @default("flat")
+  trendPct     Int?
+  positive     Int               @default(0)
+  neutral      Int               @default(0)
+  negative     Int               @default(0)
+  engagement   Int               @default(0)
+  examplesJson String            @default("[]")
+  rank         Int               @default(0)
+  createdAt    DateTime          @default(now())
+  run          ListeningTopicRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, clusterKey])
+  @@index([tenantId, brandId, weekStart])
+}
+
+/// AI sentiment results by normalized-text hash (per tenant), so identical mentions are never re-classified.
+model ListeningSentimentCache {
+  id        String         @id
+  tenantId  String
+  textHash  String
+  label     InboxSentiment
+  score     Float
+  createdAt DateTime       @default(now())
+
+  @@unique([tenantId, textHash])
+}
+
+/// Daily per-brand counter that caps AI spend on listening (sentiment labels, cluster labels).
+model ListeningAiUsage {
+  id        String   @id
+  tenantId  String
+  brandId   String
+  /// UTC day, YYYY-MM-DD.
+  day       String
+  /// sentiment | labels
+  kind      String
+  mentions  Int      @default(0)
+  calls     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, brandId, day, kind])
 }
 
 /// Deduplicated inbound provider webhooks (FR-090). Tenant is filled after page mapping.

@@ -35,6 +35,7 @@ import { ListeningShimmer } from '../../../../components/ui/screen-shimmer';
 import { ListeningDateRange, resolveDateRange, type DateRangeValue } from './listening-date-range';
 import { ListeningSourceMenu } from './listening-source-menu';
 import { ListeningVolumeChart } from './listening-volume-chart';
+import { ListeningTopicsPanel } from './listening-topics-panel';
 import {
   exportHitsCsv,
   formatCount,
@@ -565,6 +566,8 @@ export function ListeningClient({ view }: { view: ListeningView }) {
           </section>
         </>
       ) : null}
+
+      {view === 'brand' ? <ListeningTopicsPanel brandId={activeBrandId} /> : null}
 
       <section className="oma-plx-listening-panel oma-plx-listening-mentions">
         <header className="oma-plx-listening-panel__head">

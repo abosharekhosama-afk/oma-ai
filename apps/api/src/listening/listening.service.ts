@@ -1,6 +1,7 @@
-import { getPrisma, tenantWhere } from '@oma/db';
+import { getPrisma, loadBrandListeningClusters, tenantWhere } from '@oma/db';
 import { billingService } from '../billing/billing.service';
 import {
+  analyzeSentiment,
   buildListeningSourceCatalog,
   DomainError,
   ListeningRuleValidationError,
@@ -8,7 +9,6 @@ import {
   newId,
   validateListeningRuleWrite,
 } from '@oma/domain';
-import { classifySentiment } from '../inbox/sentiment';
 import { enqueueListeningPoll } from '../inbox/enqueue-inbox';
 
 export type ListHitsQuery = {
@@ -997,7 +997,8 @@ export class ListeningService {
     commentCount?: number;
     shareCount?: number;
   }) {
-    const sentiment = classifySentiment(input.content);
+    const analysis = analyzeSentiment(input.content);
+    const sentiment = analysis.label;
     const isHighPriority = sentiment === 'NEGATIVE';
     const existing = input.ruleId
       ? await getPrisma().listeningHit.findUnique({
@@ -1025,9 +1026,16 @@ export class ListeningService {
           likeCount: input.likeCount ?? existing.likeCount,
           commentCount: input.commentCount ?? existing.commentCount,
           shareCount: input.shareCount ?? existing.shareCount,
-          ...(existing.sentimentLocked
+          // Stored sentiment is only labelled for new mentions (never re-labelled on re-ingest).
+          ...(existing.sentimentLocked || existing.sentiment
             ? {}
-            : { sentiment, isHighPriority: existing.isHighPriority || isHighPriority }),
+            : {
+                sentiment,
+                sentimentScore: analysis.score,
+                sentimentConfidence: analysis.confidence,
+                sentimentSource: 'LEXICON',
+                isHighPriority: existing.isHighPriority || isHighPriority,
+              }),
         },
       });
       return { id: updated.id, duplicate: true };
@@ -1048,6 +1056,9 @@ export class ListeningService {
         url: input.url ?? null,
         mediaUrlsJson: input.mediaUrls?.length ? JSON.stringify(input.mediaUrls) : null,
         sentiment,
+        sentimentScore: analysis.score,
+        sentimentConfidence: analysis.confidence,
+        sentimentSource: 'LEXICON',
         isHighPriority,
         likeCount: input.likeCount ?? 0,
         commentCount: input.commentCount ?? 0,
@@ -1056,6 +1067,38 @@ export class ListeningService {
       },
     });
     return { id, duplicate: false, sentiment, isHighPriority };
+  }
+
+  /**
+   * This week's topics, audience questions and complaints for a brand (weekly clustering job).
+   * `data` is null until the first run has produced clusters.
+   */
+  async topics(tenantId: string, brandId?: string) {
+    if (!brandId) return { data: null };
+    const found = await loadBrandListeningClusters(tenantId, brandId);
+    if (!found) return { data: null };
+    return {
+      data: {
+        week_start: found.weekStart,
+        current_week: found.currentWeek,
+        mentions: found.mentions,
+        prev_mentions: found.prevMentions,
+        computed_at: found.computedAt,
+        clusters: found.clusters.map((c) => ({
+          key: c.key,
+          kind: c.kind,
+          label: c.label,
+          label_source: c.labelSource,
+          terms: c.terms,
+          mentions: c.mentions,
+          prev_mentions: c.prevMentions,
+          trend: c.trend,
+          trend_pct: c.trendPct,
+          sentiment: c.sentiment,
+          examples: c.examples,
+        })),
+      },
+    };
   }
 }
 

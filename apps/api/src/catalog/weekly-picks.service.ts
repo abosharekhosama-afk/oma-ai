@@ -3,6 +3,7 @@ import {
   ensureBrandProductsForLatestScan,
   generateWeeklyPicksForBrand,
   getPrisma,
+  loadBrandListeningClusters,
   loadWeeklyPerformanceSignals,
   loadWeeklyPickCandidates,
   recentMarketTrendTopics,
@@ -116,10 +117,11 @@ export class WeeklyPicksService {
     const dismissedIds = rows
       .filter((r) => r.status === 'SWAPPED_OUT')
       .map((r) => r.brandProductId);
-    const [searchQueries, trendTopics, performance] = await Promise.all([
+    const [searchQueries, trendTopics, performance, audience] = await Promise.all([
       recentSearchQueries(tenantId, brandId),
       recentMarketTrendTopics(tenantId, brandId),
       loadWeeklyPerformanceSignals(tenantId, brandId),
+      loadBrandListeningClusters(tenantId, brandId),
     ]);
     const ranked = rankWeeklyCandidates({
       candidates,
@@ -127,6 +129,7 @@ export class WeeklyPicksService {
       trendTopics,
       performanceByProduct: performance.performanceByProduct,
       brandBestFormat: performance.brandBestFormat,
+      audienceClusters: audience?.clusters,
     });
     const skip = new Set([...activeIds, ...dismissedIds]);
     const alternatives = ranked
@@ -169,6 +172,7 @@ export class WeeklyPicksService {
         candidates_count: candidates.length,
         search_signal: searchQueries.length > 0,
         market_trend_signal: trendTopics.length > 0,
+        audience_signal: Boolean(audience?.clusters.length),
         market_trend_topics: discriminativeTrendTopics(trendTopics, candidates).slice(0, 8),
         store_trend_products: candidates.filter((c) => c.storeTrendSignals?.length).length,
         performance_signal: performance.postsMeasured > 0,
@@ -337,20 +341,23 @@ export class WeeklyPicksService {
     pick: { weekStart: Date; brandProductId: string },
     requested?: string | null,
   ) {
-    const [candidates, weekRows, searchQueries, rawTopics, performance] = await Promise.all([
-      loadCandidates(tenantId, brandId),
-      getPrisma().weeklyProductPick.findMany({
-        where: { tenantId, brandId, weekStart: pick.weekStart },
-        select: { brandProductId: true, status: true },
-      }),
-      recentSearchQueries(tenantId, brandId),
-      recentMarketTrendTopics(tenantId, brandId),
-      loadWeeklyPerformanceSignals(tenantId, brandId),
-    ]);
+    const [candidates, weekRows, searchQueries, rawTopics, performance, audience] =
+      await Promise.all([
+        loadCandidates(tenantId, brandId),
+        getPrisma().weeklyProductPick.findMany({
+          where: { tenantId, brandId, weekStart: pick.weekStart },
+          select: { brandProductId: true, status: true },
+        }),
+        recentSearchQueries(tenantId, brandId),
+        recentMarketTrendTopics(tenantId, brandId),
+        loadWeeklyPerformanceSignals(tenantId, brandId),
+        loadBrandListeningClusters(tenantId, brandId),
+      ]);
     const trendTopics = discriminativeTrendTopics(rawTopics, candidates);
     const perf = {
       performanceByProduct: performance.performanceByProduct,
       brandBestFormat: performance.brandBestFormat,
+      audienceClusters: audience?.clusters,
     };
     const currentIds = weekRows
       .filter((r) => r.status !== 'SWAPPED_OUT')

@@ -1,4 +1,10 @@
-import { getPrisma, loadAccountSnapshots, loadD7ScoredPosts, tenantWhere } from '@oma/db';
+import {
+  getPrisma,
+  loadAccountSnapshots,
+  loadBrandListeningClusters,
+  loadD7ScoredPosts,
+  tenantWhere,
+} from '@oma/db';
 import {
   DomainError,
   buildStrategyEvidencePack,
@@ -33,7 +39,7 @@ export async function loadStrategyEvidencePack(
   if (!opts.fresh && !opts.now && hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.pack;
   const from = new Date(now.getTime() - days * DAY_MS);
   const prisma = getPrisma();
-  const [scored, pages, listeningHits] = await Promise.all([
+  const [scored, pages, listeningHits, listeningClusters] = await Promise.all([
     loadD7ScoredPosts({ tenantId, brandId, from, to: now, now }).catch(() => []),
     prisma.socialPage
       .findMany({
@@ -62,6 +68,7 @@ export async function loadStrategyEvidencePack(
         },
       })
       .catch(() => []),
+    loadBrandListeningClusters(tenantId, brandId, now),
   ]);
   const pageIds = pages.map((p) => p.id);
   const networkOf = new Map(pages.map((p) => [p.id, String(p.network).toLowerCase()]));
@@ -164,7 +171,7 @@ export async function loadStrategyEvidencePack(
       score: s.score,
     })),
     audience: [...perNetwork.entries()].map(([network, a]) => ({ network, ...a })),
-    listening: summarizeListening(listeningHits),
+    listening: summarizeListening(listeningHits, listeningClusters?.clusters),
   });
   cache.set(key, { at: Date.now(), pack });
   if (cache.size > 500) cache.delete(cache.keys().next().value!);

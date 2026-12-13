@@ -1,23 +1,12 @@
 import { getPrisma } from '@oma/db';
-import { newId, notificationAllowed } from '@oma/domain';
+import {
+  classifySentimentText as classifySentiment,
+  newId,
+  notificationAllowed,
+} from '@oma/domain';
 
 export type InboxPlatform = 'META_FB' | 'META_IG' | 'TIKTOK' | 'LINKEDIN' | 'X' | 'WHATSAPP';
 export type InboxConvType = 'DIRECT_MESSAGE' | 'POST_COMMENT' | 'DARK_COMMENT' | 'MENTION';
-
-const NEG =
-  /\b(bad|awful|terrible|hate|angry|worst|scam|refund|broken|disappointed|horrible|poor|fail)\b|سيء|سيئة|فظيع|احتيال|استرجاع|غاضب|محبط/i;
-const POS =
-  /\b(great|love|amazing|excellent|thanks|thank you|awesome|perfect|wonderful|best)\b|رائع|ممتاز|شكرا|أحب|ممتازة|جميل/i;
-
-function classifySentiment(text: string): 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE' {
-  const t = (text || '').trim();
-  if (!t) return 'NEUTRAL';
-  const neg = NEG.test(t);
-  const pos = POS.test(t);
-  if (neg && !pos) return 'NEGATIVE';
-  if (pos && !neg) return 'POSITIVE';
-  return 'NEUTRAL';
-}
 
 function previewOf(text: string, max = 140) {
   const t = text.replace(/\s+/g, ' ').trim();

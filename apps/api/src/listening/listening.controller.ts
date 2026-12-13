@@ -81,6 +81,12 @@ export class ListeningController {
     });
   }
 
+  @Get('api/v1/listening/topics')
+  @UseGuards(AuthGuard, CapabilitiesGuard)
+  topics(@Req() req: Request, @Query('brandId') brandId?: string) {
+    return listeningService.topics(ctx(req).tenantId, brandId || undefined);
+  }
+
   @Get('api/v1/listening/hits')
   @UseGuards(AuthGuard, CapabilitiesGuard)
   listHits(

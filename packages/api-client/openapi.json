@@ -239,6 +239,62 @@
         ]
       }
     },
+    "/api/v1/auth/verify-email/status": {
+      "get": {
+        "operationId": "EmailVerificationController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "EmailVerification"
+        ]
+      }
+    },
+    "/api/v1/auth/verify-email/send": {
+      "post": {
+        "operationId": "EmailVerificationController_send",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "EmailVerification"
+        ]
+      }
+    },
+    "/api/v1/auth/verify-email/confirm": {
+      "post": {
+        "operationId": "EmailVerificationController_confirm",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "EmailVerification"
+        ]
+      }
+    },
+    "/api/v1/auth/verify-email/change-email": {
+      "post": {
+        "operationId": "EmailVerificationController_changeEmail",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "EmailVerification"
+        ]
+      }
+    },
     "/api/v1/audit-events": {
       "get": {
         "operationId": "AuditController_list",
@@ -626,6 +682,128 @@
         },
         "tags": [
           "Analytics"
+        ]
+      }
+    },
+    "/api/v1/brands/{brandId}/analytics/performance": {
+      "get": {
+        "operationId": "BrandPerformanceController_performance",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BrandPerformance"
+        ]
+      }
+    },
+    "/api/v1/brands/{brandId}/analytics/evidence-pack": {
+      "get": {
+        "operationId": "BrandPerformanceController_evidencePack",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BrandPerformance"
+        ]
+      }
+    },
+    "/api/v1/analytics/competitors": {
+      "get": {
+        "operationId": "CompetitorAnalyticsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CompetitorAnalytics"
+        ]
+      },
+      "post": {
+        "operationId": "CompetitorAnalyticsController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CompetitorAnalytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/competitors/overview": {
+      "get": {
+        "operationId": "CompetitorAnalyticsController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CompetitorAnalytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/competitors/timeseries": {
+      "get": {
+        "operationId": "CompetitorAnalyticsController_timeseries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CompetitorAnalytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/competitors/{id}": {
+      "patch": {
+        "operationId": "CompetitorAnalyticsController_update",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CompetitorAnalytics"
+        ]
+      },
+      "delete": {
+        "operationId": "CompetitorAnalyticsController_remove",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CompetitorAnalytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/competitors/sync": {
+      "post": {
+        "operationId": "CompetitorAnalyticsController_sync",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CompetitorAnalytics"
         ]
       }
     },
@@ -1364,6 +1542,48 @@
         },
         "tags": [
           "Catalog"
+        ]
+      }
+    },
+    "/api/v1/brands/{brandId}/weekly-picks": {
+      "get": {
+        "operationId": "WeeklyPicksController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WeeklyPicks"
+        ]
+      }
+    },
+    "/api/v1/brands/{brandId}/weekly-picks/generate": {
+      "post": {
+        "operationId": "WeeklyPicksController_generate",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WeeklyPicks"
+        ]
+      }
+    },
+    "/api/v1/brands/{brandId}/weekly-picks/{pickId}": {
+      "patch": {
+        "operationId": "WeeklyPicksController_update",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WeeklyPicks"
         ]
       }
     },
@@ -3469,6 +3689,34 @@
         ]
       }
     },
+    "/api/v1/content/{contentId}/analytics": {
+      "get": {
+        "operationId": "ContentController_postAnalytics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Content"
+        ]
+      }
+    },
+    "/api/v1/content/{contentId}/analytics/refresh": {
+      "post": {
+        "operationId": "ContentController_refreshPostAnalytics",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Content"
+        ]
+      }
+    },
     "/api/v1/content/{contentId}": {
       "get": {
         "operationId": "ContentController_get",
@@ -4493,6 +4741,34 @@
         ]
       }
     },
+    "/api/v1/content/{contentId}/ai/generation-context": {
+      "get": {
+        "operationId": "ContentGenerationController_generationContext",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ContentGeneration"
+        ]
+      }
+    },
+    "/api/v1/content/{contentId}/ai/generate-post": {
+      "post": {
+        "operationId": "ContentGenerationController_generatePost",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ContentGeneration"
+        ]
+      }
+    },
     "/api/v1/workspace/settings": {
       "get": {
         "operationId": "WorkspaceSettingsController_getSettings",
@@ -4613,6 +4889,20 @@
         ]
       }
     },
+    "/api/v1/home/brands": {
+      "get": {
+        "operationId": "HomeBrandsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "HomeBrands"
+        ]
+      }
+    },
     "/api/v1/activity": {
       "get": {
         "operationId": "ActivityController_list",
@@ -4712,6 +5002,20 @@
       },
       "patch": {
         "operationId": "WorkDriveController_updateStorage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WorkDrive"
+        ]
+      }
+    },
+    "/api/v1/workspace/storage/scan-product-images": {
+      "patch": {
+        "operationId": "WorkDriveController_updateScanProductImages",
         "parameters": [],
         "responses": {
           "200": {
@@ -5728,6 +6032,20 @@
     "/api/v1/listening/stats": {
       "get": {
         "operationId": "ListeningController_stats",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Listening"
+        ]
+      }
+    },
+    "/api/v1/listening/topics": {
+      "get": {
+        "operationId": "ListeningController_topics",
         "parameters": [],
         "responses": {
           "200": {

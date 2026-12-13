@@ -1,20 +1,5 @@
 import { enforceAndConsumeUsage, getPrisma } from '@oma/db';
-import { DomainError, newId } from '@oma/domain';
-
-const NEG =
-  /\b(bad|awful|terrible|hate|angry|worst|scam|refund|broken|disappointed|horrible|poor|fail)\b|سيء|سيئة|فظيع|احتيال|غاضب|محبط/i;
-const POS =
-  /\b(great|love|amazing|excellent|thanks|thank you|awesome|perfect|wonderful|best)\b|رائع|ممتاز|شكرا|أحب|ممتازة|جميل/i;
-
-function classify(text: string): 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE' {
-  const t = (text || '').trim();
-  if (!t) return 'NEUTRAL';
-  const neg = NEG.test(t);
-  const pos = POS.test(t);
-  if (neg && !pos) return 'NEGATIVE';
-  if (pos && !neg) return 'POSITIVE';
-  return 'NEUTRAL';
-}
+import { DomainError, analyzeSentiment, classifySentimentText, newId } from '@oma/domain';
 
 function matchedTerms(content: string, keywords: string[], hashtags: string[]) {
   const lower = content.toLowerCase();
@@ -49,7 +34,8 @@ export async function recordListeningHit(input: {
   capturedAt?: Date;
 }): Promise<'created' | 'updated' | 'duplicate' | 'limit'> {
   const prisma = getPrisma();
-  const sentiment = classify(input.content);
+  const analysis = analyzeSentiment(input.content);
+  const sentiment = analysis.label;
   const isHighPriority = sentiment === 'NEGATIVE';
 
   const existing = await prisma.listeningHit.findUnique({
@@ -80,10 +66,14 @@ export async function recordListeningHit(input: {
             ? input.matchedKeywords
             : JSON.parse(existing.matchedKeywordsJson || '[]'),
         ),
-        ...(existing.sentimentLocked
+        // Sentiment is only labelled for new mentions; re-polls never re-label stored ones.
+        ...(existing.sentimentLocked || existing.sentiment
           ? {}
           : {
               sentiment,
+              sentimentScore: analysis.score,
+              sentimentConfidence: analysis.confidence,
+              sentimentSource: 'LEXICON',
               isHighPriority: existing.isHighPriority || isHighPriority,
             }),
       },
@@ -117,6 +107,9 @@ export async function recordListeningHit(input: {
       url: input.url ?? null,
       mediaUrlsJson: input.mediaUrls?.length ? JSON.stringify(input.mediaUrls) : null,
       sentiment,
+      sentimentScore: analysis.score,
+      sentimentConfidence: analysis.confidence,
+      sentimentSource: 'LEXICON',
       isHighPriority,
       likeCount: input.likeCount ?? 0,
       commentCount: input.commentCount ?? 0,
@@ -128,4 +121,4 @@ export async function recordListeningHit(input: {
   return 'created';
 }
 
-export { matchedTerms, classify as classifyListeningSentiment };
+export { matchedTerms, classifySentimentText as classifyListeningSentiment };

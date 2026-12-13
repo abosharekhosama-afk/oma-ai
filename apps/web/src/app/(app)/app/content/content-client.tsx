@@ -2291,6 +2291,17 @@ export default function ContentPage() {
   useEffect(() => {
     if (loading || createFromUrl.current || search.get('create') !== '1') return;
     createFromUrl.current = true;
+    // Listening "create content that answers": ?answer=<audience question> prefills the composer.
+    const answer = (search.get('answer') ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (answer) {
+      const brand = search.get('brand');
+      setCreateForm((f) => ({
+        ...f,
+        title: f.title || answer.slice(0, 120),
+        brief: f.brief || t('listening.topics.answerBrief').replace('{q}', answer),
+        ...(brand && brands.some((b) => b.id === brand) ? { brandId: brand } : {}),
+      }));
+    }
     setCreateOpen(true);
   }, [search, loading]);
 
