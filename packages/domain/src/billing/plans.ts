@@ -221,6 +221,21 @@ export const DEFAULT_PLAN_FOR_NEW_TENANTS: PlanCode = 'starter';
 /** Existing tenants without a row are grandfathered to Pro so current work is not blocked. */
 export const GRANDFATHER_PLAN_FOR_EXISTING: PlanCode = 'pro';
 
+/**
+ * Workspaces younger than this never get the grandfather plan from a lazy lookup: a brand-new
+ * workspace whose subscription row is missing (failed or interrupted creation) must start on the
+ * default plan, not silently receive Pro.
+ */
+export const NEW_TENANT_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function shouldGrandfatherTenant(
+  tenantCreatedAt: Date | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!tenantCreatedAt) return true;
+  return now.getTime() - tenantCreatedAt.getTime() > NEW_TENANT_GRACE_MS;
+}
+
 export type PlanLimitKey = keyof PlanLimits;
 export type PlanFeatureKey = keyof PlanFeatures;
 

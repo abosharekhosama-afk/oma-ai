@@ -32,6 +32,7 @@ import {
   GRANDFATHER_PLAN_FOR_EXISTING,
   addBillingPeriod,
   addDays,
+  shouldGrandfatherTenant,
   approvalModeAllowed,
   canonicalLimitKey,
   computeVat,
@@ -123,28 +124,45 @@ export class BillingService {
     const existing = await prisma.workspaceSubscription.findUnique({ where: { tenantId } });
     if (existing) return existing;
     const settings = await loadBillingSettings();
-    const grandfather = Boolean(opts?.grandfather);
+    let grandfather = Boolean(opts?.grandfather);
+    if (grandfather) {
+      const tenant = await prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { createdAt: true },
+      });
+      grandfather = shouldGrandfatherTenant(tenant?.createdAt);
+    }
     const planCode = grandfather ? GRANDFATHER_PLAN_FOR_EXISTING : DEFAULT_PLAN_FOR_NEW_TENANTS;
     const now = new Date();
     const trialDays = grandfather ? 0 : settings.trialDays;
     const status = grandfather ? 'active' : trialDays > 0 ? 'trialing' : 'incomplete';
-    return prisma.workspaceSubscription.create({
-      data: {
-        id: newId(),
-        tenantId,
-        planCode,
-        billingCycle: 'monthly',
-        status,
-        grandfathered: grandfather,
-        paymentDeferred: false,
-        vatRateBps: settings.vatRateBps,
-        trialEndsAt: trialDays > 0 ? addDays(now, trialDays) : null,
-        currentPeriodStart: now,
-        currentPeriodEnd:
-          trialDays > 0 ? addDays(now, trialDays) : addBillingPeriod(now, 'monthly'),
-        notes: grandfather ? 'Auto-assigned grandfather plan' : 'Default plan for new workspace',
-      },
-    });
+    try {
+      return await prisma.workspaceSubscription.create({
+        data: {
+          id: newId(),
+          tenantId,
+          planCode,
+          billingCycle: 'monthly',
+          status,
+          grandfathered: grandfather,
+          paymentDeferred: false,
+          vatRateBps: settings.vatRateBps,
+          trialEndsAt: trialDays > 0 ? addDays(now, trialDays) : null,
+          currentPeriodStart: now,
+          currentPeriodEnd:
+            trialDays > 0 ? addDays(now, trialDays) : addBillingPeriod(now, 'monthly'),
+          notes: grandfather ? 'Auto-assigned grandfather plan' : 'Default plan for new workspace',
+        },
+      });
+    } catch (err) {
+      // A page fires several billing requests at once; the loser of the race hits the unique
+      // tenantId constraint. Return the winner's row instead of a 500.
+      if ((err as { code?: string } | null)?.code === 'P2002') {
+        const winner = await prisma.workspaceSubscription.findUnique({ where: { tenantId } });
+        if (winner) return winner;
+      }
+      throw err;
+    }
   }
 
   async getPlanCode(tenantId: string): Promise<PlanCode> {

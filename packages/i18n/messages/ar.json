@@ -3138,6 +3138,8 @@
   "errors.workdrive_outdated": "نسخة WorkDrive هذه لا تدعم ربط التطبيقات بعد. اطلب من مسؤول WorkDrive تحديثها ثم حاول مجددًا.",
   "errors.workdrive_unreachable": "تعذّر الوصول إلى WorkDrive على هذا العنوان. تحقّق من العنوان أو حاول بعد بضع دقائق.",
   "errors.workdrive_unavailable": "تعذّر الوصول إلى WorkDrive الآن. حاول بعد قليل.",
+  "errors.schema_out_of_date": "الخدمة قيد التحديث حالياً. يرجى المحاولة بعد دقائق.",
+  "errors.service_unavailable": "الخدمة غير متاحة مؤقتاً. يرجى المحاولة بعد قليل.",
   "media.add": "إضافة وسائط",
   "media.askAdmin": "اطلب من مسؤول مساحة العمل إعداد التخزين.",
   "media.brandAssets": "أصول العلامة",
