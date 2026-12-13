@@ -8,11 +8,17 @@ const db = vi.hoisted(() => ({
   hits: [] as Array<Record<string, any>>,
   itemWhere: null as null | Record<string, any>,
   breakItems: false,
+  clusters: null as null | Record<string, any>,
+  breakClusters: false,
 }));
 
 vi.mock('@oma/db', () => ({
   tenantWhere: (tenantId: string, where: Record<string, any>) => ({ tenantId, ...where }),
   loadD7ScoredPosts: async () => db.scored,
+  loadBrandListeningClusters: async () => {
+    if (db.breakClusters) throw new Error('clusters down');
+    return db.clusters;
+  },
   getPrisma: () => ({
     contentItem: {
       findMany: async ({ where }: { where: Record<string, any> }) => {
@@ -88,6 +94,8 @@ describe('loadGenerationContext', () => {
     db.pick = null;
     db.hits = [];
     db.breakItems = false;
+    db.clusters = null;
+    db.breakClusters = false;
   });
 
   it('returns nothing (prompt unchanged) when there is no data', async () => {
@@ -143,6 +151,65 @@ describe('loadGenerationContext', () => {
     const view = generationContextView(ctx, 'ar');
     expect(view.summary.map((s) => s.kind)).toEqual(['reason', 'format', 'question']);
     expect(view.summary[0]!.text).toBe('رائج في المتجر');
+  });
+
+  const weeklyClusters = (clusters: Array<Record<string, any>>) => ({
+    weekStart: '2026-12-07',
+    currentWeek: true,
+    mentions: 30,
+    prevMentions: 20,
+    computedAt: now,
+    clusters: clusters.map((c) => ({
+      labelSource: 'RULE',
+      prevMentions: 0,
+      trendPct: null,
+      sentiment: { positive: 0, neutral: 0, negative: 0 },
+      examples: [],
+      ...c,
+    })),
+  });
+
+  it('prefers the weekly cluster (best audience question, with trend) over raw mentions', async () => {
+    db.hits = [{ content: 'Does the aloe face cream suit oily skin?', likeCount: 2 }];
+    db.clusters = weeklyClusters([
+      {
+        key: 'TOPIC:aloe',
+        kind: 'TOPIC',
+        label: 'aloe cream',
+        terms: ['aloe', 'cream'],
+        mentions: 9,
+        trend: 'flat',
+      },
+      {
+        key: 'QUESTION:oily',
+        kind: 'QUESTION',
+        label: 'Is the aloe face cream good for dry skin?',
+        terms: ['aloe', 'cream', 'dry'],
+        mentions: 5,
+        trend: 'up',
+        trendPct: 66,
+      },
+    ]);
+    const ctx = await loadGenerationContext({ ...base, product });
+    expect(ctx.angle?.listening).toMatchObject({
+      kind: 'question',
+      source: 'cluster',
+      trend: 'up',
+    });
+    expect(ctx.angleText).toContain('dry skin');
+    expect(ctx.angleText).toContain('rising this week');
+    expect(ctx.angleText).not.toContain('oily skin');
+    const view = generationContextView(ctx, 'en');
+    expect(view.summary.some((s) => s.kind === 'question')).toBe(true);
+  });
+
+  it('falls back to raw mentions when clusters are missing or fail to load', async () => {
+    db.hits = [{ content: 'Does the aloe face cream suit oily skin?', likeCount: 2 }];
+    db.clusters = null;
+    expect((await loadGenerationContext({ ...base, product })).angleText).toContain('oily skin?');
+    clearGenerationContextCache();
+    db.breakClusters = true;
+    expect((await loadGenerationContext({ ...base, product })).angleText).toContain('oily skin?');
   });
 
   it('skips the angle when the slot has no product', async () => {

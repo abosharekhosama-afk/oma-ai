@@ -288,3 +288,67 @@ export function updateListeningAlert(
 export function deleteListeningAlert(id: string) {
   return api<{ ok: boolean }>(`/api/v1/listening/alerts/${id}`, { method: 'DELETE' });
 }
+
+/* ── Weekly topics, audience questions and complaints ── */
+
+export type ListeningClusterKind = 'TOPIC' | 'QUESTION' | 'COMPLAINT';
+export type ListeningClusterTrend = 'new' | 'up' | 'down' | 'flat';
+
+export type ListeningCluster = {
+  key: string;
+  kind: ListeningClusterKind;
+  label: string;
+  label_source: 'RULE' | 'AI';
+  terms: string[];
+  mentions: number;
+  prev_mentions: number;
+  trend: ListeningClusterTrend;
+  trend_pct: number | null;
+  sentiment: { positive: number; neutral: number; negative: number };
+  examples: Array<{ id: string; text: string; sentiment: string | null; platform: string | null }>;
+};
+
+export type ListeningTopics = {
+  week_start: string;
+  /** False when this is the last full week (the current one has too little data yet). */
+  current_week: boolean;
+  mentions: number;
+  prev_mentions: number;
+  computed_at: string;
+  clusters: ListeningCluster[];
+};
+
+export async function getListeningTopics(brandId: string): Promise<ListeningTopics | null> {
+  try {
+    const res = await api<{ data?: ListeningTopics | null }>(
+      '/api/v1/listening/topics?brandId=' + encodeURIComponent(brandId),
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const TREND_ARROW: Record<ListeningClusterTrend, string> = {
+  new: '★',
+  up: '↑',
+  down: '↓',
+  flat: '→',
+};
+
+/** Arrow (+ percent when known) shown next to a cluster, e.g. "↑ 40%", "★", "→". */
+export function clusterTrendText(c: Pick<ListeningCluster, 'trend' | 'trend_pct'>): string {
+  const arrow = TREND_ARROW[c.trend];
+  if (c.trend === 'new' || c.trend_pct == null) return arrow;
+  return arrow + ' ' + Math.abs(c.trend_pct) + '%';
+}
+
+/** Content composer link prefilled with an audience question ("اصنع محتوى يجاوب"). */
+export function answerContentHref(brandId: string | null | undefined, question: string): string {
+  const qs = new URLSearchParams({
+    create: '1',
+    answer: question.replace(/\s+/g, ' ').trim().slice(0, 200),
+  });
+  if (brandId) qs.set('brand', brandId);
+  return '/app/content?' + qs.toString();
+}

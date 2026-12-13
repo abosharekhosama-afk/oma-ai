@@ -18,6 +18,7 @@ import { tenantWhere } from './tenant-scope';
 import { syncBrandProductsFromScan } from './brand-products';
 import { loadBrandPerformanceRows } from './post-metric-snapshot';
 import { loadD7ScoredPosts } from './account-snapshots';
+import { loadBrandListeningClusters } from './listening-topics';
 
 /**
  * Weekly product picks inputs + generation core, shared by the API (manual generate / refresh)
@@ -318,13 +319,15 @@ export async function generateWeeklyPicksForBrand(input: {
   now?: Date;
 }): Promise<GenerateWeeklyPicksResult> {
   const { tenantId, brandId, weekStart } = input;
-  const [candidates, existing, searchQueries, trendTopics, performance] = await Promise.all([
-    loadWeeklyPickCandidates(tenantId, brandId),
-    getPrisma().weeklyProductPick.findMany({ where: { tenantId, brandId, weekStart } }),
-    recentSearchQueries(tenantId, brandId),
-    recentMarketTrendTopics(tenantId, brandId),
-    loadWeeklyPerformanceSignals(tenantId, brandId, input.now),
-  ]);
+  const [candidates, existing, searchQueries, trendTopics, performance, audience] =
+    await Promise.all([
+      loadWeeklyPickCandidates(tenantId, brandId),
+      getPrisma().weeklyProductPick.findMany({ where: { tenantId, brandId, weekStart } }),
+      recentSearchQueries(tenantId, brandId),
+      recentMarketTrendTopics(tenantId, brandId),
+      loadWeeklyPerformanceSignals(tenantId, brandId, input.now),
+      loadBrandListeningClusters(tenantId, brandId, input.now),
+    ]);
   if (!candidates.length) return { status: 'catalog_empty' };
   const kept = existing.filter((r) => r.status === 'USED' || (r.status === 'ACTIVE' && r.pinned));
   const keptIds = kept.map((r) => r.brandProductId);
@@ -341,6 +344,7 @@ export async function generateWeeklyPicksForBrand(input: {
     trendTopics,
     performanceByProduct: performance.performanceByProduct,
     brandBestFormat: performance.brandBestFormat,
+    audienceClusters: audience?.clusters,
   });
   const selectedIds = new Set(selection.map((s) => s.brandProductId));
   const existingById = new Map(existing.map((r) => [r.brandProductId, r]));

@@ -21,6 +21,7 @@ const BOTTOM_N = 2;
 const TIMES_N = 5;
 const TOPICS_N = 6;
 const QUESTIONS_N = 3;
+const COMPLAINTS_N = 3;
 const QUESTION_CHARS = 140;
 const AUDIENCE_N = 6;
 /** A group needs this many scored posts to be listed. */
@@ -42,11 +43,32 @@ export type EvidenceGroup = {
 
 export type EvidenceBestTime = { network: string; weekday: string; time: string };
 
+export type EvidenceClusterTrend = 'new' | 'up' | 'down' | 'flat';
+
+/** Minimal shape of a weekly listening cluster (see listening/topics) used by the pack. */
+export type EvidenceCluster = {
+  kind: 'TOPIC' | 'QUESTION' | 'COMPLAINT';
+  label: string;
+  mentions: number;
+  trend: EvidenceClusterTrend;
+};
+
 export type ListeningSummary = {
   mentions: number;
   sentiment: { positive_pct: number; neutral_pct: number; negative_pct: number } | null;
-  top_topics: Array<{ topic: string; mentions: number }>;
+  top_topics: Array<{ topic: string; mentions: number; trend?: EvidenceClusterTrend }>;
   top_questions: string[];
+  /** Weekly clusters only: what people complain about, most mentioned first. */
+  top_complaints?: Array<{ topic: string; mentions: number; trend?: EvidenceClusterTrend }>;
+  /** Where topics/questions/complaints came from: weekly clusters, or raw keyword counts. */
+  source?: 'clusters' | 'keywords';
+};
+
+const TREND_MARK: Record<EvidenceClusterTrend, string> = {
+  new: ' (new)',
+  up: ' ↑',
+  down: ' ↓',
+  flat: '',
 };
 
 export type AudienceSummary = {
@@ -128,6 +150,7 @@ export function summarizeListening(
     commentCount?: number | null;
     shareCount?: number | null;
   }>,
+  clusters?: ReadonlyArray<EvidenceCluster> | null,
 ): ListeningSummary | null {
   if (!hits.length) return null;
   let pos = 0;
@@ -168,8 +191,39 @@ export function summarizeListening(
   }
   const rated = pos + neu + neg;
   const pct = (n: number) => Math.round((n / rated) * 100);
+  // Weekly clusters (Arabic-normalized, with trend) replace the keyword-only counts when present.
+  const byMentions = (kind: EvidenceCluster['kind']) =>
+    (clusters ?? [])
+      .filter((c) => c.kind === kind && c.label.trim())
+      .sort((a, b) => b.mentions - a.mentions);
+  const clusterTopics = byMentions('TOPIC');
+  const clusterQuestions = byMentions('QUESTION');
+  const clusterComplaints = byMentions('COMPLAINT');
+  if (clusterTopics.length || clusterQuestions.length || clusterComplaints.length) {
+    return {
+      mentions: hits.length,
+      sentiment: rated
+        ? { positive_pct: pct(pos), neutral_pct: pct(neu), negative_pct: pct(neg) }
+        : null,
+      top_topics: clusterTopics.slice(0, TOPICS_N).map((c) => ({
+        topic: clean(c.label, 40),
+        mentions: c.mentions,
+        trend: c.trend,
+      })),
+      top_questions: clusterQuestions
+        .slice(0, QUESTIONS_N)
+        .map((c) => clean(c.label, QUESTION_CHARS)),
+      top_complaints: clusterComplaints.slice(0, COMPLAINTS_N).map((c) => ({
+        topic: clean(c.label, 40),
+        mentions: c.mentions,
+        trend: c.trend,
+      })),
+      source: 'clusters',
+    };
+  }
   return {
     mentions: hits.length,
+    source: 'keywords',
     sentiment: rated
       ? { positive_pct: pct(pos), neutral_pct: pct(neu), negative_pct: pct(neg) }
       : null,
@@ -321,7 +375,15 @@ export function evidencePackText(
           : '') +
         (pack.listening.top_topics.length
           ? '; topics: ' +
-            pack.listening.top_topics.map((t) => t.topic + ' ' + t.mentions).join(', ')
+            pack.listening.top_topics
+              .map((t) => t.topic + ' ' + t.mentions + TREND_MARK[t.trend ?? 'flat'])
+              .join(', ')
+          : '') +
+        (pack.listening.top_complaints?.length
+          ? '; complaints: ' +
+            pack.listening.top_complaints
+              .map((t) => t.topic + ' ' + t.mentions + TREND_MARK[t.trend ?? 'flat'])
+              .join(', ')
           : '')
       : null,
     pack.listening?.top_questions.length

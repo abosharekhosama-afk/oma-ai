@@ -1,18 +1,12 @@
-export type SentimentLabel = 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE';
+import { classifySentimentText, type SentimentLabel } from '@oma/domain';
 
-const NEG =
-  /\b(bad|awful|terrible|hate|angry|worst|scam|refund|broken|disappointed|angry|horrible|poor|fail)\b|سيء|سيئة|فظيع|احتيال|استرجاع|غاضب|محبط/i;
-const POS =
-  /\b(great|love|amazing|excellent|thanks|thank you|awesome|perfect|wonderful|best)\b|رائع|ممتاز|شكرا|أحب|ممتازة|جميل/i;
+export type { SentimentLabel };
 
-/** Fast local classifier. Live AI sentiment is intentionally not wired (cost + quality);
- * set AI_SENTIMENT_ENABLED later if a cheap model path is added. Regex remains the default. */
+/**
+ * Local sentiment classifier (Arabic MSA + Levantine/Gulf/Egyptian dialects and English, with
+ * negation, intensifiers, emojis and simple sarcasm cues). Live AI sentiment for unclear
+ * listening mentions runs in the worker (batched, capped per brand per day).
+ */
 export function classifySentiment(text: string): SentimentLabel {
-  const t = (text || '').trim();
-  if (!t) return 'NEUTRAL';
-  const neg = NEG.test(t);
-  const pos = POS.test(t);
-  if (neg && !pos) return 'NEGATIVE';
-  if (pos && !neg) return 'POSITIVE';
-  return 'NEUTRAL';
+  return classifySentimentText(text);
 }

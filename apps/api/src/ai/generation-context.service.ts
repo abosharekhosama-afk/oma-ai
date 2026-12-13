@@ -1,7 +1,8 @@
-import { getPrisma, loadD7ScoredPosts, tenantWhere } from '@oma/db';
+import { getPrisma, loadBrandListeningClusters, loadD7ScoredPosts, tenantWhere } from '@oma/db';
 import {
   angleReasons,
   angleSummaryItems,
+  bestClusterForProduct,
   generationAngleText,
   parseWeeklyPickReasons,
   pickListeningAngle,
@@ -9,6 +10,7 @@ import {
   topExamplesText,
   type ExampleCandidate,
   type GenerationAngle,
+  type ListeningAngle,
   type ProductContentContext,
   type StrategyEvidencePack,
   type TopPostExample,
@@ -147,30 +149,50 @@ async function loadAngle(input: {
         })
         .catch(() => null)
     : null;
-  const hits = await prisma.listeningHit
-    .findMany({
-      where: {
-        tenantId: input.tenantId,
-        isExcluded: false,
-        isHidden: false,
-        capturedAt: {
-          gte: new Date(input.now.getTime() - EXAMPLE_WINDOW_DAYS * DAY_MS),
-          lte: input.now,
-        },
-        rule: { brandId: input.brandId },
-      },
-      orderBy: { capturedAt: 'desc' },
-      take: LISTENING_SAMPLE,
-      select: {
-        content: true,
-        matchedKeywordsJson: true,
-        likeCount: true,
-        commentCount: true,
-        shareCount: true,
-      },
-    })
-    .catch(() => []);
-  const listening = pickListeningAngle(hits, { name: product.name, category: product.category });
+  // Weekly clusters first (Arabic-normalized, best-matching audience question / topic); raw
+  // mentions are only the fallback while no cluster exists for the brand.
+  const clusters = await loadBrandListeningClusters(input.tenantId, input.brandId, input.now).catch(
+    () => null,
+  );
+  const clusterMatch = clusters
+    ? bestClusterForProduct(clusters.clusters, { name: product.name, category: product.category })
+    : null;
+  const clusterAngle: ListeningAngle | null = clusterMatch
+    ? {
+        kind: clusterMatch.kind,
+        text: clusterMatch.cluster.label,
+        mentions: clusterMatch.cluster.mentions,
+        trend: clusterMatch.cluster.trend,
+        source: 'cluster',
+      }
+    : null;
+  const hits = clusterAngle
+    ? []
+    : await prisma.listeningHit
+        .findMany({
+          where: {
+            tenantId: input.tenantId,
+            isExcluded: false,
+            isHidden: false,
+            capturedAt: {
+              gte: new Date(input.now.getTime() - EXAMPLE_WINDOW_DAYS * DAY_MS),
+              lte: input.now,
+            },
+            rule: { brandId: input.brandId },
+          },
+          orderBy: { capturedAt: 'desc' },
+          take: LISTENING_SAMPLE,
+          select: {
+            content: true,
+            matchedKeywordsJson: true,
+            likeCount: true,
+            commentCount: true,
+            shareCount: true,
+          },
+        })
+        .catch(() => []);
+  const listening =
+    clusterAngle ?? pickListeningAngle(hits, { name: product.name, category: product.category });
   const reasons = pickRow ? angleReasons(parseWeeklyPickReasons(pickRow.reasonJson)) : [];
   const pick = pickRow
     ? {
@@ -259,6 +281,7 @@ export function generationContextView(ctx: GenerationContext, language: 'en' | '
           kind: ctx.angle.listening.kind,
           text: ctx.angle.listening.text,
           mentions: ctx.angle.listening.mentions,
+          trend: ctx.angle.listening.trend ?? null,
         }
       : null,
     summary: angleSummaryItems(ctx.angle, language),

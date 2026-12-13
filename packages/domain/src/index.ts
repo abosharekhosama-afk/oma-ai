@@ -75,3 +75,7 @@ export * from './strategy/evidence-pack';
 export * from './work/brief-entity';
 export * from './work/brief-legacy';
 export * from './platform/worker-heartbeat';
+
+export * from './listening/text';
+export * from './listening/sentiment';
+export * from './listening/topics';
