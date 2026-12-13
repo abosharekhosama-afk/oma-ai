@@ -1,5 +1,6 @@
 import { AuditService } from './audit/audit.service';
 import { IdentityService } from './identity/identity.service';
+import { EmailVerificationService } from './identity/email-verification.service';
 import { TenantService } from './tenant/tenant.service';
 import { BrandService } from './brand/brand.service';
 import { BrandAdminService } from './brand/brand-admin.service';
@@ -34,6 +35,7 @@ import { SeoService } from './brand/seo.service';
 
 export const auditService = new AuditService();
 export const identityService = new IdentityService(auditService);
+export const emailVerificationService = new EmailVerificationService(auditService);
 export const platformAdminService = new PlatformAdminService(auditService);
 export const supportCaseService = new SupportCaseService(auditService);
 export const supportService = new SupportService(auditService, identityService);

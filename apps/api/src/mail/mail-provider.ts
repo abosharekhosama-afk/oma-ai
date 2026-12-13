@@ -1,4 +1,4 @@
-import type { MailMessage, MailProviderPort } from '@oma/domain';
+import { passwordResetUrl, type MailMessage, type MailProviderPort } from '@oma/domain';
 import { createLogger } from '@oma/observability';
 
 const log = createLogger('mail');
@@ -63,5 +63,5 @@ export function resolveMailProvider(
 }
 
 export function passwordResetLink(webOrigin: string, token: string): string {
-  return `${webOrigin.replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(token)}`;
+  return passwordResetUrl(webOrigin, token);
 }

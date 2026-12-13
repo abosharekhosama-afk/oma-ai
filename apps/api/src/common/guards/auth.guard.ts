@@ -5,6 +5,7 @@ import { getPrisma } from '@oma/db';
 import type { Request, Response } from 'express';
 import { ensureCsrfCookie, setSessionCookie } from '../../identity/session-cookie';
 import { applyBrandScope, resolveBrandAccess } from '../../brand/brand-access';
+import { isEmailVerificationEnforced } from '../../identity/email-verification.service';
 
 type CachedSession = {
   id: string;
@@ -13,8 +14,14 @@ type CachedSession = {
   revokedAt: Date | null;
   expiresAt: Date;
   lastSeenAt: Date;
-  user: { status: string; systemRole: SystemRole };
+  user: { status: string; systemRole: SystemRole; emailVerifiedAt: Date | null };
 };
+
+/** Unverified users may only reach the auth routes (me, csrf, logout, verify-email, ...). */
+function isAuthRoute(req: Request): boolean {
+  const url = (req.originalUrl ?? req.url ?? '').split('?')[0] ?? '';
+  return url.startsWith('/api/v1/auth/');
+}
 
 const sessionCache = createIdentityCache<CachedSession>();
 
@@ -47,7 +54,7 @@ export class AuthGuard implements CanActivate {
           revokedAt: true,
           expiresAt: true,
           lastSeenAt: true,
-          user: { select: { status: true, systemRole: true } },
+          user: { select: { status: true, systemRole: true, emailVerifiedAt: true } },
         },
       });
       if (row && row.activeTenantId) {
@@ -76,6 +83,22 @@ export class AuthGuard implements CanActivate {
     ) {
       sessionCache.delete(tokenHash);
       throw new DomainError('UNAUTHENTICATED', 'Session invalid', 401, 'errors.unauthenticated');
+    }
+    // Email verification gate: new accounts must enter the emailed code before using the app.
+    // Off when EMAIL_VERIFICATION_REQUIRED=false or no mail provider is configured. Platform
+    // operators (non-USER roles) are never blocked.
+    if (
+      !session.user.emailVerifiedAt &&
+      session.user.systemRole === 'USER' &&
+      !isAuthRoute(req) &&
+      isEmailVerificationEnforced()
+    ) {
+      throw new DomainError(
+        'EMAIL_NOT_VERIFIED',
+        'Verify your email address to continue',
+        403,
+        'errors.email_not_verified',
+      );
     }
     const activeTenantId = session.activeTenantId;
     // Throttle the lastSeenAt write: at most once per minute per session (was every request).

@@ -24,6 +24,8 @@ export function startOutboxProcessor(connection: IORedis) {
             const payload = JSON.parse(event.payloadJson) as {
               to?: string;
               token?: string;
+              code?: string;
+              locale?: string;
               membershipId?: string;
               subject?: string;
               text?: string;
@@ -47,6 +49,8 @@ export function startOutboxProcessor(connection: IORedis) {
                 payload: {
                   to: payload.to,
                   token: payload.token,
+                  code: payload.code,
+                  locale: payload.locale,
                   membershipId: payload.membershipId,
                   subject: payload.subject,
                   text: payload.text,

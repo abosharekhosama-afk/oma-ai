@@ -158,6 +158,14 @@ export class RateLimitGuard implements CanActivate {
       }
     } else if (method === 'POST' && path.endsWith('/auth/recovery/confirm')) {
       budgets.push({ key: `recovery-confirm-ip:${ip}`, limit: 10, windowMs: 60_000 });
+    } else if (method === 'POST' && path.endsWith('/auth/verify-email/confirm')) {
+      // Per-code attempt limits live in the service; this stops spraying across accounts.
+      budgets.push({ key: `verify-email-confirm-ip:${ip}`, limit: 20, windowMs: 60_000 });
+    } else if (
+      method === 'POST' &&
+      (path.endsWith('/auth/verify-email/send') || path.endsWith('/auth/verify-email/change-email'))
+    ) {
+      budgets.push({ key: `verify-email-send-ip:${ip}`, limit: 10, windowMs: 60 * 60_000 });
     } else if (method !== 'GET' && path.includes('/api/v1/billing')) {
       budgets.push({ key: `billing:${ip}`, limit: 20, windowMs: 60_000 });
     } else if (method !== 'GET' && path.includes('/api/v1/admin/billing')) {

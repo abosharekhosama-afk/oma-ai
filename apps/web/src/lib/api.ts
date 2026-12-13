@@ -304,6 +304,7 @@ const CODE_KEYS: Record<string, string> = {
   CONFLICT_VERSION: 'errors.conflict_version',
   VALIDATION_FAILED: 'errors.validation_failed',
   RATE_LIMITED: 'errors.rate_limited',
+  EMAIL_NOT_VERIFIED: 'errors.email_not_verified',
   SCHEDULE_BLOCKED: 'error.schedule_blocked',
   CONTENT_REJECTED: 'error.content_rejected',
   CONTENT_LOCKED: 'error.content_locked',
@@ -502,6 +503,15 @@ async function request<T>(
           }),
         );
       }
+    }
+    if (
+      res.status === 403 &&
+      data?.error?.code === 'EMAIL_NOT_VERIFIED' &&
+      typeof window !== 'undefined' &&
+      !window.location.pathname.startsWith('/verify-email')
+    ) {
+      // New account that has not entered its emailed code yet.
+      window.location.assign(`/verify-email?next=${encodeURIComponent(window.location.pathname)}`);
     }
     // Never surface raw server text/codes to users: map to a localized, plain-language message.
     throw Object.assign(new Error(friendlyApiMessage(data?.error, res.status)), {

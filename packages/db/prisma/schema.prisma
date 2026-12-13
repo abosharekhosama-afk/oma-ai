@@ -487,6 +487,24 @@ model RecoveryToken {
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
+
+  @@index([userId, usedAt])
+}
+
+/// 6-digit email verification code. Only a keyed hash is stored; each code expires,
+/// is limited to a few attempts and is superseded by the next code sent to the user.
+model EmailVerificationCode {
+  id        String    @id
+  userId    String
+  /// Address the code was sent to (so changing the email invalidates older codes).
+  email     String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
 }
 
 // --- Brand Website Intelligence (002) ---

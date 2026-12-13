@@ -117,9 +117,10 @@ export default function RegisterPage() {
           password,
           terms_accepted: true,
           terms_version: CURRENT_TERMS_VERSION,
+          locale,
         }),
       });
-      await api('/api/v1/auth/login', {
+      const loginRes = await api<{ email_verification_required?: boolean }>('/api/v1/auth/login', {
         method: 'POST',
         body: JSON.stringify({
           email,
@@ -128,7 +129,11 @@ export default function RegisterPage() {
           terms_version: CURRENT_TERMS_VERSION,
         }),
       });
-      window.location.assign(getNextPath());
+      window.location.assign(
+        loginRes.email_verification_required
+          ? `/verify-email?next=${encodeURIComponent(getNextPath())}`
+          : getNextPath(),
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : t('auth.registerFailed'));
     } finally {

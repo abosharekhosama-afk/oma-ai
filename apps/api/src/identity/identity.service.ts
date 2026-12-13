@@ -11,6 +11,7 @@ import {
 import { AuditService } from '../audit/audit.service';
 import { CURRENT_TERMS_VERSION, type OAuthUserProfile } from './oauth-providers.service';
 import { verifyTotpCode } from './totp';
+import { isEmailVerificationEnforced } from './email-verification.service';
 
 type MembershipRow = {
   id: string;
@@ -57,6 +58,7 @@ export class IdentityService {
     name: string;
     terms_accepted?: boolean;
     terms_version?: string;
+    locale?: string;
   }) {
     if (input.terms_accepted === false) {
       throw new DomainError(
@@ -78,6 +80,12 @@ export class IdentityService {
       );
     const now = new Date();
     const termsVersion = input.terms_version?.trim() || CURRENT_TERMS_VERSION;
+    const requestedLocale = input.locale?.trim().toLowerCase();
+    const locale = requestedLocale?.startsWith('ar')
+      ? 'ar'
+      : requestedLocale?.startsWith('en')
+        ? 'en'
+        : null;
     const user = await getPrisma().user.create({
       data: {
         id: newId(),
@@ -88,6 +96,9 @@ export class IdentityService {
         termsVersion,
         privacyAcceptedAt: now,
         status: 'ACTIVE',
+        ...(locale
+          ? { preferredLocale: locale, preferredDir: locale === 'ar' ? 'rtl' : 'ltr' }
+          : {}),
       },
     });
     await this.audit.write({
@@ -437,10 +448,14 @@ export class IdentityService {
         preferred_locale: user.preferredLocale,
         preferred_dir: user.preferredDir,
         avatar_url: user.avatarUrl ?? null,
+        email_verified: Boolean(user.emailVerifiedAt),
         terms_accepted_at: user.termsAcceptedAt?.toISOString() ?? null,
         terms_version: user.termsVersion ?? null,
         privacy_accepted_at: user.privacyAcceptedAt?.toISOString() ?? null,
       },
+      /** True when the app is blocked until the user enters the emailed code. */
+      email_verification_required:
+        !user.emailVerifiedAt && user.systemRole === 'USER' && isEmailVerificationEnforced(),
       session_expires_at: session?.expiresAt.toISOString() ?? null,
       active_tenant_id: activeTenantId,
       capabilities: activeCaps,

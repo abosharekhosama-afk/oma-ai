@@ -55,7 +55,7 @@ export default function ResetPasswordPage() {
               type="password"
               autoComplete="new-password"
               required
-              minLength={8}
+              minLength={12}
               className="plx-input"
               placeholder={t('auth.reset.newPassword')}
               value={password}

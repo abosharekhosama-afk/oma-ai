@@ -2,9 +2,12 @@ import { getPrisma } from '@oma/db';
 import type { MailMessage, MailProviderPort } from '@oma/domain';
 import {
   inviteAcceptLink,
+  passwordResetUrl,
   pickMailLocale,
   renderInviteEmail,
   renderPasswordResetEmail,
+  renderVerificationEmail,
+  verifyEmailUrl,
 } from '@oma/domain';
 import { createLogger } from '@oma/observability';
 import { Worker, type Job } from 'bullmq';
@@ -58,8 +61,18 @@ export async function composeMail(
     const user = await prisma.user.findUnique({ where: { email: to } });
     const rendered = renderPasswordResetEmail({
       locale: pickMailLocale(user?.preferredLocale),
-      resetUrl: `${webOrigin().replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(payload.token)}`,
+      resetUrl: passwordResetUrl(webOrigin(), payload.token),
       name: user?.name,
+    });
+    return { to, ...rendered };
+  }
+  if (jobName === 'mail.verify_email' && payload.code) {
+    const user = await prisma.user.findUnique({ where: { email: to } });
+    const rendered = renderVerificationEmail({
+      locale: pickMailLocale(payload.locale, user?.preferredLocale),
+      code: payload.code,
+      name: user?.name,
+      verifyUrl: verifyEmailUrl(webOrigin()),
     });
     return { to, ...rendered };
   }

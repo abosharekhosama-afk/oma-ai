@@ -24,6 +24,17 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Public auth pages that email links may point at under /app (e.g. a WEB_ORIGIN ending in /app).
+  // They must never hit the session gate or a 404: send them to the real public route.
+  const publicAlias = ['/reset-password', '/forgot-password', '/verify-email'].find(
+    (p) => routePath === `/app${p}`,
+  );
+  if (publicAlias) {
+    const url = req.nextUrl.clone();
+    url.pathname = publicAlias;
+    return NextResponse.redirect(url);
+  }
+
   if (pathname.startsWith('/app')) {
     const session = req.cookies.get(process.env.SESSION_COOKIE_NAME ?? 'oma_session');
     if (!session?.value) {

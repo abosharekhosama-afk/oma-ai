@@ -11,6 +11,8 @@ const log = createLogger('outbox-publisher');
 type OutboxMailPayload = {
   to?: string;
   token?: string;
+  code?: string;
+  locale?: string;
   membershipId?: string;
   subject?: string;
   text?: string;
@@ -90,6 +92,8 @@ export async function publishPendingOutbox(connection: IORedis, limit = 50): Pro
             payload: {
               to: payload.to,
               token: payload.token,
+              code: payload.code,
+              locale: payload.locale,
               membershipId: payload.membershipId,
               subject: payload.subject,
               text: payload.text,
