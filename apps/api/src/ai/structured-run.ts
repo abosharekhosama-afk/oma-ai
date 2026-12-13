@@ -28,7 +28,8 @@ import { billingService } from '../billing/billing.service';
 import { throwForStructuredCode } from './ai-errors';
 
 const TEST_RESERVE_USD = 0.05;
-const DEFAULT_MAX_OUTPUT_TOKENS = 800;
+/** Arabic multi-variant JSON needs room: 800 truncated 3+ variants mid-object. */
+export const DEFAULT_MAX_OUTPUT_TOKENS = 1400;
 /** Window in which an identical request without an explicit key replays the same run. */
 export const AUTO_IDEMPOTENCY_WINDOW_MS = 60_000;
 

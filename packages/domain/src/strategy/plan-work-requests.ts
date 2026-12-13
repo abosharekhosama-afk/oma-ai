@@ -5,6 +5,7 @@ import {
   DEFAULT_SELECTED_CATALOG_PAID_PRODUCTS,
   DEFAULT_SELECTED_CATALOG_PRODUCTS,
   DEFAULT_SELECTED_CATALOG_SERVICES,
+  slugForCatalogName,
   type CatalogOffering,
 } from '../brand/catalog-offerings';
 import type { OrganicPlanInput, PaidPlanInput } from './tracks-v2';
@@ -28,7 +29,90 @@ export type PlanWorkRequestDraft = {
    * 10 paid products). A commit without explicit keys creates only selected drafts.
    */
   default_selected?: boolean;
+  /** Catalog product this line features (content loop phase 1). */
+  product?: PlanProductRef | null;
 };
+
+export type PlanProductRef = {
+  brand_product_id?: string | null;
+  discovered_product_id?: string | null;
+  /** Approved / scan media to attach to the created post (primary first). */
+  media_asset_ids?: string[];
+  /** True when the product came from this week's picks. */
+  weekly_pick?: boolean;
+};
+
+/** A "product of the week" handed to the plan builder (see weekly-product-picks). */
+export type PlanWeeklyPickInput = {
+  brand_product_id: string;
+  discovered_product_id: string | null;
+  name: string;
+  description?: string | null;
+  category?: string | null;
+  price?: string | null;
+  media_asset_ids?: string[];
+};
+
+type CatalogProductLine = { item: CatalogOffering; pick: PlanWeeklyPickInput | null };
+
+/**
+ * Weekly picks first (in pick order, matched to catalog offerings by product id or name),
+ * then the remaining catalog products. Picks missing from the offerings are added from the
+ * pick itself. Without picks the order is unchanged.
+ */
+export function orderCatalogProductsByWeeklyPicks(
+  products: CatalogOffering[],
+  picks: PlanWeeklyPickInput[] | null | undefined,
+): CatalogProductLine[] {
+  if (!picks?.length) return products.map((item) => ({ item, pick: null }));
+  const used = new Set<number>();
+  const head: CatalogProductLine[] = [];
+  for (const pick of picks) {
+    const slug = slugForCatalogName(pick.name);
+    let index = pick.discovered_product_id
+      ? products.findIndex((p, i) => !used.has(i) && p.product_id === pick.discovered_product_id)
+      : -1;
+    if (index < 0) index = products.findIndex((p, i) => !used.has(i) && p.slug === slug);
+    if (index >= 0) {
+      used.add(index);
+      head.push({ item: products[index]!, pick });
+      continue;
+    }
+    head.push({
+      item: {
+        kind: 'product',
+        slug,
+        name: pick.name,
+        description: pick.description ?? undefined,
+        category: pick.category ?? undefined,
+        price: pick.price ?? undefined,
+        product_id: pick.discovered_product_id ?? undefined,
+      },
+      pick,
+    });
+  }
+  const tail = products.filter((_, i) => !used.has(i)).map((item) => ({ item, pick: null }));
+  return [...head, ...tail];
+}
+
+function productRef(line: CatalogProductLine): PlanProductRef | null {
+  const discovered = line.pick?.discovered_product_id ?? line.item.product_id ?? null;
+  if (!discovered && !line.pick) return null;
+  return {
+    brand_product_id: line.pick?.brand_product_id ?? null,
+    discovered_product_id: discovered,
+    media_asset_ids: line.pick?.media_asset_ids ?? [],
+    weekly_pick: Boolean(line.pick),
+  };
+}
+
+/** Unique plan keys even when two catalog items share a slug. */
+function uniqueKey(used: Set<string>, base: string): string {
+  let key = base;
+  for (let n = 2; used.has(key); n += 1) key = base + '-' + n;
+  used.add(key);
+  return key;
+}
 
 function readLabel(item: unknown): string {
   if (typeof item === 'string') return item.trim();
@@ -92,6 +176,11 @@ export function buildPlanWorkRequestDrafts(input: {
   /** Tracks v2 paid plan (DEC-021); preferred over legacy objectives when present. */
   paidPlan?: PaidPlanInput | null;
   paidBudgetAmount?: number | null;
+  /**
+   * This week's product picks (content loop phase 1). When present they lead the catalog lines
+   * and are the default selection; otherwise the legacy "first 10 with media" applies.
+   */
+  weeklyPicks?: PlanWeeklyPickInput[] | null;
 }): PlanWorkRequestDraft[] {
   const goals = Array.isArray(input.foundation.goals) ? input.foundation.goals : [];
   const keyMessages = Array.isArray(input.foundation.keyMessages)
@@ -191,7 +280,10 @@ export function buildPlanWorkRequestDrafts(input: {
           Number(Boolean(a.item.primary_media_view_url)) || a.index - b.index,
     )
     .map(({ item }) => item);
+  const productLines = orderCatalogProductsByWeeklyPicks(catalogProducts, input.weeklyPicks);
+  const picksActive = productLines.some((line) => line.pick);
   const catalogServices = catalog.filter((item) => item.kind === 'service');
+  const usedKeys = new Set<string>();
 
   if (input.organicEnabled && catalog.length > 0) {
     const channels =
@@ -202,8 +294,9 @@ export function buildPlanWorkRequestDrafts(input: {
       organicFormats.length || input.organic || activeCadence.length
         ? organicFormats
         : ['Post', 'Story'];
-    const productCap = Math.min(catalogProducts.length, DEFAULT_MAX_CATALOG_PRODUCT_REQUESTS);
-    for (const [productIndex, product] of catalogProducts.slice(0, productCap).entries()) {
+    const productCap = Math.min(productLines.length, DEFAULT_MAX_CATALOG_PRODUCT_REQUESTS);
+    for (const [productIndex, line] of productLines.slice(0, productCap).entries()) {
+      const product = line.item;
       const focus = product.category ? `${product.name} (${product.category})` : product.name;
       const mediaNote = product.primary_media_view_url
         ? bi(
@@ -220,8 +313,11 @@ export function buildPlanWorkRequestDrafts(input: {
       );
       const desc = { en: baseDesc.en + mediaNote.en, ar: baseDesc.ar + mediaNote.ar };
       out.push({
-        plan_source_key: `organic:catalog:product:${product.slug}`,
-        default_selected: productIndex < DEFAULT_SELECTED_CATALOG_PRODUCTS,
+        plan_source_key: uniqueKey(usedKeys, `organic:catalog:product:${product.slug}`),
+        default_selected: picksActive
+          ? Boolean(line.pick)
+          : productIndex < DEFAULT_SELECTED_CATALOG_PRODUCTS,
+        product: productRef(line),
         track: 'organic',
         title: bi(
           `${input.strategyName} — Product: ${product.name}`,
@@ -253,7 +349,7 @@ export function buildPlanWorkRequestDrafts(input: {
         ),
       );
       out.push({
-        plan_source_key: `organic:catalog:service:${service.slug}`,
+        plan_source_key: uniqueKey(usedKeys, `organic:catalog:service:${service.slug}`),
         default_selected: serviceIndex < DEFAULT_SELECTED_CATALOG_SERVICES,
         track: 'organic',
         title: bi(
@@ -272,12 +368,13 @@ export function buildPlanWorkRequestDrafts(input: {
     }
   }
 
-  if (input.paidEnabled && input.paid && catalogProducts.length > 0) {
+  if (input.paidEnabled && input.paid && productLines.length > 0) {
     const formats = (input.paid.formats ?? []).map(readLabel).filter(Boolean);
     const offer = input.paid.offer_angle?.trim() || primaryMessage;
-    for (const [paidIndex, product] of catalogProducts
+    for (const [paidIndex, line] of productLines
       .slice(0, DEFAULT_MAX_CATALOG_PAID_PRODUCT_REQUESTS)
       .entries()) {
+      const product = line.item;
       const paidMediaNote = product.primary_media_view_url
         ? bi(
             ' Feature approved catalog product creative (image or video) from the brand scan.',
@@ -292,8 +389,11 @@ export function buildPlanWorkRequestDrafts(input: {
         ),
       );
       out.push({
-        plan_source_key: `paid:catalog:product:${product.slug}`,
-        default_selected: paidIndex < DEFAULT_SELECTED_CATALOG_PAID_PRODUCTS,
+        plan_source_key: uniqueKey(usedKeys, `paid:catalog:product:${product.slug}`),
+        default_selected: picksActive
+          ? Boolean(line.pick)
+          : paidIndex < DEFAULT_SELECTED_CATALOG_PAID_PRODUCTS,
+        product: productRef(line),
         track: 'paid',
         title: bi(
           `${input.strategyName} — Paid: ${product.name}`,

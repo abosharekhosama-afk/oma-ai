@@ -1,4 +1,4 @@
-import { getPrisma, Prisma } from '@oma/db';
+import { getPrisma, Prisma, upsertBrandProductSnapshot } from '@oma/db';
 import {
   buildCatalogFieldValue,
   classifyJsRenderError,
@@ -173,6 +173,17 @@ async function persistCatalog(input: {
       update: data,
     });
     productsPersisted += 1;
+    // Stable identity across scans: weekly picks and content link to BrandProduct, not snapshots.
+    await upsertBrandProductSnapshot(prisma, {
+      tenantId: input.tenantId,
+      brandId: input.brandId,
+      dedupeKey,
+      kind: product.kind,
+      name: product.name,
+      snapshotId: row.id,
+    }).catch((err: unknown) => {
+      console.warn('[scan] brand product upsert failed', dedupeKey, err);
+    });
     if (product.media?.length && brandRow) {
       const synced = await syncProductScanMedia({
         tenantId: input.tenantId,

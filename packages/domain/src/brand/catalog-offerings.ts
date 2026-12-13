@@ -32,7 +32,13 @@ export function slugForCatalogName(name: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
-  return slug || 'item';
+  if (slug) return slug;
+  // Non-Latin names (e.g. Arabic) used to all collapse to "item" and collide on plan keys.
+  const trimmed = name.trim();
+  if (!trimmed) return 'item';
+  let hash = 5381;
+  for (let i = 0; i < trimmed.length; i += 1) hash = ((hash * 33) ^ trimmed.charCodeAt(i)) >>> 0;
+  return 'item-' + hash.toString(36);
 }
 
 function asRecord(value: unknown): Record<string, unknown> {

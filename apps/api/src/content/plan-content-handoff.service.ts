@@ -5,13 +5,32 @@ import {
   deliverableHandoffMayUpdateExistingContent,
   newId,
   planDraftTrack,
+  planSlotContentText,
   shouldCreatePlanContentDraft,
   type PlanWorkRequestDraft,
 } from '@oma/domain';
 import { brandTimezone } from '../brand/brand.service';
 import { loadApprovalConfig } from './content-lock';
 import { billingService } from '../billing/billing.service';
+import { mediaViewUrl } from '../media/media.service';
 import type { AuditService } from '../audit/audit.service';
+
+/**
+ * Product link + media for a plan post (content loop phase 1). Media ids are the product's
+ * approved/scan assets; the first one is the preview. Labels keep the legacy plan keys.
+ */
+export function planProductContentFields(draft: PlanWorkRequestDraft) {
+  const product = draft.product ?? null;
+  const mediaAssetIds = [...new Set(product?.media_asset_ids ?? [])].slice(0, 10);
+  const preview = mediaAssetIds[0] ?? null;
+  return {
+    brandProductId: product?.brand_product_id ?? null,
+    discoveredProductId: product?.discovered_product_id ?? null,
+    mediaAssetIds,
+    previewAssetId: preview,
+    previewAssetUrl: preview ? mediaViewUrl(preview) : null,
+  };
+}
 
 type PlanContentCtx = {
   tenantId: string;
@@ -31,7 +50,12 @@ export async function createStrategyPlanContentDraft(
   audit: AuditService,
   ctx: PlanContentCtx,
   draft: PlanWorkRequestDraft,
-  defaults: { campaignId?: string | null; dueAt?: Date | null; targetKeyword?: string | null },
+  defaults: {
+    campaignId?: string | null;
+    dueAt?: Date | null;
+    targetKeyword?: string | null;
+    planSlotKey?: string | null;
+  },
 ): Promise<{ contentId: string; created: boolean } | null> {
   if (!shouldCreatePlanContentDraft(draft)) return null;
   await billingService.assertWriteAccess(ctx.tenantId);
@@ -79,6 +103,8 @@ export async function createStrategyPlanContentDraft(
       strategyVersionId: ctx.strategyVersionId,
       pillarKey: draft.pillar_key ?? null,
       targetKeyword: defaults.targetKeyword ?? null,
+      planSlotKey: defaults.planSlotKey ?? null,
+      ...planProductContentFields(draft),
       createdBy: ctx.actorUserId,
     },
   });
@@ -114,22 +140,27 @@ export async function createStrategyPlanSlotContent(
     campaignId: string | null;
     plannedAt: Date;
     slot: { slot_key: string; pillar_key: string | null };
+    /** 0-based index among the extra slots (drives the creative angle). */
+    slotIndex?: number;
     targetKeyword?: string | null;
   },
 ): Promise<{ contentId: string }> {
   await billingService.assertWriteAccess(ctx.tenantId);
   const { requiredApprovers } = await loadApprovalConfig(ctx.tenantId, ctx.brandId);
   const contentId = newId();
+  // Extra slots get their own angle and an empty caption (generate per slot) instead of a
+  // copy of the brief key message on every post.
+  const text = planSlotContentText(draft, opts.slotIndex ?? 0);
   await getPrisma().contentItem.create({
     data: {
       id: contentId,
       tenantId: ctx.tenantId,
       brandId: ctx.brandId,
       campaignId: opts.campaignId,
-      titleEn: draft.title.en,
-      titleAr: draft.title.ar,
-      captionEn: draft.brief.keyMessage.en || null,
-      captionAr: draft.brief.keyMessage.ar || null,
+      titleEn: text.titleEn,
+      titleAr: text.titleAr,
+      captionEn: text.captionEn,
+      captionAr: text.captionAr,
       contentType: deliverableHandoffContentType(draft.formats),
       channel: deliverableHandoffChannel(draft.channels),
       track: planDraftTrack(draft),
@@ -146,10 +177,13 @@ export async function createStrategyPlanSlotContent(
         `strategy-version:${ctx.strategyVersionId}`,
         `plan-slot:${opts.slot.slot_key}`,
         ...(opts.slot.pillar_key ? [`pillar:${opts.slot.pillar_key}`] : []),
+        `angle:${text.angle.key}`,
       ],
       strategyVersionId: ctx.strategyVersionId,
       pillarKey: opts.slot.pillar_key ?? draft.pillar_key ?? null,
       targetKeyword: opts.targetKeyword ?? null,
+      planSlotKey: opts.slot.slot_key,
+      ...planProductContentFields(draft),
       createdBy: ctx.actorUserId,
     },
   });
@@ -197,6 +231,23 @@ export async function refreshStrategyPlanContentFromDraft(
       contentType: deliverableHandoffContentType(draft.formats),
       track: planDraftTrack(draft),
       labels: ['strategy-plan', draft.plan_source_key, `strategy-version:${ctx.strategyVersionId}`],
+      // Link the product once (never overwrite a link or media a human already set).
+      ...(current.brandProductId || current.discoveredProductId || !draft.product
+        ? {}
+        : (() => {
+            const fields = planProductContentFields(draft);
+            return {
+              brandProductId: fields.brandProductId,
+              discoveredProductId: fields.discoveredProductId,
+              ...(current.mediaAssetIds.length || current.previewAssetId
+                ? {}
+                : {
+                    mediaAssetIds: fields.mediaAssetIds,
+                    previewAssetId: fields.previewAssetId,
+                    previewAssetUrl: fields.previewAssetUrl,
+                  }),
+            };
+          })()),
       updatedAt: new Date(),
     },
   });

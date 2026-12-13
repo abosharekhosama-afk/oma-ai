@@ -8,6 +8,7 @@ import { WebsiteSourceService } from './brand/website-source.service';
 import { ScanService } from './brand/scan.service';
 import { DiscoveryService } from './discovery/discovery.service';
 import { CatalogService } from './catalog/catalog.service';
+import { WeeklyPicksService } from './catalog/weekly-picks.service';
 import { EvidenceService } from './discovery/evidence.service';
 import { ProfileService } from './intelligence/profile.service';
 import { InsightService } from './intelligence/insight.service';
@@ -44,6 +45,7 @@ export const websiteSourceService = new WebsiteSourceService(auditService, brand
 export const scanService = new ScanService(auditService, brandService);
 export const discoveryService = new DiscoveryService();
 export const catalogService = new CatalogService();
+export const weeklyPicksService = new WeeklyPicksService(auditService);
 export const evidenceService = new EvidenceService();
 export const profileService = new ProfileService(auditService);
 export const insightService = new InsightService(auditService);

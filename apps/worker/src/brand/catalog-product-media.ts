@@ -11,8 +11,10 @@ import {
   DomainError,
   IMAGE_MIME,
   maxBytesForMime,
+  maxProductMediaDownloadsFromEnv,
   mediaIdentityKey,
   newId,
+  prioritizeProductMediaForDownload,
   safeFileName,
   VIDEO_MIME,
   type ExtractedProductMedia,
@@ -82,6 +84,8 @@ export async function syncProductScanMedia(input: {
   productName: string;
   media: ExtractedProductMedia[];
   fetchImpl?: FetchLike;
+  /** Per-product download cap (default BRAND_MAX_PRODUCT_MEDIA_DOWNLOADS or 4). */
+  maxMedia?: number;
 }): Promise<ScanMediaSyncResult> {
   const prisma = getPrisma();
   const result: ScanMediaSyncResult = { imported: 0, kept: 0, removed: 0, skipped: 0 };
@@ -94,15 +98,21 @@ export async function syncProductScanMedia(input: {
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
   });
 
-  // Desired list, de-duplicated by CDN-insensitive identity.
-  const desired: Array<ExtractedProductMedia & { key: string }> = [];
-  const desiredKeys = new Set<string>();
+  // Desired list, de-duplicated by CDN-insensitive identity, primary images first, capped so a
+  // 300-product catalog does not download thousands of files.
+  const unique: Array<ExtractedProductMedia & { key: string }> = [];
+  const seenKeys = new Set<string>();
   for (const item of input.media) {
     const key = mediaIdentityKey(item.url);
-    if (!key || desiredKeys.has(key)) continue;
-    desiredKeys.add(key);
-    desired.push({ ...item, key });
+    if (!key || seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    unique.push({ ...item, key });
   }
+  const desired = prioritizeProductMediaForDownload(
+    unique,
+    input.maxMedia ?? maxProductMediaDownloadsFromEnv(),
+  );
+  const desiredKeys = new Set(desired.map((d) => d.key));
 
   // Unlink scan media that is no longer attributed to this product (and duplicate links).
   const keptByKey = new Map<string, (typeof existing)[number]>();

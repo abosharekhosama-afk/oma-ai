@@ -20,6 +20,18 @@ import { buildContentGenerationPrompt, buildInboxReplyPrompt } from '@oma/ai';
 import { loadBrandContext } from './brand-context.service';
 import { runStructuredGeneration } from './structured-run';
 import { loadStrategyContentContext } from './strategy-content-context.service';
+import {
+  loadContentProductLink,
+  loadProductContentContext,
+  withProductGroundingRef,
+} from './product-content-context.service';
+
+const CONTENT_TYPES = ['POST', 'REEL', 'CAROUSEL', 'STATIC', 'STORY'] as const;
+
+function normalizeContentType(raw?: string | null): string | null {
+  const v = (raw ?? '').trim().toUpperCase();
+  return (CONTENT_TYPES as readonly string[]).includes(v) ? v : null;
+}
 
 function detectLanguage(input?: string | null): 'en' | 'ar' {
   const raw = (input ?? '').toLowerCase();
@@ -121,11 +133,15 @@ export async function generateBrandContent(input: {
   length?: ContentLength;
   variantCount?: number;
   contentId?: string;
+  /** Explicit catalog product (stable BrandProduct id or scan snapshot id). */
+  productId?: string;
+  /** Explicit format when there is no content item yet (POST/REEL/CAROUSEL/STATIC/STORY). */
+  contentType?: string;
   idempotencyKey?: string;
   correlationId?: string;
 }) {
-  const brand = await loadBrandContext(input.tenantId, input.brandId);
-  const language = detectLanguage(input.language ?? brand.languages[0]);
+  const baseBrand = await loadBrandContext(input.tenantId, input.brandId);
+  const language = detectLanguage(input.language ?? baseBrand.languages[0]);
   const kind: ContentGenerationKind =
     input.kind === 'caption' && input.caption?.trim() ? 'rewrite' : input.kind;
   const limits = channelLimits(input.channel);
@@ -140,17 +156,24 @@ export async function generateBrandContent(input: {
     );
   }
 
-  const strategy = await loadStrategyContentContext(
-    input.tenantId,
-    input.brandId,
-    input.contentId,
-    language,
-  );
+  const [strategy, link] = await Promise.all([
+    loadStrategyContentContext(input.tenantId, input.brandId, input.contentId, language),
+    loadContentProductLink(input.tenantId, input.brandId, input.contentId),
+  ]);
+  // Content loop phase 1: real product facts + post format steer the copy.
+  const product = await loadProductContentContext(input.tenantId, input.brandId, {
+    link,
+    productId: input.productId,
+  });
+  const brand = withProductGroundingRef(baseBrand, product);
+  const contentType = link?.contentType ?? normalizeContentType(input.contentType);
   const prompt = buildContentGenerationPrompt({
     kind,
     language,
     brand,
     strategy,
+    product,
+    contentType,
     channel: input.channel,
     caption: input.caption,
     title: input.title,
@@ -182,6 +205,9 @@ export async function generateBrandContent(input: {
       language,
       strategyVersionId: strategy?.strategy_version_id ?? null,
       pillarKey: strategy?.pillar_key ?? null,
+      brandProductId: product?.brand_product_id ?? null,
+      discoveredProductId: product?.discovered_product_id ?? null,
+      contentType: contentType ?? null,
     },
   });
   assertUsable(moderated);
@@ -215,6 +241,14 @@ export async function generateBrandContent(input: {
           target_keyword: strategy.target_keyword,
         }
       : null,
+    product_context: product
+      ? {
+          brand_product_id: product.brand_product_id,
+          discovered_product_id: product.discovered_product_id,
+          name: product.name,
+        }
+      : null,
+    content_type: contentType ?? null,
   };
 }
 

@@ -38,6 +38,12 @@ import {
 } from '../content/plan-content-handoff.service';
 import { brandTimezone } from '../brand/brand.service';
 import { readStrategyPlan } from './strategy-plan.service';
+import {
+  brandProductIdsForSnapshots,
+  loadWeeklyPicksForPlan,
+  markProductsFeatured,
+  productMediaAssetIds,
+} from '../catalog/weekly-picks.service';
 
 function parseJson<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
@@ -233,7 +239,15 @@ export class StrategyPlanRequestsService {
     const paidBudgetRaw = paid?.budgetAmount != null ? Number(paid.budgetAmount) : null;
     const paidBudgetAmount =
       paidBudgetRaw != null && Number.isFinite(paidBudgetRaw) ? paidBudgetRaw : null;
-    return buildPlanWorkRequestDrafts({
+    const weeklyPicks = await loadWeeklyPicksForPlan(version.tenantId, version.brandId).catch(
+      (err: unknown) => {
+        // Picks are an optional preference: never block plan → requests on them.
+        console.warn('[plan] weekly picks unavailable', err);
+        return [];
+      },
+    );
+    const drafts = buildPlanWorkRequestDrafts({
+      weeklyPicks,
       strategyName: version.strategy.name,
       foundation: parseJson(version.foundationJson, {}),
       organicEnabled: version.organicEnabled,
@@ -260,6 +274,43 @@ export class StrategyPlanRequestsService {
       paidPlan,
       paidBudgetAmount: Number.isFinite(paidBudgetAmount) ? paidBudgetAmount : null,
     });
+    await this.attachProductRefs(version.tenantId, version.brandId, drafts).catch(
+      (err: unknown) => {
+        console.warn('[plan] product refs unavailable', err);
+      },
+    );
+    return drafts;
+  }
+
+  /**
+   * Fills stable product ids and product media for catalog lines that only carry a scan
+   * snapshot id (lines that are not weekly picks, or picks without media yet).
+   */
+  private async attachProductRefs(
+    tenantId: string,
+    brandId: string,
+    drafts: PlanWorkRequestDraft[],
+  ): Promise<void> {
+    const refs = drafts.map((d) => d.product).filter((p): p is NonNullable<typeof p> => !!p);
+    const needIds = refs
+      .filter((p) => p.discovered_product_id && !p.brand_product_id)
+      .map((p) => p.discovered_product_id!);
+    const needMedia = refs
+      .filter((p) => p.discovered_product_id && !p.media_asset_ids?.length)
+      .map((p) => p.discovered_product_id!);
+    if (!needIds.length && !needMedia.length) return;
+    const [ids, media] = await Promise.all([
+      brandProductIdsForSnapshots(tenantId, brandId, needIds),
+      productMediaAssetIds(tenantId, [...new Set(needMedia)]),
+    ]);
+    for (const ref of refs) {
+      const snap = ref.discovered_product_id;
+      if (!snap) continue;
+      if (!ref.brand_product_id) ref.brand_product_id = ids.get(snap) ?? null;
+      if (!ref.media_asset_ids?.length) {
+        ref.media_asset_ids = (media.get(snap) ?? []).map((m) => m.mediaAssetId);
+      }
+    }
   }
 
   async previewPlanToRequests(
@@ -440,6 +491,7 @@ export class StrategyPlanRequestsService {
     const oneOffDate = new Map(oneOff.map((d, i) => [d.plan_source_key, oneOffDates[i]!]));
 
     const created: string[] = [];
+    const featuredProducts: string[] = [];
     const createdContent: string[] = [];
     const createdBriefs: string[] = [];
     const skipped: string[] = [];
@@ -499,6 +551,7 @@ export class StrategyPlanRequestsService {
         afterRef: `${strategyId}:${versionId}:${draft.plan_source_key}`,
         correlationId,
       });
+      const draftContentIds: string[] = [];
       const content = await createStrategyPlanContentDraft(
         this.audit,
         {
@@ -515,9 +568,13 @@ export class StrategyPlanRequestsService {
           campaignId: defaults.campaignId,
           dueAt: firstPlanned ? new Date(firstPlanned) : (defaults.dueAt ?? null),
           targetKeyword: keywordFor(draft.pillar_key, 0),
+          planSlotKey: slots[0]?.slot_key ?? null,
         },
       );
-      if (content?.created) createdContent.push(content.contentId);
+      if (content?.created) {
+        createdContent.push(content.contentId);
+        draftContentIds.push(content.contentId);
+      }
       for (const [slotIndex, slot] of slots.slice(1).entries()) {
         const slotContent = await createStrategyPlanSlotContent(
           this.audit,
@@ -535,10 +592,12 @@ export class StrategyPlanRequestsService {
             campaignId: defaults.campaignId ?? null,
             plannedAt: new Date(slot.planned_at),
             slot,
+            slotIndex,
             targetKeyword: keywordFor(slot.pillar_key, slotIndex + 1),
           },
         );
         createdContent.push(slotContent.contentId);
+        draftContentIds.push(slotContent.contentId);
         slotsCreated += 1;
       }
       if (slots.length && content?.created) slotsCreated += 1;
@@ -554,7 +613,20 @@ export class StrategyPlanRequestsService {
         },
       );
       if (brief?.created) createdBriefs.push(brief.id);
+      if (brief?.id && draftContentIds.length) {
+        await getPrisma().contentItem.updateMany({
+          where: { tenantId, brandId, id: { in: draftContentIds }, briefId: null },
+          data: { briefId: brief.id },
+        });
+      }
+      if (draftContentIds.length && draft.product?.brand_product_id) {
+        featuredProducts.push(draft.product.brand_product_id);
+      }
     }
+    // Freshness: featured products drop in next weeks' picks; this week's picks become USED.
+    await markProductsFeatured(tenantId, brandId, featuredProducts).catch((err: unknown) => {
+      console.warn('[plan] mark featured failed', err);
+    });
 
     return {
       data: {

@@ -2430,3 +2430,192 @@ video.oma-media-carousel__media {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* Weekly product picks (content loop phase 1) */
+.oma-weekly-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.oma-weekly-picks__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.oma-weekly-picks__intro {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.oma-weekly-picks__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.oma-weekly-picks__hint,
+.oma-weekly-picks__meta,
+.oma-weekly-picks__empty {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.oma-weekly-picks__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oma-weekly-picks__item {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--oma-border, #e5e7eb);
+  border-radius: 10px;
+  background: var(--oma-surface, #fff);
+}
+.oma-weekly-picks__item.is-pinned {
+  border-color: var(--oma-primary, #3b5bdb);
+}
+.oma-weekly-picks__thumb {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--oma-surface-muted, #f3f4f6);
+}
+.oma-weekly-picks__thumb.is-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  color: var(--oma-text-muted, #6b7280);
+}
+.oma-weekly-picks__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.oma-weekly-picks__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.oma-weekly-picks__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.oma-weekly-picks__score {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--oma-surface-muted, #f3f4f6);
+}
+.oma-weekly-picks__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.oma-weekly-picks__reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.oma-weekly-picks__reasons > li {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--oma-success-soft, #ecfdf3);
+  color: var(--oma-success-text, #067647);
+}
+.oma-weekly-picks__reasons > li.is-negative {
+  background: var(--oma-warning-soft, #fffaeb);
+  color: var(--oma-warning-text, #b54708);
+}
+.oma-weekly-picks__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-inline-start: -8px;
+}
+.oma-weekly-picks__swap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.oma-weekly-picks__swap > :first-child {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.oma-weekly-picks__dismissed ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.oma-weekly-picks__dismissed li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.oma-weekly-picks__dismissed li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .oma-weekly-picks__head > .ant-btn {
+    width: 100%;
+  }
+  .oma-weekly-picks__list {
+    grid-template-columns: 1fr;
+  }
+  .oma-weekly-picks__thumb {
+    flex-basis: 56px;
+    width: 56px;
+    height: 56px;
+  }
+}
+
+.oma-weekly-picks__tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 20px;
+  background: var(--oma-surface-muted, #f3f4f6);
+  color: var(--oma-text-muted, #4b5563);
+}
+.oma-weekly-picks__tag.is-success {
+  background: #ecfdf3;
+  color: #067647;
+}
+.oma-weekly-picks__tag.is-danger {
+  background: #fef3f2;
+  color: #b42318;
+}
+.oma-weekly-picks__tag.is-info {
+  background: #eff8ff;
+  color: #175cd3;
+}

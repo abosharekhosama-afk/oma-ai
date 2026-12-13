@@ -31,6 +31,7 @@ import { useT } from '../../../../../../../lib/use-locale';
 import { DiscoveryCatalogMergeBar } from '../../../../../../../components/brand/discovery-catalog-merge-bar';
 import { DiscoveryProductCard } from '../../../../../../../components/brand/discovery-product-card';
 import { DiscoveryTabs } from '../../../../../../../components/brand/discovery-tabs';
+import { WeeklyPicksPanel } from '../../../../../../../components/brand/weekly-picks-panel';
 import {
   catalogStats,
   filterProducts,
@@ -278,6 +279,8 @@ export default function DiscoveryProductsPage() {
         </div>
       ) : (
         <>
+          <WeeklyPicksPanel brandId={brandId} />
+
           <BrandPlxStatGrid
             testId="discovery-products-stats"
             stats={[

@@ -38,3 +38,4 @@ export * from './product-media-url';
 export * from './product-detection';
 export * from './platform-catalog';
 export * from './product-catalog';
+export * from './weekly-product-picks';

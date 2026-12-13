@@ -933,9 +933,71 @@ model DiscoveredProductService {
   brand            BrandWorkspace        @relation(fields: [brandId], references: [id])
   scanAttempt      ScanAttempt           @relation(fields: [scanAttemptId], references: [id])
   catalogMedia     CatalogProductMedia[]
+  /// Stable products whose latest snapshot is this row.
+  brandProducts    BrandProduct[]
+  weeklyPicks      WeeklyProductPick[]
 
   @@unique([scanAttemptId, dedupeKey])
   @@index([tenantId, scanAttemptId])
+  @@index([tenantId, brandId, dedupeKey])
+}
+
+/// Stable product identity across scans: one row per (brand, dedupeKey). Each scan writes a new
+/// DiscoveredProductService snapshot; this row points at the latest one.
+model BrandProduct {
+  id                String                    @id
+  tenantId          String
+  brandId           String
+  dedupeKey         String
+  kind              ProductServiceKind        @default(PRODUCT)
+  /// Latest known product name (denormalized for lists).
+  name              String
+  currentSnapshotId String?
+  firstSeenAt       DateTime                  @default(now())
+  lastSeenAt        DateTime                  @default(now())
+  /// Last time the product was committed into a content plan (freshness signal).
+  lastFeaturedAt    DateTime?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+  currentSnapshot   DiscoveredProductService? @relation(fields: [currentSnapshotId], references: [id], onDelete: SetNull)
+  weeklyPicks       WeeklyProductPick[]
+
+  @@unique([brandId, dedupeKey])
+  @@index([tenantId, brandId, lastSeenAt])
+  @@index([tenantId, brandId, lastFeaturedAt])
+  @@index([currentSnapshotId])
+}
+
+enum WeeklyProductPickStatus {
+  ACTIVE
+  SWAPPED_OUT
+  USED
+}
+
+/// Deterministic "products of the week" (no AI): scored picks a plan prefers for content.
+model WeeklyProductPick {
+  id                  String                    @id
+  tenantId            String
+  brandId             String
+  /// Monday 00:00 UTC of the pick week.
+  weekStart           DateTime
+  brandProductId      String
+  /// Snapshot the pick was scored from.
+  discoveredProductId String?
+  score               Float
+  /// Structured reasons: [{ code, weight, detail? }].
+  reasonJson          Json
+  pinned              Boolean                   @default(false)
+  status              WeeklyProductPickStatus   @default(ACTIVE)
+  rank                Int                       @default(0)
+  createdBy           String?
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
+  brandProduct        BrandProduct              @relation(fields: [brandProductId], references: [id], onDelete: Cascade)
+  discoveredProduct   DiscoveredProductService? @relation(fields: [discoveredProductId], references: [id], onDelete: SetNull)
+
+  @@unique([brandId, weekStart, brandProductId])
+  @@index([tenantId, brandId, weekStart])
 }
 
 model CatalogProductMedia {
@@ -1842,6 +1904,14 @@ model ContentItem {
   /// Human confirmation that the AI-assisted copy was reviewed; cleared when new AI output is applied.
   aiReviewedAt           DateTime?
   aiReviewedBy           String?
+  /// Stable catalog product this post features (content loop phase 1). Labels stay for compatibility.
+  brandProductId         String?
+  /// Scan snapshot of the product at plan time.
+  discoveredProductId    String?
+  /// Calendar slot key from the strategy plan (DEC-029 4.2).
+  planSlotKey            String?
+  /// Brief generated for the plan request this post executes.
+  briefId                String?
   /// Frozen multi-level approval plan for the current round (DEC-026); null = counter mode.
   approvalLevels         Json?
   /// Start of the current approval round; per-level decisions are scoped to it (DEC-026).
@@ -1866,6 +1936,8 @@ model ContentItem {
   @@index([publishState, nextPublishAt])
   @@index([tenantId, syncGroupId])
   @@index([tenantId, strategyVersionId, pillarKey])
+  @@index([tenantId, brandId, brandProductId])
+  @@index([tenantId, brandId, discoveredProductId])
 }
 
 /// Ordered approval level (DEC-026). brandId null = workspace default plan.
