@@ -2896,3 +2896,22 @@
     aspect-ratio: auto;
   }
 }
+.oma-postgen__basedon {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--oma-surface-2, rgba(127, 127, 127, 0.08));
+  font-size: 13px;
+}
+.oma-postgen__basedon ul {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+.oma-postgen__why summary {
+  cursor: pointer;
+  margin-top: 4px;
+}
+.oma-postgen__why ol {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}

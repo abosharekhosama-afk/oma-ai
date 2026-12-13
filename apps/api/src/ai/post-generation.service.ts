@@ -27,6 +27,7 @@ import { buildPostGenerationPrompt } from '@oma/ai';
 import { loadBrandContext } from './brand-context.service';
 import { runStructuredGeneration } from './structured-run';
 import { loadStrategyContentContext } from './strategy-content-context.service';
+import { generationContextView, loadGenerationContext } from './generation-context.service';
 import {
   loadContentProductLink,
   loadProductContentContext,
@@ -192,6 +193,8 @@ export async function generatePostForContent(input: {
       channel: true,
       contentType: true,
       pillarKey: true,
+      plannedAt: true,
+      scheduledAt: true,
       strategyVersionId: true,
       brandProductId: true,
       discoveredProductId: true,
@@ -291,7 +294,20 @@ export async function generatePostForContent(input: {
 
   if (!isAiAnalysisAvailable()) return templateResponse('ai_not_configured');
 
+  // Content phase: top past posts as few-shot examples + weekly-pick reason / listening angle.
+  const generationContext = await loadGenerationContext({
+    tenantId: input.tenantId,
+    brandId: item.brandId,
+    channel: item.channel,
+    contentType,
+    contentId: item.id,
+    language,
+    product,
+    refDate: item.scheduledAt ?? item.plannedAt ?? null,
+  });
   const prompt = buildPostGenerationPrompt({
+    topExamples: generationContext.examplesText,
+    contentAngle: generationContext.angleText,
     language,
     brand,
     spec,
@@ -341,6 +357,9 @@ export async function generatePostForContent(input: {
         briefId: item.briefId ?? null,
         grounded: brand.usedApprovedProfile,
         allowedRefs: brand.groundingRefs.length,
+        topExamples: generationContext.examples.length,
+        pickReasons: generationContext.angle?.pick?.reasons.map((r) => r.code) ?? [],
+        listeningAngle: generationContext.angle?.listening?.kind ?? null,
       },
     });
   } catch (err) {
@@ -375,5 +394,6 @@ export async function generatePostForContent(input: {
     ),
     grounding_refs: moderated.refs,
     warnings: moderated.warnings,
+    generation_context: generationContextView(generationContext, language),
   };
 }

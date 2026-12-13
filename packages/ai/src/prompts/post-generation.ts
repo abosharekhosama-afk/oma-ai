@@ -1,4 +1,8 @@
 import {
+  ANGLE_CLOSE,
+  ANGLE_OPEN,
+  TOP_EXAMPLES_CLOSE,
+  TOP_EXAMPLES_OPEN,
   AI_PROPOSAL_BANNER,
   POST_GENERATION_PROMPT_ID,
   POST_GENERATION_PROMPT_VERSION,
@@ -145,8 +149,14 @@ export function buildPostGenerationPrompt(input: {
   variantCount?: number;
   title?: string;
   caption?: string;
+  /** Content phase: bounded text of the brand's top past posts (null/empty → omitted). */
+  topExamples?: string | null;
+  /** Content phase: weekly-pick reason + listening question text (null/empty → omitted). */
+  contentAngle?: string | null;
 }): PromptSpec & { estimatedTokens: number } {
   const variantCount = clampPostVariantCount(input.variantCount);
+  const examplesText = input.topExamples?.trim() || null;
+  const angleText = input.contentAngle?.trim() || null;
   const strategyText = strategyContextText(input.strategy);
   const productRefOffered =
     input.brand.usedApprovedProfile &&
@@ -189,6 +199,12 @@ export function buildPostGenerationPrompt(input: {
       ? 'This post features one catalog product (see the product data block). Make every part about that product and its real attributes. Mention price or discount only exactly as given; never invent facts not in the product data.' +
         (productRefOffered ? ' Cite product facts with the id ' + PRODUCT_GROUNDING_REF + '.' : '')
       : '',
+    examplesText
+      ? 'TOP POST EXAMPLES: the examples block holds this brand\'s best past posts (ranked by D7 performance normalized for account size). Use them only as a style and structure reference (opening hook, length, rhythm, CTA, emoji/hashtag habits). Never copy their text or reuse their product claims; the new post must be about this slot\'s own product/topic and facts. Prefer examples marked "same platform + format".'
+      : '',
+    angleText
+      ? 'CONTENT ANGLE: the angle block explains why this product is featured now and what the audience is asking. Let the pick reason shape the angle (e.g. trending, best seller, proven performer) without inventing facts, and when an audience question is given, answer it directly and early (within the product data you have). The recommended format is a hint only; the slot format is fixed.'
+      : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -207,6 +223,8 @@ export function buildPostGenerationPrompt(input: {
     input.brand.compactText,
     strategyText ? 'Approved strategy context (trusted after human review):\n' + strategyText : '',
     productText ? PRODUCT_DATA_OPEN + '\n' + productText + '\n' + PRODUCT_DATA_CLOSE : '',
+    angleText ? ANGLE_OPEN + '\n' + angleText + '\n' + ANGLE_CLOSE : '',
+    examplesText ? TOP_EXAMPLES_OPEN + '\n' + examplesText + '\n' + TOP_EXAMPLES_CLOSE : '',
     USER_INPUT_OPEN,
     'title=' + (input.title ?? ''),
     'caption=' + (input.caption ?? ''),

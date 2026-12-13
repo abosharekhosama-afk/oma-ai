@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { DomainError, type ContentGenerationKind, type ContentLength } from '@oma/domain';
 import { AuthGuard } from '../common/guards/auth.guard';
@@ -6,6 +6,7 @@ import { CapabilitiesGuard } from '../common/guards/capabilities.guard';
 import { CsrfGuard } from '../common/guards/csrf.guard';
 import { generateBrandContent } from './content-generation.service';
 import { generatePostForContent } from './post-generation.service';
+import { generationContextForContent } from './generation-context.service';
 
 type GeneratePostBody = {
   tone?: string;
@@ -123,6 +124,26 @@ export class ContentGenerationController {
   @UseGuards(CsrfGuard)
   hashtags(@Req() req: Request, @Param('brandId') brandId: string, @Body() body: GenerateBody) {
     return this.run(req, brandId, 'hashtags', body);
+  }
+
+  /**
+   * Content phase: what the next generation will lean on (top past posts, weekly-pick reason,
+   * audience question). Read-only; shown next to the generate action.
+   */
+  @Get('api/v1/content/:contentId/ai/generation-context')
+  async generationContext(
+    @Req() req: Request,
+    @Param('contentId') contentId: string,
+    @Query('language') language?: string,
+  ) {
+    const actor = this.actor(req);
+    const data = await generationContextForContent({
+      tenantId: actor.tenantId!,
+      contentId,
+      language,
+    });
+    if (!data) throw new DomainError('NOT_FOUND', 'Content not found', 404, 'errors.not_found');
+    return { data };
   }
 
   /** Content loop phase 2: full format-aware post (Reel scenes, Carousel slides, Story frames). */

@@ -1,13 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, SelectField } from '@oma/ui/controls';
 import { useT } from '../../lib/use-locale';
 import {
   POST_LENGTHS,
   POST_TONES,
   aiRefusalReason,
+  basedOnItems,
+  fetchGenerationContext,
   generatePostForSlot,
+  type GenerationContextView,
   normalizePostType,
   type GeneratedPostProposal,
   type GeneratedPostVariant,
@@ -39,6 +42,20 @@ export function SlotPostGenerator(props: {
   const [applied, setApplied] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [proposal, setProposal] = useState<GeneratedPostProposal | null>(null);
+  const [genContext, setGenContext] = useState<GenerationContextView | null>(null);
+
+  // Why-this-context: top past posts, weekly-pick reason and the audience question.
+  useEffect(() => {
+    let live = true;
+    setGenContext(null);
+    void fetchGenerationContext(props.contentId, props.locale).then((c) => {
+      if (live) setGenContext(c);
+    });
+    return () => {
+      live = false;
+    };
+  }, [props.contentId, props.locale]);
+  const basedOn = basedOnItems(genContext, props.locale);
 
   async function generate() {
     setBusy(true);
@@ -114,6 +131,37 @@ export function SlotPostGenerator(props: {
           ) : null}
         </div>
       </header>
+
+      {basedOn.length ? (
+        <div className="oma-postgen__basedon" data-testid="postgen-based-on">
+          <strong>{t('content.postGen.basedOn')}</strong>
+          <ul>
+            {basedOn.map((item) => (
+              <li key={item.kind} data-kind={item.kind}>
+                {item.kind === 'examples'
+                  ? t('content.postGen.basedOn.examples').replace('{n}', item.text)
+                  : t('content.postGen.basedOn.' + item.kind).replace('{text}', item.text)}
+              </li>
+            ))}
+          </ul>
+          {genContext?.examples.length ? (
+            <details className="oma-postgen__why">
+              <summary>{t('content.postGen.basedOn.examplesWhy')}</summary>
+              <ol>
+                {genContext.examples.map((e) => (
+                  <li key={e.content_id}>
+                    <span className="oma-ltr">{e.hook}</span>
+                    <span className="oma-muted">
+                      {' '}
+                      — {e.metrics}. {e.why}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="oma-postgen__controls">
         <label className="oma-postgen__field">
