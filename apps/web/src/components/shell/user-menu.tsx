@@ -12,7 +12,17 @@ import { ConfirmActionDialog } from '../ui/confirm-action-dialog';
 import { ShellIcon } from './shell-icons';
 import { ShellPopover } from './shell-popover';
 
-export function UserMenu({ variant = 'rail' }: { variant?: 'rail' | 'header' } = {}) {
+export function UserMenu({
+  variant = 'rail',
+  onBillingBlocked,
+}: {
+  variant?: 'rail' | 'header';
+  /**
+   * Set when the account has no workspace: Billing cannot open (plans belong to a workspace),
+   * so the item calls this (e.g. "create a workspace first") instead of navigating.
+   */
+  onBillingBlocked?: () => void;
+} = {}) {
   const t = useT();
   const locale = useLocale();
   const headerPlacement = locale === 'ar' ? 'bottomLeft' : 'bottomRight';
@@ -56,6 +66,44 @@ export function UserMenu({ variant = 'rail' }: { variant?: 'rail' | 'header' } =
   const displayName = profile?.name?.trim() || profile?.email?.split('@')[0] || t('shell.account');
   const displayEmail = profile?.email ?? '';
   const avatarInitials = profile ? initials(profile.name || profile.email) : '';
+
+  const billingItemBody = (
+    <>
+      <span className="oma-plx-account-card__icon" aria-hidden="true">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M15 9.35a3.5 3.5 0 0 0-3-1.35c-1.66 0-3 .9-3 2.25 0 1.5 1.5 2 3 2.5s3 1 3 2.5c0 1.35-1.34 2.25-3 2.25a3.5 3.5 0 0 1-3-1.35" />
+          <path d="M12 6.5v11" />
+        </svg>
+      </span>
+      <span className="oma-plx-account-card__label">
+        {isPlatformAdmin ? t('companies.admin_billing') : t('shell.billing') || 'Billing'}
+      </span>
+      <span className="oma-plx-account-card__chev" aria-hidden="true">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      </span>
+    </>
+  );
 
   const panel = (
     <div
@@ -109,47 +157,30 @@ export function UserMenu({ variant = 'rail' }: { variant?: 'rail' | 'header' } =
           </span>
         </Link>
 
-        <Link
-          href={billingHref}
-          className="oma-plx-account-card__item"
-          role="menuitem"
-          data-testid="shell-user-menu-billing"
-          onClick={() => setOpen(false)}
-        >
-          <span className="oma-plx-account-card__icon" aria-hidden="true">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <path d="M15 9.35a3.5 3.5 0 0 0-3-1.35c-1.66 0-3 .9-3 2.25 0 1.5 1.5 2 3 2.5s3 1 3 2.5c0 1.35-1.34 2.25-3 2.25a3.5 3.5 0 0 1-3-1.35" />
-              <path d="M12 6.5v11" />
-            </svg>
-          </span>
-          <span className="oma-plx-account-card__label">
-            {isPlatformAdmin ? t('companies.admin_billing') : t('shell.billing') || 'Billing'}
-          </span>
-          <span className="oma-plx-account-card__chev" aria-hidden="true">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="m9 18 6-6-6-6" />
-            </svg>
-          </span>
-        </Link>
+        {onBillingBlocked ? (
+          <button
+            type="button"
+            className="oma-plx-account-card__item"
+            role="menuitem"
+            data-testid="shell-user-menu-billing"
+            onClick={() => {
+              setOpen(false);
+              onBillingBlocked();
+            }}
+          >
+            {billingItemBody}
+          </button>
+        ) : (
+          <Link
+            href={billingHref}
+            className="oma-plx-account-card__item"
+            role="menuitem"
+            data-testid="shell-user-menu-billing"
+            onClick={() => setOpen(false)}
+          >
+            {billingItemBody}
+          </Link>
+        )}
 
         <Link
           href="/app/help"

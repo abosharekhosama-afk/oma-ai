@@ -6,6 +6,7 @@ import { api } from '../../lib/api';
 import { PageSkeleton } from '../ui/page-skeleton';
 import { screenShimmerFor } from '../ui/screen-shimmer';
 import { loginUrlFor, SESSION_OK_KEY } from '../../lib/session';
+import { isTenantFreePath, noWorkspaceRedirectTarget } from '../../lib/no-workspace';
 
 type Me = {
   email_verification_required?: boolean;
@@ -78,10 +79,12 @@ export function MembershipRouteGate({ children }: { children: React.ReactNode })
         if (
           (route === 'ONBOARDING' || route === 'SELECT_COMPANY') &&
           !onSelect &&
-          !me.active_tenant_id
+          !me.active_tenant_id &&
+          // Profile and help work without a workspace; everything else needs one.
+          !isTenantFreePath(pathname)
         ) {
           finish();
-          router.replace('/app/select-company');
+          router.replace(noWorkspaceRedirectTarget(pathname));
           return;
         }
 

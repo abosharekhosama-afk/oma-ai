@@ -1,4 +1,5 @@
 import { resolveLocale, t as translate } from '@oma/i18n';
+import { isTenantScopedGet } from './no-workspace';
 
 function getClientLocale() {
   if (typeof document === 'undefined') return resolveLocale(null);
@@ -9,6 +10,29 @@ function getClientLocale() {
   return resolveLocale(raw ? decodeURIComponent(raw) : document.documentElement.lang || null);
 }
 let sessionInvalidNotified = false;
+
+/**
+ * True while the signed-in session has no active workspace (learned from /auth/me). Tenant-scoped
+ * GETs are then answered locally with TENANT_REQUIRED instead of hitting the API for a 409 on
+ * every page load. Any workspace/session write resets it.
+ */
+let noActiveTenant = false;
+
+export function setNoActiveTenant(value: boolean) {
+  noActiveTenant = value;
+}
+
+export function hasNoActiveTenant() {
+  return noActiveTenant;
+}
+
+function tenantRequiredError(): Error & { status: number; code: string } {
+  return Object.assign(new Error(friendlyApiMessage({ code: 'TENANT_REQUIRED' }, 409)), {
+    status: 409,
+    code: 'TENANT_REQUIRED',
+    data: { error: { code: 'TENANT_REQUIRED', message_key: 'errors.tenant_required' } },
+  });
+}
 
 export function resetSessionInvalidFlag() {
   sessionInvalidNotified = false;
@@ -194,6 +218,7 @@ export function clearApiCache() {
 function afterMutation(path: string) {
   const changed = groupsChangedBy(path);
   if (changed === 'all') {
+    noActiveTenant = false;
     clearApiCache();
     return;
   }
@@ -405,6 +430,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (callerSignal?.aborted) throw abortError();
 
+  // No workspace yet: tenant-scoped reads can only answer TENANT_REQUIRED, so do not send them.
+  if (isGet && noActiveTenant && isTenantScopedGet(path)) throw tenantRequiredError();
+
   if (isGet) {
     if (!bypassCache) {
       loadPersisted();
@@ -519,6 +547,12 @@ async function request<T>(
       status: res.status,
       code: data?.error?.code,
     });
+  }
+  if (method === 'GET' && path.split('?')[0] === '/api/v1/auth/me') {
+    const activeTenant = (data as { active_tenant_id?: string | null }).active_tenant_id;
+    // Only an explicit null means "no workspace"; a response without the field says nothing.
+    if (activeTenant === null) noActiveTenant = true;
+    else if (typeof activeTenant === 'string') noActiveTenant = false;
   }
   return data as T;
 }
