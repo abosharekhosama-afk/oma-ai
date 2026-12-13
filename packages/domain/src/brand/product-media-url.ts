@@ -158,6 +158,29 @@ export function curateProductMedia(
   return out;
 }
 
+/**
+ * How many media files per product a scan actually downloads into storage. The extractor still
+ * keeps up to DEFAULT_MAX_PRODUCT_MEDIA URLs, but storing 20 files × 300 products wastes quota;
+ * the first (primary) images are what content uses.
+ */
+export const DEFAULT_MAX_PRODUCT_MEDIA_DOWNLOADS = 4;
+
+export function maxProductMediaDownloadsFromEnv(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.BRAND_MAX_PRODUCT_MEDIA_DOWNLOADS);
+  if (Number.isFinite(raw) && raw >= 1) return Math.min(Math.floor(raw), 20);
+  return DEFAULT_MAX_PRODUCT_MEDIA_DOWNLOADS;
+}
+
+/** Primary images first (in display order), then videos; capped to max. */
+export function prioritizeProductMediaForDownload<T extends { kind?: string }>(
+  media: T[],
+  max: number,
+): T[] {
+  const images = media.filter((m) => m.kind !== 'VIDEO');
+  const videos = media.filter((m) => m.kind === 'VIDEO');
+  return [...images, ...videos].slice(0, Math.max(1, max));
+}
+
 export function maxProductMediaFromEnv(env: NodeJS.ProcessEnv = process.env): number {
   const raw = Number(env.BRAND_MAX_PRODUCT_MEDIA);
   if (Number.isFinite(raw) && raw >= 1) return Math.min(Math.floor(raw), 50);

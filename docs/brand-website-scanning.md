@@ -153,34 +153,35 @@ Running it twice yields the same rows and links. Media import needs a connected 
 
 ## Environment variables
 
-| Variable                            | Default                                   | Purpose                                                          |
-| ----------------------------------- | ----------------------------------------- | ---------------------------------------------------------------- |
-| `BRAND_WEBSITE_CONNECTOR`           | unset (`live`, unless fixture flag is on) | Adapter selection                                                |
-| `BRAND_FIXTURE_CONNECTOR`           | unset                                     | `1` enables fixtures outside production                          |
-| `BRAND_MAX_PAGES`                   | `50` (example **120**)                    | Target HTML pages per scan (clamped by cap below)                |
-| `BRAND_SCAN_MAX_PAGES_CAP`          | `250`                                     | Hard max pages API/worker accept per scan                        |
-| `BRAND_MAX_DEPTH`                   | `3`                                       | Maximum link depth                                               |
-| `BRAND_MAX_DURATION_SECONDS`        | `600`                                     | Scan wall-clock limit                                            |
-| `BRAND_MAX_BYTES`                   | `1000000`                                 | Maximum response body size                                       |
-| `BRAND_MAX_SITEMAP_DOCUMENTS`       | `12`                                      | Sitemap files (including indexes) to fetch                       |
-| `BRAND_MAX_PRODUCTS`                | `1000`                                    | Maximum products/services stored per scan                        |
-| `BRAND_MAX_PRODUCT_MEDIA`           | `20`                                      | Images/videos kept per product (max 50)                          |
-| `BRAND_PLATFORM_ADAPTERS`           | on                                        | `0` disables platform catalog APIs (pages only)                  |
-| `BRAND_PLATFORM_API_MAX_BYTES`      | `16000000`                                | Max body of one catalog API response                             |
-| `BRAND_PLATFORM_API_MAX_PAGES`      | `8`                                       | Max paginated catalog API requests (Shopify/WooCommerce)         |
-| `BRAND_PLATFORM_SCRIPT_MAX_BYTES`   | `6000000`                                 | Max first-party bundle read to detect storefront config          |
-| `BRAND_REIMPORT_MAX_SECONDS`        | `900`                                     | Time budget of one media re-import / reconciliation              |
-| `BRAND_SCANNER_USER_AGENT`          | `OMA-BrandScanner/1.0 (+https://oma.ai)`  | Crawler identity                                                 |
-| `BRAND_SCANNER_ACCEPT_LANGUAGE`     | `en,ar;q=0.9`                             | `Accept-Language` header                                         |
-| `BRAND_SCANNER_IGNORE_ROBOTS_TXT`   | `true`                                    | When true, `Disallow` rules in robots.txt do not skip pages      |
-| `BRAND_SCANNER_PATH_SEEDS`          | (built-in list)                           | Comma-separated extra paths, e.g. `/offers,/ar/services`         |
-| `BRAND_SCANNER_TIMEOUT_MS`          | `15000`                                   | Total per-request timeout                                        |
-| `BRAND_SCANNER_CONNECT_TIMEOUT_MS`  | `5000`                                    | TCP/TLS connect timeout                                          |
-| `BRAND_SCANNER_MAX_REDIRECTS`       | `5`                                       | Redirect hop limit                                               |
-| `BRAND_SCANNER_CONCURRENCY`         | `1`                                       | Max in-flight requests per host                                  |
-| `BRAND_SCANNER_DELAY_MS`            | `500`                                     | Minimum delay between requests to a host                         |
-| `BRAND_SCANNER_MAX_RETRIES`         | `2`                                       | Extra attempts after 429/503                                     |
-| `BRAND_ALLOWED_PORTS`               | `80,443`                                  | Allowed destination ports                                        |
-| `BRAND_SCANNER_ALLOW_PRIVATE_HOSTS` | off                                       | Test-only loopback override; rejected when `NODE_ENV=production` |
+| Variable                            | Default                                   | Purpose                                                                        |
+| ----------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------ |
+| `BRAND_WEBSITE_CONNECTOR`           | unset (`live`, unless fixture flag is on) | Adapter selection                                                              |
+| `BRAND_FIXTURE_CONNECTOR`           | unset                                     | `1` enables fixtures outside production                                        |
+| `BRAND_MAX_PAGES`                   | `50` (example **120**)                    | Target HTML pages per scan (clamped by cap below)                              |
+| `BRAND_SCAN_MAX_PAGES_CAP`          | `250`                                     | Hard max pages API/worker accept per scan                                      |
+| `BRAND_MAX_DEPTH`                   | `3`                                       | Maximum link depth                                                             |
+| `BRAND_MAX_DURATION_SECONDS`        | `600`                                     | Scan wall-clock limit                                                          |
+| `BRAND_MAX_BYTES`                   | `1000000`                                 | Maximum response body size                                                     |
+| `BRAND_MAX_SITEMAP_DOCUMENTS`       | `12`                                      | Sitemap files (including indexes) to fetch                                     |
+| `BRAND_MAX_PRODUCTS`                | `1000`                                    | Maximum products/services stored per scan                                      |
+| `BRAND_MAX_PRODUCT_MEDIA`           | `20`                                      | Images/videos kept per product (max 50)                                        |
+| `BRAND_MAX_PRODUCT_MEDIA_DOWNLOADS` | `4`                                       | Media files downloaded into storage per product, primary images first (max 20) |
+| `BRAND_PLATFORM_ADAPTERS`           | on                                        | `0` disables platform catalog APIs (pages only)                                |
+| `BRAND_PLATFORM_API_MAX_BYTES`      | `16000000`                                | Max body of one catalog API response                                           |
+| `BRAND_PLATFORM_API_MAX_PAGES`      | `8`                                       | Max paginated catalog API requests (Shopify/WooCommerce)                       |
+| `BRAND_PLATFORM_SCRIPT_MAX_BYTES`   | `6000000`                                 | Max first-party bundle read to detect storefront config                        |
+| `BRAND_REIMPORT_MAX_SECONDS`        | `900`                                     | Time budget of one media re-import / reconciliation                            |
+| `BRAND_SCANNER_USER_AGENT`          | `OMA-BrandScanner/1.0 (+https://oma.ai)`  | Crawler identity                                                               |
+| `BRAND_SCANNER_ACCEPT_LANGUAGE`     | `en,ar;q=0.9`                             | `Accept-Language` header                                                       |
+| `BRAND_SCANNER_IGNORE_ROBOTS_TXT`   | `true`                                    | When true, `Disallow` rules in robots.txt do not skip pages                    |
+| `BRAND_SCANNER_PATH_SEEDS`          | (built-in list)                           | Comma-separated extra paths, e.g. `/offers,/ar/services`                       |
+| `BRAND_SCANNER_TIMEOUT_MS`          | `15000`                                   | Total per-request timeout                                                      |
+| `BRAND_SCANNER_CONNECT_TIMEOUT_MS`  | `5000`                                    | TCP/TLS connect timeout                                                        |
+| `BRAND_SCANNER_MAX_REDIRECTS`       | `5`                                       | Redirect hop limit                                                             |
+| `BRAND_SCANNER_CONCURRENCY`         | `1`                                       | Max in-flight requests per host                                                |
+| `BRAND_SCANNER_DELAY_MS`            | `500`                                     | Minimum delay between requests to a host                                       |
+| `BRAND_SCANNER_MAX_RETRIES`         | `2`                                       | Extra attempts after 429/503                                                   |
+| `BRAND_ALLOWED_PORTS`               | `80,443`                                  | Allowed destination ports                                                      |
+| `BRAND_SCANNER_ALLOW_PRIVATE_HOSTS` | off                                       | Test-only loopback override; rejected when `NODE_ENV=production`               |
 
 CI and local demo scripts still set `BRAND_FIXTURE_CONNECTOR=1` so existing fixture-based tests stay deterministic. Fixture crawls do not enqueue the extra marketing/sitemap path seeds (only link-following from fixture HTML); live crawls use the full seed set.

@@ -361,3 +361,32 @@ describe('platform adapters', () => {
     expect(p!.media?.[0]?.url).toBe('https://s.test/wp-content/uploads/mug.jpg');
   });
 });
+
+describe('product media download cap (content loop phase 1)', () => {
+  it('downloads primary images first and caps per product', async () => {
+    const { prioritizeProductMediaForDownload, maxProductMediaDownloadsFromEnv } = await import(
+      './product-media-url'
+    );
+    const media = [
+      { kind: 'VIDEO', url: 'v1' },
+      { kind: 'IMAGE', url: 'i1' },
+      { kind: 'IMAGE', url: 'i2' },
+      { kind: 'IMAGE', url: 'i3' },
+      { kind: 'IMAGE', url: 'i4' },
+      { kind: 'IMAGE', url: 'i5' },
+    ];
+    expect(prioritizeProductMediaForDownload(media, 4).map((m) => m.url)).toEqual([
+      'i1',
+      'i2',
+      'i3',
+      'i4',
+    ]);
+    expect(prioritizeProductMediaForDownload(media.slice(0, 2), 4).map((m) => m.url)).toEqual([
+      'i1',
+      'v1',
+    ]);
+    expect(maxProductMediaDownloadsFromEnv({})).toBe(4);
+    expect(maxProductMediaDownloadsFromEnv({ BRAND_MAX_PRODUCT_MEDIA_DOWNLOADS: '8' })).toBe(8);
+    expect(maxProductMediaDownloadsFromEnv({ BRAND_MAX_PRODUCT_MEDIA_DOWNLOADS: '99' })).toBe(20);
+  });
+});

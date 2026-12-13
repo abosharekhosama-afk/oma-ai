@@ -16,6 +16,10 @@ type GenerateBody = {
   length?: ContentLength;
   variant_count?: number;
   content_id?: string;
+  /** Catalog product to write about (BrandProduct or scan snapshot id). */
+  product_id?: string;
+  /** POST | REEL | CAROUSEL | STATIC | STORY when there is no content_id. */
+  content_type?: string;
   idempotency_key?: string;
 };
 
@@ -67,6 +71,8 @@ export class ContentGenerationController {
       length: body.length,
       variantCount: body.variant_count,
       contentId: body.content_id,
+      productId: typeof body.product_id === 'string' ? body.product_id : undefined,
+      contentType: typeof body.content_type === 'string' ? body.content_type : undefined,
       idempotencyKey: this.idempotencyKey(req, body),
       correlationId: actor.correlationId,
     });

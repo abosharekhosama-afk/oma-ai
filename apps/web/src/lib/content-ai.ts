@@ -32,7 +32,14 @@ export type ContentAiProposal = {
   /** Grounded in an approved brand profile (claims / profile sections cited). */
   grounded?: boolean;
   groundingRefs?: ContentAiGroundingRef[];
+  /** Why a local template was used instead of live AI (shown to the user). */
+  fallbackReason?: ContentAiFallbackReason;
+  /** Catalog product the AI wrote about, when the post is product content. */
+  productName?: string | null;
 };
+
+export type ContentAiFallbackReason =
+  'ai_not_configured' | 'ai_disabled' | 'billing' | 'no_brand' | 'empty_result';
 
 type ApiVariant = {
   text?: string;
@@ -52,6 +59,7 @@ type ApiProposalData = {
   grounded?: boolean;
   grounding_refs?: ApiVariant['grounding_refs'];
   auto_sent?: boolean;
+  product_context?: { name?: string | null } | null;
 };
 
 function mapRefs(refs: ApiVariant['grounding_refs']): ContentAiGroundingRef[] {
@@ -91,6 +99,7 @@ export function mapAiProposal(
     runId: data?.run_id ?? null,
     grounded: Boolean(data?.grounded),
     groundingRefs: mapRefs(data?.grounding_refs),
+    productName: data?.product_context?.name ?? null,
   };
 }
 
@@ -130,10 +139,38 @@ function isArLocale(locale: string): boolean {
   return locale.toLowerCase().startsWith('ar');
 }
 
-function templateBanner(locale: string): string {
-  return isArLocale(locale)
+function templateBanner(locale: string, reason?: ContentAiFallbackReason): string {
+  const ar = isArLocale(locale);
+  const base = ar
     ? 'قالب جاهز — ليس نموذجاً لغوياً حياً. راجع النص قبل النشر.'
     : 'Template suggestion — not a live AI model. Review before publishing.';
+  const why = reason ? fallbackReasonText(reason, locale) : '';
+  return why ? base + ' ' + why : base;
+}
+
+/** Plain-language reason a template was used (so it is never mistaken for AI output). */
+export function fallbackReasonText(reason: ContentAiFallbackReason, locale: string): string {
+  const ar = isArLocale(locale);
+  switch (reason) {
+    case 'ai_not_configured':
+      return ar
+        ? 'السبب: الذكاء الاصطناعي غير مُفعّل على الخادم.'
+        : 'Reason: AI is not configured on the server.';
+    case 'ai_disabled':
+      return ar
+        ? 'السبب: الذكاء الاصطناعي معطّل لمساحة العمل.'
+        : 'Reason: AI is turned off for this workspace.';
+    case 'billing':
+      return ar
+        ? 'السبب: خطتك لا تشمل الذكاء الاصطناعي أو نفد الرصيد.'
+        : 'Reason: your plan does not include AI or credits ran out.';
+    case 'no_brand':
+      return ar ? 'السبب: اختر علامة تجارية أولاً.' : 'Reason: pick a brand first.';
+    default:
+      return ar
+        ? 'السبب: لم يُرجع الذكاء الاصطناعي نصاً صالحاً.'
+        : 'Reason: the AI returned no usable text.';
+  }
 }
 
 function reviewBanner(locale: string, fallback: string): string {
@@ -211,34 +248,79 @@ export function localInboxReply(input: {
     : `Thanks for reaching out. ${brand} is here to help — how can we support you today?`;
 }
 
-function asTemplate(input: {
-  kind: ContentAiKind;
-  locale: string;
-  brandName?: string;
-  channel?: string;
-  caption?: string;
-  title?: string;
-}): ContentAiProposal {
+function asTemplate(
+  input: {
+    kind: ContentAiKind;
+    locale: string;
+    brandName?: string;
+    channel?: string;
+    caption?: string;
+    title?: string;
+  },
+  reason?: ContentAiFallbackReason,
+): ContentAiProposal {
   const text = localContentProposal(input);
   return {
     text,
     variants: [{ text, rationale: isArLocale(input.locale) ? 'قالب محلي' : 'Local template' }],
     source: 'template',
-    banner: templateBanner(input.locale),
+    banner: templateBanner(input.locale, reason),
     brandProfileVersionId: null,
     usedApprovedProfile: false,
+    fallbackReason: reason,
   };
 }
 
-function isFallbackError(err: unknown): boolean {
+/** Which errors fall back to a local template, and why (null = surface the error). */
+export function fallbackReasonFor(err: unknown): ContentAiFallbackReason | null {
   const e = err as { code?: string; data?: { error?: { code?: string } } } | undefined;
   const code = e?.code ?? e?.data?.error?.code;
-  return (
-    code === 'AI_NOT_CONFIGURED' ||
-    code === 'AI_DISABLED' ||
-    code === 'BILLING_NOT_ENABLED' ||
-    code === 'NOT_CONFIGURED'
-  );
+  if (code === 'AI_NOT_CONFIGURED' || code === 'NOT_CONFIGURED') return 'ai_not_configured';
+  if (code === 'AI_DISABLED') return 'ai_disabled';
+  if (code === 'BILLING_NOT_ENABLED') return 'billing';
+  return null;
+}
+
+function isFallbackError(err: unknown): boolean {
+  return fallbackReasonFor(err) !== null;
+}
+
+/** Short stable hash (FNV-1a) for idempotency keys. */
+function fnv1a(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36);
+}
+
+/** Same window the API uses for auto keys: identical requests inside it replay one AI run. */
+export const AI_IDEMPOTENCY_WINDOW_MS = 60_000;
+
+/**
+ * Stable Idempotency-Key for an AI request: the same payload in the same window maps to the
+ * same key, so double clicks and retries never burn a second credit (a random UUID per click
+ * did). A later "regenerate" lands in a new window and gets a fresh run.
+ */
+export function stableAiIdempotencyKey(
+  scope: string,
+  payload: Record<string, unknown>,
+  now: number = Date.now(),
+): string {
+  const bucket = Math.floor(now / AI_IDEMPOTENCY_WINDOW_MS);
+  return scope + '-' + fnv1a(JSON.stringify(payload)) + '-' + bucket.toString(36);
+}
+
+const inflight = new Map<string, Promise<unknown>>();
+
+/** Shares one in-flight request per key (a second click awaits the first instead of re-sending). */
+export function dedupeInflight<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const current = inflight.get(key) as Promise<T> | undefined;
+  if (current) return current;
+  const next = run().finally(() => inflight.delete(key));
+  inflight.set(key, next);
+  return next;
 }
 
 export async function proposeContentText(input: {
@@ -250,33 +332,35 @@ export async function proposeContentText(input: {
   title?: string;
   contentId?: string;
   brandId?: string;
+  /** Catalog product to write about (when there is no saved post yet). */
+  productId?: string;
+  /** POST | REEL | CAROUSEL | STATIC | STORY (used when there is no saved post yet). */
+  contentType?: string;
 }): Promise<ContentAiProposal> {
-  const template = asTemplate(input);
-  if (!input.brandId) return template;
+  if (!input.brandId) return asTemplate(input, 'no_brand');
+  const body = {
+    kind: input.kind,
+    channel: input.channel,
+    language: input.locale,
+    caption: input.caption,
+    title: input.title,
+    content_id: input.contentId,
+    product_id: input.productId,
+    content_type: input.contentType,
+  };
+  const key = stableAiIdempotencyKey(`content-${input.brandId}`, body);
   try {
-    const res = await api<{ data?: ApiProposalData }>(
-      `/api/v1/brands/${input.brandId}/ai/generate`,
-      {
+    const res = await dedupeInflight(key, () =>
+      api<{ data?: ApiProposalData }>(`/api/v1/brands/${input.brandId}/ai/generate`, {
         method: 'POST',
-        headers: {
-          'Idempotency-Key':
-            typeof crypto !== 'undefined' && 'randomUUID' in crypto
-              ? crypto.randomUUID()
-              : `content-${input.kind}-${Date.now()}`,
-        },
-        body: JSON.stringify({
-          kind: input.kind,
-          channel: input.channel,
-          language: input.locale,
-          caption: input.caption,
-          title: input.title,
-          content_id: input.contentId,
-        }),
-      },
+        headers: { 'Idempotency-Key': key },
+        body: JSON.stringify(body),
+      }),
     );
-    return mapAiProposal(res.data, input.locale) ?? template;
+    return mapAiProposal(res.data, input.locale) ?? asTemplate(input, 'empty_result');
   } catch (err) {
-    if (isFallbackError(err)) return template;
+    const reason = fallbackReasonFor(err);
+    if (reason) return asTemplate(input, reason);
     throw err;
   }
 }
@@ -296,19 +380,18 @@ export async function proposeInboxReply(input: {
     brandProfileVersionId: null,
     usedApprovedProfile: false,
   };
+  const body = { language: input.locale };
+  const key = stableAiIdempotencyKey(`inbox-${input.conversationId}`, body);
   try {
-    const res = await api<{ data?: ApiProposalData }>(
-      `/api/v1/inbox/conversations/${input.conversationId}/ai/draft`,
-      {
-        method: 'POST',
-        headers: {
-          'Idempotency-Key':
-            typeof crypto !== 'undefined' && 'randomUUID' in crypto
-              ? crypto.randomUUID()
-              : `inbox-${input.conversationId}-${Date.now()}`,
+    const res = await dedupeInflight(key, () =>
+      api<{ data?: ApiProposalData }>(
+        `/api/v1/inbox/conversations/${input.conversationId}/ai/draft`,
+        {
+          method: 'POST',
+          headers: { 'Idempotency-Key': key },
+          body: JSON.stringify(body),
         },
-        body: JSON.stringify({ language: input.locale }),
-      },
+      ),
     );
     return mapAiProposal(res.data, input.locale) ?? template;
   } catch (err) {

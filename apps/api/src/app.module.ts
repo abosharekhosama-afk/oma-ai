@@ -33,6 +33,7 @@ import { ScanController } from './brand/scan.controller';
 import { SeoController } from './brand/seo.controller';
 import { DiscoveryController } from './discovery/discovery.controller';
 import { CatalogController } from './catalog/catalog.controller';
+import { WeeklyPicksController } from './catalog/weekly-picks.controller';
 import { ProfileController } from './intelligence/profile.controller';
 import { StrategyController } from './strategy/strategy.controller';
 import { PaidExecutionController } from './strategy/paid-execution.controller';
@@ -77,6 +78,7 @@ import { SupportController } from './platform/support.controller';
     SeoController,
     DiscoveryController,
     CatalogController,
+    WeeklyPicksController,
     ProfileController,
     StrategyController,
     PaidExecutionController,

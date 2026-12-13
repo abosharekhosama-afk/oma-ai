@@ -158,6 +158,7 @@ import { displayContentLabels, pillarChipText } from '../../../../lib/content-di
 import {
   aiRefusalReason,
   appendAiRunId,
+  fallbackReasonText,
   proposeContentText,
   type ContentAiProposal,
 } from '../../../../lib/content-ai';
@@ -871,15 +872,29 @@ function PlanableComposeCard({
                 ) : null}
                 {aiProposal ? (
                   <div className="oma-compose-ai-meta" data-testid="compose-ai-meta">
-                    <span className="oma-muted">
-                      {aiProposal.source === 'template'
-                        ? isAr
+                    {aiProposal.source === 'template' ? (
+                      <span
+                        className="oma-banner oma-banner-warning"
+                        role="status"
+                        data-testid="compose-ai-template-fallback"
+                      >
+                        {isAr
                           ? 'المصدر: قالب جاهز (ليس ذكاءً اصطناعياً حياً)'
-                          : 'Source: local template (not live AI)'
-                        : isAr
+                          : 'Source: local template (not live AI)'}
+                        {aiProposal.fallbackReason
+                          ? ' — ' + fallbackReasonText(aiProposal.fallbackReason, locale)
+                          : ''}
+                      </span>
+                    ) : (
+                      <span className="oma-muted">
+                        {isAr
                           ? 'المصدر: ذكاء اصطناعي — يحتاج مراجعة'
                           : 'Source: AI proposal — review required'}
-                    </span>
+                        {aiProposal.productName
+                          ? (isAr ? ' · المنتج: ' : ' · Product: ') + aiProposal.productName
+                          : ''}
+                      </span>
+                    )}
                     {aiProposal.usedApprovedProfile && aiProposal.brandProfileVersionId ? (
                       <span className="oma-muted">
                         {isAr
@@ -7635,7 +7650,8 @@ export default function ContentPage() {
             channel: createForm.channel,
             caption: createForm.caption,
             title: createForm.title,
-            contentId: createForm.brandId || brands[0]?.id,
+            // No saved post yet: send the chosen format (the old code sent a brand id here).
+            contentType: createForm.contentType,
             brandId:
               createForm.brandId ||
               campaigns.find((c) => c.id === createForm.campaignId)?.brandId ||
