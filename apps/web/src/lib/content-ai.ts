@@ -941,3 +941,62 @@ export function postProductionNotes(
   if (variant.rationale) lines.push((ar ? 'لماذا: ' : 'Why: ') + variant.rationale);
   return lines.filter(Boolean).join('\n');
 }
+
+/* ── Generation context (top examples + weekly-pick reason + audience question) ── */
+
+export type GenerationContextView = {
+  examples: Array<{
+    content_id: string;
+    tier: 'same_format' | 'same_platform' | 'brand';
+    channel: string;
+    format: string | null;
+    score: number;
+    hook: string;
+    metrics: string;
+    why: string;
+  }>;
+  pick: {
+    reasons: Array<{ code: string; label: { en: string; ar: string } }>;
+    recommended_format: string | null;
+    week_start: string | null;
+  } | null;
+  listening: { kind: 'question' | 'topic'; text: string; mentions: number } | null;
+};
+
+/** What the next generation will lean on. Failures are silent: the panel just stays hidden. */
+export async function fetchGenerationContext(
+  contentId: string,
+  locale: string,
+): Promise<GenerationContextView | null> {
+  try {
+    const res = await api<{ data?: GenerationContextView }>(
+      '/api/v1/content/' +
+        encodeURIComponent(contentId) +
+        '/ai/generation-context?language=' +
+        (isArLocale(locale) ? 'ar' : 'en'),
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export type BasedOnItem = {
+  kind: 'examples' | 'reason' | 'format' | 'question' | 'topic';
+  text: string;
+};
+
+/** Items for "سيتم الاعتماد على: …" (null-safe; empty when nothing will be used). */
+export function basedOnItems(ctx: GenerationContextView | null, locale: string): BasedOnItem[] {
+  if (!ctx) return [];
+  const lang = isArLocale(locale) ? 'ar' : 'en';
+  const out: BasedOnItem[] = [];
+  const reasons = ctx.pick?.reasons ?? [];
+  if (reasons.length) {
+    out.push({ kind: 'reason', text: reasons.map((r) => r.label[lang]).join(' · ') });
+  }
+  if (ctx.pick?.recommended_format) out.push({ kind: 'format', text: ctx.pick.recommended_format });
+  if (ctx.listening) out.push({ kind: ctx.listening.kind, text: ctx.listening.text });
+  if (ctx.examples.length) out.push({ kind: 'examples', text: String(ctx.examples.length) });
+  return out;
+}

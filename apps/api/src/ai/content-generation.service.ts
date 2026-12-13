@@ -20,6 +20,7 @@ import { buildContentGenerationPrompt, buildInboxReplyPrompt } from '@oma/ai';
 import { loadBrandContext } from './brand-context.service';
 import { runStructuredGeneration } from './structured-run';
 import { loadStrategyContentContext } from './strategy-content-context.service';
+import { generationContextView, loadGenerationContext } from './generation-context.service';
 import {
   loadContentProductLink,
   loadProductContentContext,
@@ -167,7 +168,19 @@ export async function generateBrandContent(input: {
   });
   const brand = withProductGroundingRef(baseBrand, product);
   const contentType = link?.contentType ?? normalizeContentType(input.contentType);
+  // Content phase: top past posts as few-shot examples + weekly-pick reason / listening angle.
+  const generationContext = await loadGenerationContext({
+    tenantId: input.tenantId,
+    brandId: input.brandId,
+    channel: input.channel,
+    contentType,
+    contentId: input.contentId,
+    language,
+    product,
+  });
   const prompt = buildContentGenerationPrompt({
+    topExamples: generationContext.examplesText,
+    contentAngle: generationContext.angleText,
     kind,
     language,
     brand,
@@ -208,6 +221,9 @@ export async function generateBrandContent(input: {
       brandProductId: product?.brand_product_id ?? null,
       discoveredProductId: product?.discovered_product_id ?? null,
       contentType: contentType ?? null,
+      topExamples: generationContext.examples.length,
+      pickReasons: generationContext.angle?.pick?.reasons.map((r) => r.code) ?? [],
+      listeningAngle: generationContext.angle?.listening?.kind ?? null,
     },
   });
   assertUsable(moderated);
@@ -249,6 +265,7 @@ export async function generateBrandContent(input: {
         }
       : null,
     content_type: contentType ?? null,
+    generation_context: generationContextView(generationContext, language),
   };
 }
 
