@@ -48,7 +48,8 @@ export type ErrorCode =
   | 'PAYMENT_REQUIRED'
   | 'ADDON_REQUIRED'
   | 'BRAND_PROFILE_NOT_APPROVED'
-  | 'WORKSPACE_LIMIT_REACHED';
+  | 'WORKSPACE_LIMIT_REACHED'
+  | 'SERVICE_UNAVAILABLE';
 
 export class DomainError extends Error {
   constructor(

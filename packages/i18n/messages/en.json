@@ -3138,6 +3138,8 @@
   "errors.workdrive_outdated": "This WorkDrive doesn’t support app connections yet. Ask your WorkDrive admin to update it, then try again.",
   "errors.workdrive_unreachable": "We couldn’t reach WorkDrive at this address. Check the address, or try again in a few minutes.",
   "errors.workdrive_unavailable": "WorkDrive can’t be reached right now. Try again shortly.",
+  "errors.schema_out_of_date": "Our service is being updated. Please try again in a few minutes.",
+  "errors.service_unavailable": "The service is temporarily unavailable. Please try again shortly.",
   "media.add": "Add media",
   "media.askAdmin": "Ask a workspace admin to set up storage.",
   "media.brandAssets": "Brand Assets",

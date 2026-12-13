@@ -1,6 +1,7 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
 import { DomainError, errorEnvelope } from '@oma/domain';
 import { createCorrelationId } from '@oma/observability';
+import { classifyDbFailure } from './prisma-errors';
 import type { Request, Response } from 'express';
 
 @Catch()
@@ -29,6 +30,35 @@ export class DomainExceptionFilter implements ExceptionFilter {
         .json(
           errorEnvelope(
             new DomainError('VALIDATION_FAILED', String(message), status, 'errors.http'),
+            correlationId,
+            requestId,
+          ),
+        );
+      return;
+    }
+    const dbFailure = classifyDbFailure(exception);
+    if (dbFailure) {
+      console.error(
+        dbFailure === 'schema_out_of_date'
+          ? '[db] schema out of date: run `prisma migrate deploy` against this database'
+          : '[db] database unreachable',
+        { correlationId, path: req.originalUrl?.split('?')[0] },
+        exception,
+      );
+      res
+        .status(HttpStatus.SERVICE_UNAVAILABLE)
+        .json(
+          errorEnvelope(
+            new DomainError(
+              'SERVICE_UNAVAILABLE',
+              dbFailure === 'schema_out_of_date'
+                ? 'Database schema is out of date. Run migrations.'
+                : 'Database temporarily unavailable',
+              503,
+              dbFailure === 'schema_out_of_date'
+                ? 'errors.schema_out_of_date'
+                : 'errors.service_unavailable',
+            ),
             correlationId,
             requestId,
           ),
