@@ -36,10 +36,58 @@ export type ContentAiProposal = {
   fallbackReason?: ContentAiFallbackReason;
   /** Catalog product the AI wrote about, when the post is product content. */
   productName?: string | null;
+  /** Served from the short-lived result cache (no new AI call, no credit). */
+  cached?: boolean;
+  brandBudget?: BrandAiBudgetView | null;
 };
 
 export type ContentAiFallbackReason =
-  'ai_not_configured' | 'ai_disabled' | 'billing' | 'budget' | 'no_brand' | 'empty_result';
+  | 'ai_not_configured'
+  | 'ai_disabled'
+  | 'billing'
+  | 'budget'
+  | 'brand_budget'
+  | 'no_brand'
+  | 'empty_result';
+
+/** This week's AI usage for the brand (returned with every live generation). */
+export type BrandAiBudgetView = {
+  used: number;
+  limit: number;
+  pct: number;
+  status: 'ok' | 'warn' | 'exceeded';
+  resets_at: string;
+};
+
+/** Short warning shown next to AI results at 80%+ of the brand's weekly AI budget. */
+export function brandBudgetWarning(
+  budget: BrandAiBudgetView | null | undefined,
+  locale: string,
+): string | null {
+  if (!budget || budget.status === 'ok') return null;
+  const ar = isArLocale(locale);
+  const left = Math.max(0, budget.limit - budget.used);
+  if (budget.status === 'exceeded') {
+    return ar
+      ? 'استُهلكت ميزانية الذكاء الاصطناعي الأسبوعية لهذه العلامة (' +
+          budget.used +
+          ' من ' +
+          budget.limit +
+          ').'
+      : "This brand's weekly AI budget is used up (" + budget.used + ' of ' + budget.limit + ').';
+  }
+  return ar
+    ? 'تنبيه: استخدمتم ' +
+        budget.pct +
+        '٪ من ميزانية الذكاء الاصطناعي الأسبوعية (باقٍ ' +
+        left +
+        ' طلب).'
+    : 'Heads up: ' +
+        budget.pct +
+        '% of this brand’s weekly AI budget is used (' +
+        left +
+        ' calls left).';
+}
 
 type ApiVariant = {
   text?: string;
@@ -60,6 +108,8 @@ type ApiProposalData = {
   grounding_refs?: ApiVariant['grounding_refs'];
   auto_sent?: boolean;
   product_context?: { name?: string | null } | null;
+  cached?: boolean;
+  brand_budget?: BrandAiBudgetView | null;
 };
 
 function mapRefs(refs: ApiVariant['grounding_refs']): ContentAiGroundingRef[] {
@@ -100,6 +150,8 @@ export function mapAiProposal(
     grounded: Boolean(data?.grounded),
     groundingRefs: mapRefs(data?.grounding_refs),
     productName: data?.product_context?.name ?? null,
+    cached: Boolean(data?.cached),
+    brandBudget: data?.brand_budget ?? null,
   };
 }
 
@@ -168,6 +220,10 @@ export function fallbackReasonText(reason: ContentAiFallbackReason, locale: stri
       return ar
         ? 'السبب: تم بلوغ حد ميزانية الذكاء الاصطناعي لهذا الشهر.'
         : 'Reason: the monthly AI budget limit was reached.';
+    case 'brand_budget':
+      return ar
+        ? 'السبب: استُهلكت ميزانية الذكاء الاصطناعي الأسبوعية لهذه العلامة. تابع يدوياً أو ارفع الحد من الإعدادات.'
+        : "Reason: this brand's weekly AI budget is used up. Continue manually or raise the limit in settings.";
     case 'no_brand':
       return ar ? 'السبب: اختر علامة تجارية أولاً.' : 'Reason: pick a brand first.';
     default:
@@ -283,6 +339,7 @@ export function fallbackReasonFor(err: unknown): ContentAiFallbackReason | null 
   if (code === 'AI_DISABLED') return 'ai_disabled';
   if (code === 'BILLING_NOT_ENABLED' || code === 'PLAN_FEATURE_REQUIRED') return 'billing';
   if (code === 'BUDGET_EXCEEDED') return 'budget';
+  if (code === 'BRAND_AI_BUDGET_EXCEEDED') return 'brand_budget';
   return null;
 }
 
@@ -328,6 +385,18 @@ export function dedupeInflight<T>(key: string, run: () => Promise<T>): Promise<T
   return next;
 }
 
+/**
+ * Requests this browser session already sent. Asking for the same thing again is a "regenerate":
+ * it skips the API's short-lived result cache so the user gets a new answer, not a replay.
+ */
+const askedBefore = new Set<string>();
+export function isRegenerate(key: string): boolean {
+  const seen = askedBefore.has(key);
+  askedBefore.add(key);
+  if (askedBefore.size > 500) askedBefore.delete(askedBefore.values().next().value as string);
+  return seen;
+}
+
 export async function proposeContentText(input: {
   kind: ContentAiKind;
   locale: string;
@@ -354,11 +423,12 @@ export async function proposeContentText(input: {
     content_type: input.contentType,
   };
   const key = stableAiIdempotencyKey(`content-${input.brandId}`, body);
+  const fresh = isRegenerate(`content-${input.brandId}:${JSON.stringify(body)}`);
   try {
     const res = await dedupeInflight(key, () =>
       api<{ data?: ApiProposalData }>(`/api/v1/brands/${input.brandId}/ai/generate`, {
         method: 'POST',
-        headers: { 'Idempotency-Key': key },
+        headers: { 'Idempotency-Key': key, ...(fresh ? { 'x-oma-ai-fresh': '1' } : {}) },
         body: JSON.stringify(body),
       }),
     );
@@ -476,6 +546,8 @@ export type GeneratedPostProposal = {
   banner: string;
   runId: string | null;
   fallbackReason?: ContentAiFallbackReason;
+  cached?: boolean;
+  brandBudget?: BrandAiBudgetView | null;
   formatSpec: PostFormatSpec | null;
   product: PostProductContext | null;
   pillarName: string | null;
@@ -510,6 +582,8 @@ type ApiPostData = {
   source?: 'ai' | 'template';
   fallback_reason?: ContentAiFallbackReason | null;
   content_type?: string;
+  cached?: boolean;
+  brand_budget?: BrandAiBudgetView | null;
   run_id?: string | null;
   banner?: string;
   grounded?: boolean;
@@ -621,6 +695,8 @@ export function mapPostProposal(
         : reviewBanner(locale, data?.banner ?? ''),
     runId: source === 'ai' ? (data?.run_id ?? null) : null,
     fallbackReason: source === 'template' ? reason : undefined,
+    cached: Boolean(data?.cached),
+    brandBudget: data?.brand_budget ?? null,
     formatSpec: spec
       ? {
           channel: str(spec.channel),
@@ -856,6 +932,7 @@ export async function generatePostForSlot(input: {
     variant_count: Math.min(3, Math.max(1, input.variantCount ?? 2)),
   };
   const key = stableAiIdempotencyKey('post-' + input.contentId, body);
+  const fresh = isRegenerate('post-' + input.contentId + ':' + JSON.stringify(body));
   const fallback = (reason: ContentAiFallbackReason) =>
     localPostProposal({
       contentType: type,
@@ -871,7 +948,7 @@ export async function generatePostForSlot(input: {
     const res = await dedupeInflight(key, () =>
       api<{ data?: ApiPostData }>('/api/v1/content/' + input.contentId + '/ai/generate-post', {
         method: 'POST',
-        headers: { 'Idempotency-Key': key },
+        headers: { 'Idempotency-Key': key, ...(fresh ? { 'x-oma-ai-fresh': '1' } : {}) },
         body: JSON.stringify(body),
       }),
     );

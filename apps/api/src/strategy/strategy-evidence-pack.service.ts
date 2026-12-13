@@ -1,5 +1,6 @@
 import {
   getPrisma,
+  loadAbResultsForStats,
   loadAccountSnapshots,
   loadBrandCategoryTrends,
   loadBrandListeningClusters,
@@ -11,6 +12,8 @@ import {
   DomainError,
   buildStrategyEvidencePack,
   clampEvidenceDays,
+  computeHookStats,
+  evidenceHooks,
   evidenceTrends,
   evidencePackText,
   summarizeListening,
@@ -78,6 +81,10 @@ export async function loadStrategyEvidencePack(
       ),
       loadBrandCategoryTrends(tenantId, brandId, now),
     ]);
+  // Hook / CTA winners (measured by D7 score; A/B wins count extra). Never blocks the pack.
+  const hooks = await loadAbResultsForStats(tenantId, brandId, from)
+    .then((ab) => evidenceHooks(computeHookStats(scored, ab)))
+    .catch(() => null);
   const pageIds = pages.map((p) => p.id);
   const networkOf = new Map(pages.map((p) => [p.id, String(p.network).toLowerCase()]));
   const productIds = [
@@ -182,6 +189,7 @@ export async function loadStrategyEvidencePack(
     listening: summarizeListening(listeningHits, listeningClusters?.clusters),
     competitors: competitorSummary,
     trends: evidenceTrends(categoryTrends),
+    hooks,
   });
   cache.set(key, { at: Date.now(), pack });
   if (cache.size > 500) cache.delete(cache.keys().next().value!);

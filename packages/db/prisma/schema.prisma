@@ -311,6 +311,10 @@ model AiRun {
   failureStage     String?
   /// Output contract id (ai/contracts), e.g. content.variants.
   contractId       String?
+  /// Brand the run was made for (weekly per-brand AI budget); null for tenant-level or legacy runs.
+  brandId          String?
+  /// sha256 of prompt + model + params: identical requests inside the cache TTL reuse this run.
+  cacheKey         String?
   errorCode        String?
   refusalReason    String?
   proposalJson     String?
@@ -322,6 +326,8 @@ model AiRun {
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, createdAt])
   @@index([tenantId, status])
+  @@index([tenantId, brandId, createdAt])
+  @@index([tenantId, cacheKey, createdAt])
 }
 
 model Membership {
@@ -728,6 +734,8 @@ model BrandWorkspace {
   logoUrl                         String?
   /// MediaAsset id when the logo is stored in WorkDrive (logoUrl = /api/v1/media/:id/view).
   logoAssetId                     String?
+  /// Weekly AI call budget for this brand (user + background runs); null = platform default.
+  aiWeeklyCallLimit               Int?
   tenant                          Tenant                     @relation(fields: [tenantId], references: [id])
   websiteSources                  WebsiteSource[]
   scanAttempts                    ScanAttempt[]
@@ -1912,6 +1920,15 @@ model ContentItem {
   syncGroupId            String?
   /// Preferred audience label (Planable post setting), free text.
   preferredAudience      String?
+  /// Opening hook type (HookType in @oma/domain) and CTA type; null = not tagged yet.
+  hookType               String?
+  ctaType                String?
+  /// RULE (deterministic Arabic/English classifier) | AI (unclear cases, within budget) | MANUAL.
+  hookSource             String?
+  taggedAt               DateTime?
+  /// A/B caption test this post belongs to (ContentVariantGroup) and its label (A | B).
+  variantGroupId         String?
+  variantLabel           String?
   /// Approved strategy version this post executes (DEC-029 4.4).
   strategyVersionId      String?
   /// v2 content pillar key within that version.
@@ -1956,9 +1973,42 @@ model ContentItem {
   @@index([tenantId, channel])
   @@index([publishState, nextPublishAt])
   @@index([tenantId, syncGroupId])
+  @@index([tenantId, variantGroupId])
+  @@index([tenantId, brandId, hookType])
   @@index([tenantId, strategyVersionId, pillarKey])
   @@index([tenantId, brandId, brandProductId])
   @@index([tenantId, brandId, discoveredProductId])
+}
+
+/// An A/B caption test: two posts with different hooks, published separately (one week apart on
+/// the same platform, or on two platforms) and compared by their D7 normalized score.
+model ContentVariantGroup {
+  id              String    @id
+  tenantId        String
+  brandId         String
+  /// WEEK_APART | OTHER_CHANNEL
+  mode            String
+  /// RUNNING | DECIDED | TIE | NO_DATA
+  status          String    @default("RUNNING")
+  winnerContentId String?
+  winnerLabel     String?
+  /// Hook types of variant A and B (as classified at creation) and the winner's.
+  hookA           String?
+  hookB           String?
+  winnerHook      String?
+  scoreA          Float?
+  scoreB          Float?
+  /// Score points between winner and runner-up.
+  margin          Float?
+  /// AI run that produced the two captions.
+  aiRunId         String?
+  createdBy       String
+  decidedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([tenantId, brandId, status])
+  @@index([status, createdAt])
 }
 
 /// Ordered approval level (DEC-026). brandId null = workspace default plan.

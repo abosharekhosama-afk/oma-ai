@@ -4,6 +4,10 @@ import { NetworkIcon } from '../../../../components/content/network-icon';
 import { resolveNetwork } from '../../../../components/content/post-preview-model';
 import { MediaSurface } from '../../../../components/content/media-surface';
 import { ContentPerformanceSection } from '../../../../components/analytics/content-performance-section';
+import {
+  AbTestsList,
+  HookPerformanceSection,
+} from '../../../../components/analytics/hook-performance-section';
 import { SocialMetricsSection } from '../../../../components/analytics/social-metrics-section';
 import { ErrorState, errorKindOf, type ErrorKind } from '../../../../components/ui/error-state';
 import {
@@ -591,6 +595,10 @@ export default function AnalyticsPage() {
               </section>
 
               <ContentPerformanceSection brandId={brandId} />
+
+              <HookPerformanceSection brandId={brandId} />
+
+              <AbTestsList brandId={brandId} />
 
               {work ? <WorkflowCard work={work} locale={locale} nf={nf} t={t} /> : null}
             </div>

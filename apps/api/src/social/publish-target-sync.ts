@@ -1,4 +1,4 @@
-import { getPrisma } from '@oma/db';
+import { getPrisma, tagContentItem } from '@oma/db';
 import { computePublishRollup, type TargetPublishState } from '@oma/domain';
 
 /** Recompute ContentItem rollup from publish targets (API path). */
@@ -18,7 +18,7 @@ export async function syncContentPublishRollup(contentItemId: string) {
     return !min || t.nextPublishAt < min ? t.nextPublishAt : min;
   }, null);
 
-  await prisma.contentItem.update({
+  const row = await prisma.contentItem.update({
     where: { id: contentItemId },
     data: {
       publishState: rollup,
@@ -39,4 +39,6 @@ export async function syncContentPublishRollup(contentItemId: string) {
       publishAttempts: targets.reduce((m, t) => Math.max(m, t.publishAttempts), 0),
     },
   });
+  // Content phase 3: make sure a published post carries its hook / CTA tags (never throws).
+  if (published.length && !row.hookType) await tagContentItem(row.tenantId, row.id);
 }

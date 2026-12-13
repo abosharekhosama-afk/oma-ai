@@ -20,6 +20,7 @@ vi.mock('@oma/db', () => ({
     led.failed.push({ id, data });
   },
   tenantAllowsAiAssist: async () => true,
+  checkBrandAiBudget: async () => ({ decision: { ok: true }, state: null }),
 }));
 
 const { runListeningAi, listeningAiAvailable } =
@@ -93,6 +94,23 @@ describe('runListeningAi', () => {
     });
     expect(led.settled).toHaveLength(1);
     expect(led.failed).toHaveLength(0);
+  });
+
+  it('stops background AI when the brand weekly budget leaves no room (ledger untouched)', async () => {
+    const complete = vi.fn();
+    expect(
+      await runListeningAi(input, deps({ complete, brandBudgetAllows: async () => false })),
+    ).toEqual({
+      ok: false,
+      reason: 'BRAND_BUDGET_EXCEEDED',
+    });
+    expect(led.reserve).toHaveLength(0);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it('stamps the run with its brand so the weekly meter can count it', async () => {
+    await runListeningAi(input, deps({ brandBudgetAllows: async () => true }));
+    expect(led.reserve[0].data).toMatchObject({ brandId: 'b1' });
   });
 
   it('reports a budget refusal without calling the model', async () => {

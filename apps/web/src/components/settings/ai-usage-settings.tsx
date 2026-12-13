@@ -3,6 +3,7 @@
 import { Button } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { getApiError } from '../../lib/brand-api';
+import { AiBrandBudgetSettings } from './ai-brand-budget';
 import {
   aiUsageApi,
   aiUsageRates,
@@ -72,6 +73,7 @@ export function AiUsageSettings({
           {error}
         </p>
       ) : null}
+      {canView ? <AiBrandBudgetSettings t={t} locale={locale} canEdit={canView} /> : null}
       {canView && usage ? (
         <>
           <p className="oma-muted" data-testid="settings-ai-usage-month">

@@ -35,7 +35,7 @@ import {
 } from './product-content-context.service';
 
 export type PostFallbackReason =
-  'ai_not_configured' | 'ai_disabled' | 'billing' | 'budget' | 'empty_result';
+  'ai_not_configured' | 'ai_disabled' | 'billing' | 'budget' | 'brand_budget' | 'empty_result';
 
 const LENGTHS: readonly ContentLength[] = ['short', 'medium', 'long'];
 
@@ -56,6 +56,8 @@ export function postFallbackReasonFor(err: unknown): PostFallbackReason | null {
       return 'billing';
     case 'BUDGET_EXCEEDED':
       return 'budget';
+    case 'BRAND_AI_BUDGET_EXCEEDED':
+      return 'brand_budget';
     default:
       return null;
   }
@@ -184,6 +186,10 @@ export async function generatePostForContent(input: {
   variantCount?: number | string;
   idempotencyKey?: string;
   correlationId?: string;
+  /** Skip the short-lived result cache (the "regenerate" button). */
+  fresh?: boolean;
+  /** Overrides the measured hook guidance (A/B tests pin one hook per variant). */
+  hookGuidance?: string | null;
 }) {
   const item = await getPrisma().contentItem.findFirst({
     where: tenantWhere(input.tenantId, { id: input.contentId }),
@@ -319,6 +325,8 @@ export async function generatePostForContent(input: {
     variantCount,
     title,
     caption,
+    hookGuidance:
+      input.hookGuidance !== undefined ? input.hookGuidance : generationContext.hookGuidance,
   });
 
   let run: Awaited<ReturnType<typeof runStructuredGeneration<PostGenerationOutput>>>;
@@ -332,6 +340,8 @@ export async function generatePostForContent(input: {
       sourceVersion: brand.profileVersionId ?? 'none',
       idempotencyKey: input.idempotencyKey,
       correlationId: input.correlationId,
+      brandId: item.brandId,
+      fresh: input.fresh,
       prompt,
       schema: contract.jsonSchema(),
       contractId: contract.contractId,
@@ -384,6 +394,8 @@ export async function generatePostForContent(input: {
     fallback_reason: null,
     run_id: run.runId,
     replayed: run.replayed,
+    cached: run.cached ?? false,
+    brand_budget: run.brandBudget ?? null,
     model: run.model,
     grounded: moderated.grounded,
     prompt_id: prompt.promptId,

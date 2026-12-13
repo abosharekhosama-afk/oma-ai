@@ -121,6 +121,7 @@ import { ComposeMediaToolbar } from '../../../../components/content/compose-medi
 import { ComposeMetaPills } from '../../../../components/content/compose-meta-pills';
 import { ContentEmojiPicker } from '../../../../components/content/content-emoji-picker';
 import { SlotPostGenerator } from '../../../../components/content/slot-post-generator';
+import { AbTestLauncher } from '../../../../components/content/ab-test-launcher';
 import { PostAnalyticsPanel } from '../../../../components/content/post-analytics-panel';
 import { mediaApi, type MediaAsset } from '../../../../lib/workdrive-api';
 import {
@@ -5938,6 +5939,16 @@ export default function ContentPage() {
                       brandName={brandName(selected.brandId)}
                       pillarName={pillarChipText((selected as ContentRowExtra).pillarName, locale)}
                       onApply={applyGeneratedPost}
+                    />
+                  ) : null}
+                  {mayCreate &&
+                  selected.status === 'DRAFT' &&
+                  !(selected as ContentRowExtra).variantGroupId ? (
+                    <AbTestLauncher
+                      key={'ab-' + selected.id}
+                      contentId={selected.id}
+                      channel={selected.channel}
+                      onCreated={() => void load()}
                     />
                   ) : null}
                   {detailPreviewMode !== 'edit' ? (

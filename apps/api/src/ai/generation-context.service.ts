@@ -1,15 +1,24 @@
-import { getPrisma, loadBrandListeningClusters, loadD7ScoredPosts, tenantWhere } from '@oma/db';
+import {
+  getPrisma,
+  loadAbResultsForStats,
+  loadBrandListeningClusters,
+  loadD7ScoredPosts,
+  tenantWhere,
+} from '@oma/db';
 import {
   angleReasons,
   angleSummaryItems,
   bestClusterForProduct,
+  computeHookStats,
   generationAngleText,
+  hookGuidanceText,
   parseWeeklyPickReasons,
   pickListeningAngle,
   selectTopExamples,
   topExamplesText,
   type ExampleCandidate,
   type GenerationAngle,
+  type HookStats,
   type ListeningAngle,
   type ProductContentContext,
   type StrategyEvidencePack,
@@ -33,6 +42,8 @@ export type GenerationContext = {
   examplesText: string | null;
   angle: GenerationAngle | null;
   angleText: string | null;
+  /** Measured winning hook / CTA for the channel ("open with a question"); null when unknown. */
+  hookGuidance: string | null;
 };
 
 export const EMPTY_GENERATION_CONTEXT: GenerationContext = {
@@ -40,9 +51,15 @@ export const EMPTY_GENERATION_CONTEXT: GenerationContext = {
   examplesText: null,
   angle: null,
   angleText: null,
+  hookGuidance: null,
 };
 
-type Pool = { at: number; candidates: ExampleCandidate[]; pack: StrategyEvidencePack | null };
+type Pool = {
+  at: number;
+  candidates: ExampleCandidate[];
+  pack: StrategyEvidencePack | null;
+  hooks: HookStats | null;
+};
 const pools = new Map<string, Pool>();
 
 /**
@@ -59,10 +76,18 @@ async function loadExamplePool(
   const hit = pools.get(key);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit;
   const from = new Date(now.getTime() - EXAMPLE_WINDOW_DAYS * DAY_MS);
-  const [scored, pack] = await Promise.all([
+  const [scored, pack, abResults] = await Promise.all([
     loadD7ScoredPosts({ tenantId, brandId, from, to: now, now }).catch(() => []),
     loadStrategyEvidencePack(tenantId, brandId).catch(() => null),
+    loadAbResultsForStats(tenantId, brandId, from).catch(() => []),
   ]);
+  const hooks = (() => {
+    try {
+      return computeHookStats(scored, abResults);
+    } catch {
+      return null;
+    }
+  })();
   const winners = scored.filter(
     (p) => typeof p.score === 'number' && p.score > 0 && p.contentItemId,
   );
@@ -109,7 +134,7 @@ async function loadExamplePool(
       pillarKey: p.pillarKey,
     });
   }
-  const pool = { at: Date.now(), candidates, pack };
+  const pool = { at: Date.now(), candidates, pack, hooks };
   pools.set(key, pool);
   if (pools.size > 200) pools.delete(pools.keys().next().value!);
   return pool;
@@ -228,6 +253,7 @@ export async function loadGenerationContext(input: {
         at: 0,
         candidates: [],
         pack: null,
+        hooks: null,
       })),
       loadAngle({
         tenantId: input.tenantId,
@@ -249,6 +275,7 @@ export async function loadGenerationContext(input: {
       examplesText: topExamplesText(examples),
       angle,
       angleText: generationAngleText(angle),
+      hookGuidance: hookGuidanceText(pool.hooks, input.channel),
     };
   } catch (err) {
     console.warn('[ai] generation context unavailable', String(err));
@@ -285,6 +312,7 @@ export function generationContextView(ctx: GenerationContext, language: 'en' | '
         }
       : null,
     summary: angleSummaryItems(ctx.angle, language),
+    hook_guidance: ctx.hookGuidance,
   };
 }
 

@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
-import { DomainError } from '@oma/domain';
+import { DomainError, type BrandAiBudgetState } from '@oma/domain';
 import { AuthGuard } from '../common/guards/auth.guard';
 import { CapabilitiesGuard } from '../common/guards/capabilities.guard';
 import { CsrfGuard } from '../common/guards/csrf.guard';
@@ -15,6 +15,25 @@ import {
   listAiRuns,
   aiUsageForTenant,
 } from './ai.service';
+
+/** API shape of a brand's weekly AI budget state. */
+export function brandBudgetApi(b: BrandAiBudgetState) {
+  return {
+    enabled: b.enabled,
+    weekly_calls: b.limit,
+    is_default: b.isDefault,
+    used: b.used,
+    background_used: b.backgroundUsed,
+    background_limit: b.backgroundLimit,
+    tokens: b.tokens,
+    remaining: b.remaining,
+    pct: b.pct,
+    status: b.status,
+    warn_at_pct: b.warnAtPct,
+    week_start: b.weekStart,
+    resets_at: b.resetsAt,
+  };
+}
 
 @Controller('api/v1/ai')
 export class AiController {
@@ -46,6 +65,51 @@ export class AiController {
   async budget(@Req() req: Request) {
     const actor = this.requireTenant(req);
     return { data: await aiBudgetForTenant(actor.tenantId!) };
+  }
+
+  /** Weekly AI budget meter of every brand (settings page; warn at 80%, block at 100%). */
+  @Get('brand-budget')
+  @UseGuards(AuthGuard, CapabilitiesGuard)
+  async brandBudgets(@Req() req: Request) {
+    const actor = this.requireTenant(req);
+    const { listBrandAiBudgets } = await import('@oma/db');
+    const rows = await listBrandAiBudgets(actor.tenantId!);
+    return {
+      data: rows.map((r) => ({
+        brand_id: r.brand_id,
+        brand_name: r.brand_name,
+        ...brandBudgetApi(r.budget),
+      })),
+    };
+  }
+
+  /** Sets a brand's weekly AI call limit (weekly_calls: null restores the default). */
+  @Put('brand-budget/:brandId')
+  @UseGuards(AuthGuard, CapabilitiesGuard, CsrfGuard)
+  async setBrandBudget(
+    @Req() req: Request,
+    @Param('brandId') brandId: string,
+    @Body() body: { weekly_calls?: unknown } | undefined,
+  ) {
+    const actor = this.requireTenant(req);
+    const raw = body?.weekly_calls;
+    if (raw !== null && raw !== undefined && !Number.isFinite(Number(raw))) {
+      throw new DomainError(
+        'VALIDATION_FAILED',
+        'weekly_calls must be a number or null',
+        400,
+        'errors.validation_failed',
+      );
+    }
+    const { setBrandAiWeeklyLimit, loadBrandAiBudget } = await import('@oma/db');
+    const res = await setBrandAiWeeklyLimit(actor.tenantId!, brandId, raw ?? null);
+    if (!res.ok) throw new DomainError('NOT_FOUND', 'Brand not found', 404, 'errors.not_found');
+    return {
+      data: {
+        brand_id: brandId,
+        ...brandBudgetApi(await loadBrandAiBudget(actor.tenantId!, brandId)),
+      },
+    };
   }
 
   @Get('usage')

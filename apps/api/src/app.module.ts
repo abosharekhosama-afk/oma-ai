@@ -49,6 +49,7 @@ import { OpsController } from './content/ops.controller';
 import { ContentExtrasController } from './content/content-extras.controller';
 import { AiController } from './ai/ai.controller';
 import { ContentGenerationController } from './ai/content-generation.controller';
+import { AbTestController } from './content/ab-test.controller';
 import { BillingController } from './billing/billing.controller';
 import { BillingAdminController } from './billing/billing-admin.controller';
 import { BillingWebhookController } from './billing/billing-webhook.controller';
@@ -96,6 +97,7 @@ import { SupportController } from './platform/support.controller';
     OpsController,
     AiController,
     ContentGenerationController,
+    AbTestController,
     WorkspaceSettingsController,
     PublishQueuesController,
     HomeController,

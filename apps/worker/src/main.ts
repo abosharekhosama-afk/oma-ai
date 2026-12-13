@@ -128,6 +128,27 @@ async function main() {
       .catch((err) => log.error({ err: String(err) }, 'listening trends tick failed'));
   setTimeout(listeningTrends, 6 * 60_000);
   setInterval(listeningTrends, 6 * 60 * 60 * 1000);
+  // Content phase 3: hook/CTA tags for posts saved outside the API path + AI for unclear hooks
+  // (background AI: stops first when the brand's weekly AI budget is used up).
+  const hookTagging = () =>
+    void import('./content/hook-tagging-job')
+      .then(({ runHookTaggingTick }) => runHookTaggingTick())
+      .then((res) => {
+        if (res.ruleTagged || res.aiTagged) log.info(res, 'content hook tagging tick');
+      })
+      .catch((err) => log.error({ err: String(err) }, 'content hook tagging tick failed'));
+  setTimeout(hookTagging, 7 * 60_000);
+  setInterval(hookTagging, 30 * 60 * 1000);
+  // Content phase 3: auto-mark A/B caption test winners by D7 score.
+  const abWinners = () =>
+    void import('./content/ab-winner-job')
+      .then(({ runAbWinnerTick }) => runAbWinnerTick())
+      .then((res) => {
+        if (res.decided) log.info(res, 'ab winner tick');
+      })
+      .catch((err) => log.error({ err: String(err) }, 'ab winner tick failed'));
+  setTimeout(abWinners, 8 * 60_000);
+  setInterval(abWinners, 6 * 60 * 60 * 1000);
   // DEC-029 4.8: daily read-only Meta Ads insights (META_ADS_MODE=live only).
   const metaAdsDaily = () =>
     void import('./brand/meta-ads-daily-sync')

@@ -41,6 +41,12 @@ export type ScorablePostInput = PerformanceMetricRow & {
   /** Which metrics this row carries. */
   source: ScoreWindowSource;
   contentItemId?: string | null;
+  /** Opening hook / CTA tags of the post (content phase 3); null when untagged. */
+  hookType?: string | null;
+  ctaType?: string | null;
+  /** A/B variant group the post belongs to, with its label. */
+  variantGroupId?: string | null;
+  variantLabel?: string | null;
 };
 
 export type ScoredPost = ScorablePostInput & {

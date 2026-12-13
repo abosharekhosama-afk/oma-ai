@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
 import {
+  aiCacheKey,
+  aiCacheTtlMs,
+  checkBrandAiBudget,
   failAiRun,
+  findCachedAiRun,
   getPrisma,
+  loadBrandAiBudget,
   reserveAiRun,
   settleAiRun,
   tenantAiLedgerSnapshot,
@@ -32,6 +37,50 @@ const TEST_RESERVE_USD = 0.05;
 export const DEFAULT_MAX_OUTPUT_TOKENS = 1400;
 /** Window in which an identical request without an explicit key replays the same run. */
 export const AUTO_IDEMPOTENCY_WINDOW_MS = 60_000;
+
+export type BrandBudgetView = {
+  used: number;
+  limit: number;
+  pct: number;
+  status: 'ok' | 'warn' | 'exceeded';
+  resets_at: string;
+};
+
+function budgetView(
+  state: Awaited<ReturnType<typeof loadBrandAiBudget>> | null,
+): BrandBudgetView | null {
+  if (!state || !state.enabled) return null;
+  return {
+    used: state.used,
+    limit: state.limit,
+    pct: state.pct,
+    status: state.status,
+    resets_at: state.resetsAt,
+  };
+}
+
+/** The brand a run belongs to: explicit, or taken from its source entity (brand / content). */
+async function resolveRunBrandId(input: {
+  tenantId: string;
+  brandId?: string | null;
+  sourceEntityType: string;
+  sourceEntityId: string;
+}): Promise<string | null> {
+  if (input.brandId) return input.brandId;
+  try {
+    if (input.sourceEntityType === 'brand') return input.sourceEntityId;
+    if (input.sourceEntityType === 'content') {
+      const row = await getPrisma().contentItem.findFirst({
+        where: { id: input.sourceEntityId, tenantId: input.tenantId },
+        select: { brandId: true },
+      });
+      return row?.brandId ?? null;
+    }
+  } catch {
+    /* unknown brand: the run is simply not metered per brand */
+  }
+  return null;
+}
 
 export async function budgetSnapshot(tenantId: string) {
   return tenantAiLedgerSnapshot(tenantId);
@@ -106,10 +155,18 @@ export async function runStructuredGeneration<T>(input: {
   metadata?: Record<string, unknown>;
   /** Output token budget for this call (long structured outputs); env cap still wins when set. */
   maxOutputTokens?: number;
+  /** Brand the run is for (weekly per-brand AI budget). Resolved from the source entity when absent. */
+  brandId?: string | null;
+  /** Skip the content-addressed cache (an explicit "regenerate"). */
+  fresh?: boolean;
 }): Promise<{
   value: T;
   runId: string;
   replayed: boolean;
+  /** True when an identical recent request answered this one (no provider call, no credit). */
+  cached?: boolean;
+  /** Weekly brand budget after this run (null when the brand is unknown or the meter is off). */
+  brandBudget?: BrandBudgetView | null;
   model: string;
   provider: string;
   inputTokens: number;
@@ -179,6 +236,70 @@ export async function runStructuredGeneration<T>(input: {
   const routed = routeModel(input.useCase, defaultAiModels());
   const provider = useTest ? 'test-adapter' : configuredAiProvider();
   const plannedModel = useTest ? 'test-adapter-v1' : routed.model;
+  // Same prompt + model + params inside the TTL: answer from the ledger, no provider call, no
+  // credit, no new run (so the weekly brand meter cannot count it twice).
+  const cacheKey = aiCacheKey({
+    inputHash,
+    useCase: input.useCase,
+    model: plannedModel,
+    contractId: input.contractId,
+    schemaVersion: input.schemaVersion,
+    maxOutputTokens,
+  });
+  const brandId = await resolveRunBrandId(input);
+  if (!input.fresh) {
+    const hit = await findCachedAiRun(input.tenantId, cacheKey, aiCacheTtlMs()).catch(() => null);
+    if (hit?.proposalJson) {
+      let parsedHit: StructuredParse<T> = { ok: false };
+      try {
+        parsedHit = input.parse(JSON.parse(hit.proposalJson));
+      } catch {
+        /* unreadable cached output: fall through to a real run */
+      }
+      if (parsedHit.ok) {
+        const state = brandId
+          ? await loadBrandAiBudget(input.tenantId, brandId).catch(() => null)
+          : null;
+        return {
+          value: parsedHit.value,
+          runId: hit.id,
+          replayed: true,
+          cached: true,
+          brandBudget: budgetView(state),
+          model: hit.model,
+          provider: hit.provider,
+          inputTokens: hit.inputTokens,
+          outputTokens: hit.outputTokens,
+          costUsd: 0,
+        };
+      }
+    }
+  }
+  // User-initiated generation is only blocked at 100% of the brand's weekly budget.
+  const gate = await checkBrandAiBudget(input.tenantId, brandId, 'user');
+  if (!gate.decision.ok && gate.state) {
+    throw new DomainError(
+      'BRAND_AI_BUDGET_EXCEEDED',
+      'This brand has used its weekly AI budget (' +
+        gate.state.used +
+        ' of ' +
+        gate.state.limit +
+        ' calls). It resets on ' +
+        gate.state.resetsAt.slice(0, 10) +
+        '. Continue manually or raise the limit in settings.',
+      429,
+      'errors.brand_ai_budget_exceeded',
+      [
+        {
+          code: 'BRAND_WEEKLY_BUDGET',
+          manual_journey: true,
+          used: gate.state.used,
+          limit: gate.state.limit,
+          resets_at: gate.state.resetsAt,
+        },
+      ],
+    );
+  }
   const reserveUsd = useTest
     ? TEST_RESERVE_USD
     : estimateReserveUsd({
@@ -211,6 +332,8 @@ export async function runStructuredGeneration<T>(input: {
       promptId: input.prompt.promptId,
       schemaVersion: input.schemaVersion ?? '1',
       contractId: input.contractId ?? null,
+      brandId,
+      cacheKey,
       metadataJson: JSON.stringify(metadata),
       sourceEntityType: input.sourceEntityType,
       sourceEntityId: input.sourceEntityId,
@@ -335,10 +458,14 @@ export async function runStructuredGeneration<T>(input: {
     outputHash: createHash('sha256').update(proposalJson).digest('hex'),
   });
 
+  const brandBudget = brandId
+    ? budgetView(await loadBrandAiBudget(input.tenantId, brandId).catch(() => null))
+    : null;
   return {
     value: parsed.value,
     runId,
     replayed: false,
+    brandBudget,
     model,
     provider,
     inputTokens,

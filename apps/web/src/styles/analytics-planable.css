@@ -1365,3 +1365,47 @@
     font-size: 16px;
   }
 }
+
+/* Content phase 3: hook / CTA performance, A/B tests, brand AI budget meter */
+.oma-hooks__cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+.oma-hooks__list,
+.oma-ab__list,
+.oma-ai-budget__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.oma-hooks__row[data-best='true'] .oma-perf__bar {
+  opacity: 1;
+}
+.oma-hooks__line,
+.oma-ai-budget__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.oma-ab__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.oma-ab__variant[data-winner='true'] {
+  font-weight: 600;
+}
+.oma-ai-budget__row[data-status='warn'] .oma-ai-budget__meter {
+  accent-color: #d97706;
+}
+.oma-ai-budget__row[data-status='exceeded'] .oma-ai-budget__meter {
+  accent-color: #dc2626;
+}
+.oma-ai-budget__meter {
+  inline-size: 100%;
+}

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  checkBrandAiBudget,
   failAiRun,
   reserveAiRun,
   settleAiRun,
@@ -26,6 +27,8 @@ export type ListeningAiFailure =
   | 'NOT_CONFIGURED'
   | 'PLAN_FEATURE_REQUIRED'
   | 'BUDGET_EXCEEDED'
+  /** The brand's weekly AI budget leaves no room for background work. */
+  | 'BRAND_BUDGET_EXCEEDED'
   | 'PROVIDER_ERROR'
   | 'SCHEMA_INVALID';
 
@@ -35,6 +38,8 @@ export type ListeningAiResult<T> =
 export type ListeningAiDeps = {
   available: () => boolean;
   allowsAiAssist: (tenantId: string) => Promise<boolean>;
+  /** Weekly per-brand budget gate for background work (default: the AI run ledger meter). */
+  brandBudgetAllows?: (tenantId: string, brandId: string) => Promise<boolean>;
   /** Runs the model; returns the raw structured output or a failure code. */
   complete: (input: {
     prompt: ListeningPrompt;
@@ -112,7 +117,7 @@ export async function runListeningAi<T>(
   input: {
     tenantId: string;
     brandId: string;
-    sourceEntityType: 'listening_sentiment' | 'listening_clusters';
+    sourceEntityType: 'listening_sentiment' | 'listening_clusters' | 'content_hook';
     sourceEntityId: string;
     prompt: ListeningPrompt;
     schema: Record<string, unknown>;
@@ -125,6 +130,12 @@ export async function runListeningAi<T>(
   if (!(await deps.allowsAiAssist(input.tenantId))) {
     return { ok: false, reason: 'PLAN_FEATURE_REQUIRED' };
   }
+  // Background (non-essential) AI stops before user-initiated generation does.
+  const brandAllowed = await (
+    deps.brandBudgetAllows ??
+    (async (t: string, b: string) => (await checkBrandAiBudget(t, b, 'background')).decision.ok)
+  )(input.tenantId, input.brandId);
+  if (!brandAllowed) return { ok: false, reason: 'BRAND_BUDGET_EXCEEDED' };
   const limits = aiBudgetLimitsFromEnv();
   const maxOutputTokens = limits.maxOutputTokens ?? input.maxOutputTokens ?? 900;
   const models = defaultAiModels();
@@ -160,6 +171,7 @@ export async function runListeningAi<T>(
       promptId: input.prompt.promptId,
       schemaVersion: '1',
       contractId: input.prompt.promptId,
+      brandId: input.brandId,
       metadataJson: JSON.stringify({ brandId: input.brandId, background: true }),
       sourceEntityType: input.sourceEntityType,
       sourceEntityId: input.sourceEntityId,
