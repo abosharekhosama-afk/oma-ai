@@ -9,6 +9,8 @@
  * unchanged.
  */
 import { groupScores, type ScoredPost, type ScoreGroupBy } from '../analytics/normalized-score';
+import { competitorEvidenceText, type EvidenceCompetitors } from '../listening/competitors';
+import type { EvidenceTrend } from '../listening/trends';
 
 export const EVIDENCE_PACK_VERSION = 1;
 export const EVIDENCE_PACK_DEFAULT_DAYS = 60;
@@ -93,6 +95,10 @@ export type StrategyEvidencePack = {
   best_times: EvidenceBestTime[];
   audience: AudienceSummary[];
   listening: ListeningSummary | null;
+  /** Share of voice + competitor content (only present when competitor data exists). */
+  competitors?: EvidenceCompetitors;
+  /** Rising Google Trends terms for the brand's categories/keywords (only when available). */
+  trends?: EvidenceTrend[];
 };
 
 type Labels = ReadonlyMap<string, string> | Record<string, string> | undefined;
@@ -258,6 +264,8 @@ export type EvidencePackInput = {
     reach?: number | null;
   }>;
   listening?: ListeningSummary | null;
+  competitors?: EvidenceCompetitors | null;
+  trends?: ReadonlyArray<EvidenceTrend> | null;
 };
 
 /** Builds the pack; null when there is nothing measured at all. */
@@ -290,7 +298,18 @@ export function buildStrategyEvidencePack(input: EvidencePackInput): StrategyEvi
     };
   });
   const listening = input.listening && input.listening.mentions > 0 ? input.listening : null;
-  if (!scored.length && !bestTimes.length && !audience.length && !listening) return null;
+  const competitors = input.competitors ?? null;
+  const trends = (input.trends ?? []).slice(0, 4);
+  if (
+    !scored.length &&
+    !bestTimes.length &&
+    !audience.length &&
+    !listening &&
+    !competitors &&
+    !trends.length
+  ) {
+    return null;
+  }
   return {
     version: EVIDENCE_PACK_VERSION,
     window_days: input.windowDays,
@@ -305,6 +324,8 @@ export function buildStrategyEvidencePack(input: EvidencePackInput): StrategyEvi
     best_times: bestTimes,
     audience,
     listening,
+    ...(competitors ? { competitors } : {}),
+    ...(trends.length ? { trends } : {}),
   };
 }
 
@@ -389,6 +410,18 @@ export function evidencePackText(
     pack.listening?.top_questions.length
       ? 'Audience questions: ' + pack.listening.top_questions.map((q) => '"' + q + '"').join(' ')
       : null,
+    pack.trends?.length
+      ? 'Rising search interest (Google Trends): ' +
+        pack.trends
+          .map(
+            (t) =>
+              t.term +
+              (t.change_pct != null ? ' +' + t.change_pct + '%' : '') +
+              (t.rising_queries.length ? ' (' + t.rising_queries.join(', ') + ')' : ''),
+          )
+          .join('; ')
+      : null,
+    competitorEvidenceText(pack.competitors),
   ];
   let out = '';
   for (const line of lines) {

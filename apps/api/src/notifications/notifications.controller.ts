@@ -80,6 +80,7 @@ function notificationTitle(type: string): string {
     'strategy.submitted': 'Strategy submitted',
     'strategy.approved': 'Strategy approved',
     'listening.alert_fired': 'Listening alert',
+    'listening.source_unhealthy': 'Listening source needs attention',
     'inbox.message': 'New inbox message',
   };
   return map[type] ?? type.replace(/\./g, ' ');
@@ -109,6 +110,8 @@ function notificationBody(type: string): string {
     'strategy.submitted': 'A strategy was submitted for review.',
     'strategy.approved': 'A strategy was approved.',
     'listening.alert_fired': 'A listening alert matched new mentions.',
+    'listening.source_unhealthy':
+      'A listening source returned nothing for 7 days or keeps failing.',
     'inbox.message': 'You have a new social inbox conversation.',
   };
   return map[type] ?? 'You have a new notification.';

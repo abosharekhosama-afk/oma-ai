@@ -32,6 +32,11 @@ export async function recordListeningHit(input: {
   commentCount?: number;
   shareCount?: number;
   capturedAt?: Date;
+  /** When the source says the post was published (else capturedAt is the best estimate). */
+  postedAt?: Date | null;
+  /** IMAGE | VIDEO | REEL | CAROUSEL | TEXT; leave unset when the source does not say. */
+  contentFormat?: string | null;
+  viewCount?: number | null;
 }): Promise<'created' | 'updated' | 'duplicate' | 'limit'> {
   const prisma = getPrisma();
   const analysis = analyzeSentiment(input.content);
@@ -61,6 +66,9 @@ export async function recordListeningHit(input: {
         likeCount: input.likeCount ?? existing.likeCount,
         commentCount: input.commentCount ?? existing.commentCount,
         shareCount: input.shareCount ?? existing.shareCount,
+        ...(input.contentFormat ? { contentFormat: input.contentFormat } : {}),
+        ...(input.viewCount != null ? { viewCount: input.viewCount } : {}),
+        ...(input.postedAt && !existing.postedAt ? { postedAt: input.postedAt } : {}),
         matchedKeywordsJson: JSON.stringify(
           input.matchedKeywords?.length
             ? input.matchedKeywords
@@ -116,6 +124,9 @@ export async function recordListeningHit(input: {
       shareCount: input.shareCount ?? 0,
       matchedKeywordsJson: JSON.stringify(input.matchedKeywords ?? []),
       capturedAt: input.capturedAt ?? new Date(),
+      postedAt: input.postedAt ?? input.capturedAt ?? null,
+      contentFormat: input.contentFormat ?? null,
+      viewCount: input.viewCount ?? null,
     },
   });
   return 'created';

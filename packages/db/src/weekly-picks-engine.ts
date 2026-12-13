@@ -19,6 +19,7 @@ import { syncBrandProductsFromScan } from './brand-products';
 import { loadBrandPerformanceRows } from './post-metric-snapshot';
 import { loadD7ScoredPosts } from './account-snapshots';
 import { loadBrandListeningClusters } from './listening-topics';
+import { loadBrandCategoryTrends } from './listening-trends';
 
 /**
  * Weekly product picks inputs + generation core, shared by the API (manual generate / refresh)
@@ -319,7 +320,7 @@ export async function generateWeeklyPicksForBrand(input: {
   now?: Date;
 }): Promise<GenerateWeeklyPicksResult> {
   const { tenantId, brandId, weekStart } = input;
-  const [candidates, existing, searchQueries, trendTopics, performance, audience] =
+  const [candidates, existing, searchQueries, trendTopics, performance, audience, categoryTrends] =
     await Promise.all([
       loadWeeklyPickCandidates(tenantId, brandId),
       getPrisma().weeklyProductPick.findMany({ where: { tenantId, brandId, weekStart } }),
@@ -327,6 +328,7 @@ export async function generateWeeklyPicksForBrand(input: {
       recentMarketTrendTopics(tenantId, brandId),
       loadWeeklyPerformanceSignals(tenantId, brandId, input.now),
       loadBrandListeningClusters(tenantId, brandId, input.now),
+      loadBrandCategoryTrends(tenantId, brandId, input.now),
     ]);
   if (!candidates.length) return { status: 'catalog_empty' };
   const kept = existing.filter((r) => r.status === 'USED' || (r.status === 'ACTIVE' && r.pinned));
@@ -345,6 +347,7 @@ export async function generateWeeklyPicksForBrand(input: {
     performanceByProduct: performance.performanceByProduct,
     brandBestFormat: performance.brandBestFormat,
     audienceClusters: audience?.clusters,
+    categoryTrends,
   });
   const selectedIds = new Set(selection.map((s) => s.brandProductId));
   const existingById = new Map(existing.map((r) => [r.brandProductId, r]));

@@ -30,7 +30,7 @@ describe('notifications Planable-style UI', () => {
 
   it('maps Planable tabs to real listening and inbox notification types', () => {
     const source = read('apps/web/src/components/shell/notifications-bell.tsx');
-    expect(source).toContain("listening: ['listening.alert_fired']");
+    expect(source).toContain("listening: ['listening.alert_fired', 'listening.source_unhealthy']");
     expect(source).toContain("inbox: ['inbox.message']");
     expect(source).toContain("if (tab === 'social_inbox') return ['inbox', 'publishing']");
     expect(source).toContain("return ['listening']");

@@ -79,3 +79,6 @@ export * from './platform/worker-heartbeat';
 export * from './listening/text';
 export * from './listening/sentiment';
 export * from './listening/topics';
+export * from './listening/competitors';
+export * from './listening/source-health';
+export * from './listening/trends';

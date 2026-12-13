@@ -6043,6 +6043,48 @@
         ]
       }
     },
+    "/api/v1/listening/competitor-content": {
+      "get": {
+        "operationId": "ListeningController_competitorContent",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Listening"
+        ]
+      }
+    },
+    "/api/v1/listening/source-health": {
+      "get": {
+        "operationId": "ListeningController_sourceHealth",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Listening"
+        ]
+      }
+    },
+    "/api/v1/listening/trends": {
+      "get": {
+        "operationId": "ListeningController_trends",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Listening"
+        ]
+      }
+    },
     "/api/v1/listening/topics": {
       "get": {
         "operationId": "ListeningController_topics",

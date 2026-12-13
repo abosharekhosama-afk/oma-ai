@@ -1,9 +1,10 @@
 import { createLogger } from '@oma/observability';
 import { Worker, type Job, Queue } from 'bullmq';
 import type IORedis from 'ioredis';
-import { getPrisma } from '@oma/db';
-import { newId } from '@oma/domain';
+import { getPrisma, recordListeningSourceRuns } from '@oma/db';
+import { newId, safeSourceError } from '@oma/domain';
 import { collectCompetitorAccount } from '../competitor/competitor-collector';
+import { collectCompetitorPosts } from '../competitor/competitor-posts';
 
 const log = createLogger('competitor-analytics-processor');
 type JobPayload = { tenantId: string; accountId: string };
@@ -18,6 +19,7 @@ export function startCompetitorAnalyticsProcessor(connection: IORedis) {
           isActive: true,
           competitor: { tenantId: job.data.tenantId },
         },
+        include: { competitor: { select: { name: true, brandId: true } } },
       });
       if (!account) return;
       await getPrisma().competitorAccount.update({
@@ -26,6 +28,7 @@ export function startCompetitorAnalyticsProcessor(connection: IORedis) {
       });
       try {
         const snapshot = await collectCompetitorAccount(account);
+        await syncCompetitorPosts(job.data.tenantId, account);
         const capturedAt = new Date();
         await getPrisma().competitorMetricSnapshot.upsert({
           where: {
@@ -49,6 +52,7 @@ export function startCompetitorAnalyticsProcessor(connection: IORedis) {
         });
       } catch (error) {
         const message = error instanceof Error ? error.message.slice(0, 240) : 'collector_failed';
+        await recordCompetitorSource(job.data.tenantId, account, 0, message);
         await getPrisma().competitorAccount.update({
           where: { id: account.id },
           data: { syncStatus: 'FAILED', lastSyncAt: new Date(), lastSyncError: message },
@@ -62,6 +66,80 @@ export function startCompetitorAnalyticsProcessor(connection: IORedis) {
     log.error({ jobId: job?.id, err: String(err) }, 'competitor account sync failed'),
   );
   return worker;
+}
+
+type SyncAccount = {
+  id: string;
+  platform: string;
+  handle: string | null;
+  platformAccountId: string | null;
+  competitor: { name: string; brandId: string | null };
+};
+
+function competitorSource(platform: string): string {
+  return 'competitor_' + platform.toLowerCase();
+}
+
+async function recordCompetitorSource(
+  tenantId: string,
+  account: SyncAccount,
+  fetched: number,
+  error: string | null,
+) {
+  await recordListeningSourceRuns({
+    tenantId,
+    brandId: account.competitor.brandId,
+    kind: 'COMPETITOR_ACCOUNT',
+    refId: account.id,
+    label: account.competitor.name,
+    runs: [{ source: competitorSource(account.platform), fetched, error }],
+  });
+}
+
+/**
+ * Stores the competitor's recent own posts (text, format, posted time, engagement) and records
+ * the source health. A post-fetch failure never fails the account sync: the account snapshot is
+ * still stored and the content simply stays unavailable.
+ */
+export async function syncCompetitorPosts(
+  tenantId: string,
+  account: SyncAccount,
+  collect: typeof collectCompetitorPosts = collectCompetitorPosts,
+) {
+  try {
+    const posts = await collect(account);
+    const prisma = getPrisma();
+    for (const post of posts) {
+      const data = {
+        contentType: post.format,
+        publishedAt: post.publishedAt,
+        likes: post.likes,
+        comments: post.comments,
+        shares: post.shares,
+        views: post.views,
+        permalink: post.permalink,
+        text: post.text,
+      };
+      await prisma.competitorPost.upsert({
+        where: {
+          competitorAccountId_platformPostId: {
+            competitorAccountId: account.id,
+            platformPostId: post.platformPostId,
+          },
+        },
+        create: {
+          id: newId(),
+          competitorAccountId: account.id,
+          platformPostId: post.platformPostId,
+          ...data,
+        },
+        update: data,
+      });
+    }
+    await recordCompetitorSource(tenantId, account, posts.length, null);
+  } catch (error) {
+    await recordCompetitorSource(tenantId, account, 0, safeSourceError(error));
+  }
 }
 
 export async function tickCompetitorAnalytics(connection: IORedis) {

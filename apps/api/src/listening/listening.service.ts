@@ -1,12 +1,21 @@
-import { getPrisma, loadBrandListeningClusters, tenantWhere } from '@oma/db';
+import {
+  getPrisma,
+  loadBrandCategoryTrends,
+  loadBrandCompetitorInsights,
+  loadBrandListeningClusters,
+  loadListeningSourceHealth,
+  tenantWhere,
+} from '@oma/db';
 import { billingService } from '../billing/billing.service';
 import {
   analyzeSentiment,
   buildListeningSourceCatalog,
   DomainError,
+  isRisingTrend,
   ListeningRuleValidationError,
   mergedTermsAreUseful,
   newId,
+  sourceLabel,
   validateListeningRuleWrite,
 } from '@oma/domain';
 import { enqueueListeningPoll } from '../inbox/enqueue-inbox';
@@ -574,6 +583,7 @@ export class ListeningService {
     );
 
     const totalMentions = entityRows.reduce((s, e) => s + e.mentions, 0);
+    const totalEngagement = entityRows.reduce((s, e) => s + e.engagement, 0);
     const prevTotal = entityRows.reduce((s, e) => s + e.prevMentions, 0);
     const youRuleId = brandRules[0]?.id ?? null;
 
@@ -582,7 +592,11 @@ export class ListeningService {
       const prevShare = prevTotal ? (e.prevMentions / prevTotal) * 100 : 0;
       const shareChangePts = Math.round((sharePct - prevShare) * 10) / 10;
       const { hits: _hits, prevMentions: _p, ...rest } = e;
-      return { ...rest, sharePct, shareChangePts };
+      // Null when no mention carries engagement numbers (the source does not provide them).
+      const engagementSharePct = totalEngagement
+        ? Math.round((e.engagement / totalEngagement) * 1000) / 10
+        : null;
+      return { ...rest, sharePct, shareChangePts, engagementSharePct };
     });
 
     const platformMap = new Map<string, { mentions: number; byRule: Map<string, number> }>();
@@ -644,7 +658,7 @@ export class ListeningService {
     return {
       from: from.toISOString(),
       to: to.toISOString(),
-      totals: { mentions: totalMentions, previousMentions: prevTotal },
+      totals: { mentions: totalMentions, previousMentions: prevTotal, engagement: totalEngagement },
       entities,
       bySource,
       quadrant,
@@ -1067,6 +1081,69 @@ export class ListeningService {
       },
     });
     return { id, duplicate: false, sentiment, isHighPriority };
+  }
+
+  /**
+   * Competitors' own posts (text, format, posted time, engagement), cadence and share of voice.
+   * Anything a source does not provide is reported as unavailable, never guessed.
+   */
+  async competitorContent(tenantId: string, brandId?: string, days?: number) {
+    if (!brandId) return { data: null };
+    const insights = await loadBrandCompetitorInsights({
+      tenantId,
+      brandId,
+      windowDays: days,
+    });
+    return { data: insights };
+  }
+
+  /** Health of the listening / competitor sources (last success, last error, 7-day results). */
+  async sourceHealth(tenantId: string, brandId?: string) {
+    const rows = await loadListeningSourceHealth(tenantId, brandId);
+    const items = rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      source: r.source,
+      sourceLabel: { en: sourceLabel(r.source, 'en'), ar: sourceLabel(r.source, 'ar') },
+      label: r.label,
+      status: r.status,
+      statusSince: r.statusSince?.toISOString() ?? null,
+      results7d: r.results7d,
+      lastSuccessAt: r.lastSuccessAt?.toISOString() ?? null,
+      lastErrorAt: r.lastErrorAt?.toISOString() ?? null,
+      lastError: r.lastError,
+      lastNotifiedAt: r.lastNotifiedAt?.toISOString() ?? null,
+    }));
+    return {
+      items,
+      flagged: items.filter((i) => i.status === 'NO_RESULTS' || i.status === 'ERRORING').length,
+    };
+  }
+
+  /** Google Trends interest for the brand's categories/keywords (weekly job), null until fetched. */
+  async trends(tenantId: string, brandId?: string) {
+    if (!brandId) return { data: null };
+    const rows = await loadBrandCategoryTrends(tenantId, brandId);
+    if (!rows.length) return { data: null };
+    return {
+      data: {
+        geo: rows[0]!.geo,
+        provider: rows[0]!.provider,
+        fetchedAt: rows
+          .reduce((m, r) => (r.fetchedAt > m ? r.fetchedAt : m), rows[0]!.fetchedAt)
+          .toISOString(),
+        items: rows.map((r) => ({
+          term: r.term,
+          kind: r.kind,
+          recent: r.recent,
+          avg: r.avg,
+          changePct: r.changePct,
+          rising: isRisingTrend(r),
+          risingQueries: r.rising.slice(0, 5),
+          points: r.points.slice(-26),
+        })),
+      },
+    };
   }
 
   /**
