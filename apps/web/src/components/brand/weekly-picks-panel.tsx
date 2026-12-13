@@ -120,6 +120,7 @@ export function WeeklyPicksPanel({ brandId }: { brandId: string }) {
               {data.search_signal ? ' · ' + t('brand.weeklyPicks.searchSignalOn') : ''}
               {data.market_trend_signal ? ' · ' + t('brand.weeklyPicks.marketTrendOn') : ''}
               {data.audience_signal ? ' · ' + t('brand.weeklyPicks.audienceOn') : ''}
+              {data.category_trend_signal ? ' · ' + t('brand.weeklyPicks.trendRisingOn') : ''}
               {data.performance_signal ? ' · ' + t('brand.weeklyPicks.performanceOn') : ''}
               {data.store_trend_products
                 ? ' · ' +

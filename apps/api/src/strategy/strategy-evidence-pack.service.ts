@@ -1,7 +1,9 @@
 import {
   getPrisma,
   loadAccountSnapshots,
+  loadBrandCategoryTrends,
   loadBrandListeningClusters,
+  loadCompetitorEvidence,
   loadD7ScoredPosts,
   tenantWhere,
 } from '@oma/db';
@@ -9,6 +11,7 @@ import {
   DomainError,
   buildStrategyEvidencePack,
   clampEvidenceDays,
+  evidenceTrends,
   evidencePackText,
   summarizeListening,
   type StrategyEvidencePack,
@@ -39,37 +42,42 @@ export async function loadStrategyEvidencePack(
   if (!opts.fresh && !opts.now && hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.pack;
   const from = new Date(now.getTime() - days * DAY_MS);
   const prisma = getPrisma();
-  const [scored, pages, listeningHits, listeningClusters] = await Promise.all([
-    loadD7ScoredPosts({ tenantId, brandId, from, to: now, now }).catch(() => []),
-    prisma.socialPage
-      .findMany({
-        where: { tenantId, brandId, status: { not: 'DISCONNECTED' } },
-        select: { id: true, network: true },
-      })
-      .catch(() => [] as Array<{ id: string; network: string }>),
-    prisma.listeningHit
-      .findMany({
-        where: {
-          tenantId,
-          isExcluded: false,
-          isHidden: false,
-          capturedAt: { gte: from, lte: now },
-          rule: { brandId },
-        },
-        orderBy: { capturedAt: 'desc' },
-        take: LISTENING_SAMPLE,
-        select: {
-          content: true,
-          sentiment: true,
-          matchedKeywordsJson: true,
-          likeCount: true,
-          commentCount: true,
-          shareCount: true,
-        },
-      })
-      .catch(() => []),
-    loadBrandListeningClusters(tenantId, brandId, now),
-  ]);
+  const [scored, pages, listeningHits, listeningClusters, competitorSummary, categoryTrends] =
+    await Promise.all([
+      loadD7ScoredPosts({ tenantId, brandId, from, to: now, now }).catch(() => []),
+      prisma.socialPage
+        .findMany({
+          where: { tenantId, brandId, status: { not: 'DISCONNECTED' } },
+          select: { id: true, network: true },
+        })
+        .catch(() => [] as Array<{ id: string; network: string }>),
+      prisma.listeningHit
+        .findMany({
+          where: {
+            tenantId,
+            isExcluded: false,
+            isHidden: false,
+            capturedAt: { gte: from, lte: now },
+            rule: { brandId },
+          },
+          orderBy: { capturedAt: 'desc' },
+          take: LISTENING_SAMPLE,
+          select: {
+            content: true,
+            sentiment: true,
+            matchedKeywordsJson: true,
+            likeCount: true,
+            commentCount: true,
+            shareCount: true,
+          },
+        })
+        .catch(() => []),
+      loadBrandListeningClusters(tenantId, brandId, now),
+      loadCompetitorEvidence({ tenantId, brandId, now, windowDays: Math.min(days, 30) }).catch(
+        () => null,
+      ),
+      loadBrandCategoryTrends(tenantId, brandId, now),
+    ]);
   const pageIds = pages.map((p) => p.id);
   const networkOf = new Map(pages.map((p) => [p.id, String(p.network).toLowerCase()]));
   const productIds = [
@@ -172,6 +180,8 @@ export async function loadStrategyEvidencePack(
     })),
     audience: [...perNetwork.entries()].map(([network, a]) => ({ network, ...a })),
     listening: summarizeListening(listeningHits, listeningClusters?.clusters),
+    competitors: competitorSummary,
+    trends: evidenceTrends(categoryTrends),
   });
   cache.set(key, { at: Date.now(), pack });
   if (cache.size > 500) cache.delete(cache.keys().next().value!);

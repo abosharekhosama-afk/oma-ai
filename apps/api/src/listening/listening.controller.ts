@@ -81,6 +81,33 @@ export class ListeningController {
     });
   }
 
+  @Get('api/v1/listening/competitor-content')
+  @UseGuards(AuthGuard, CapabilitiesGuard)
+  competitorContent(
+    @Req() req: Request,
+    @Query('brandId') brandId?: string,
+    @Query('days') days?: string,
+  ) {
+    const n = Number(days);
+    return listeningService.competitorContent(
+      ctx(req).tenantId,
+      brandId || undefined,
+      Number.isFinite(n) && n > 0 ? n : undefined,
+    );
+  }
+
+  @Get('api/v1/listening/source-health')
+  @UseGuards(AuthGuard, CapabilitiesGuard)
+  sourceHealth(@Req() req: Request, @Query('brandId') brandId?: string) {
+    return listeningService.sourceHealth(ctx(req).tenantId, brandId || undefined);
+  }
+
+  @Get('api/v1/listening/trends')
+  @UseGuards(AuthGuard, CapabilitiesGuard)
+  trends(@Req() req: Request, @Query('brandId') brandId?: string) {
+    return listeningService.trends(ctx(req).tenantId, brandId || undefined);
+  }
+
   @Get('api/v1/listening/topics')
   @UseGuards(AuthGuard, CapabilitiesGuard)
   topics(@Req() req: Request, @Query('brandId') brandId?: string) {

@@ -5,6 +5,7 @@ import {
   type StoreTrendSignal,
 } from './trend-signals';
 import { risingClustersForProduct, type ClusterLike } from '../listening/topics';
+import { risingTrendsForProduct, type TrendLike } from '../listening/trends';
 import {
   normalizeContentFormat,
   type ContentFormat,
@@ -42,6 +43,7 @@ export type WeeklyPickReasonCode =
   | 'store_trending'
   | 'market_trend'
   | 'audience_demand'
+  | 'trend_rising'
   | 'high_performance'
   | 'low_performance_cooldown'
   | 'pinned';
@@ -90,6 +92,8 @@ export type WeeklyScoreContext = {
   brandBestFormat?: string | null;
   /** Weekly listening clusters (topics / questions): a rising one matching the product boosts it. */
   audienceClusters?: ReadonlyArray<ClusterLike>;
+  /** Google Trends interest per category/keyword: a rising one matching the product boosts it. */
+  categoryTrends?: ReadonlyArray<TrendLike>;
 };
 
 /** Performance inputs threaded through ranking / selection (phase 3 feedback loop). */
@@ -97,6 +101,7 @@ export type WeeklyPerformanceInput = {
   performanceByProduct?: Readonly<Record<string, ProductPerformanceSummary>>;
   brandBestFormat?: string | null;
   audienceClusters?: ReadonlyArray<ClusterLike>;
+  categoryTrends?: ReadonlyArray<TrendLike>;
 };
 
 const FORMAT_LABELS: Record<ContentFormat, { en: string; ar: string }> = {
@@ -403,6 +408,26 @@ export function scoreWeeklyCandidate(
     );
   }
 
+  const risingTrends = risingTrendsForProduct(ctx.categoryTrends ?? [], {
+    name: candidate.name,
+    category: candidate.category,
+  });
+  if (risingTrends.length) {
+    const best = risingTrends[0]!;
+    reasons.push(
+      reason(
+        'trend_rising',
+        Math.min(
+          16,
+          8 + 3 * best.match + Math.min(2, Math.floor(Math.max(0, best.trend.changePct ?? 0) / 50)),
+        ),
+        'Search interest in its category is rising (Google Trends)',
+        'الاهتمام بالبحث عن فئته في ارتفاع (Google Trends)',
+        best.trend.term + (best.trend.changePct != null ? ' | +' + best.trend.changePct + '%' : ''),
+      ),
+    );
+  }
+
   const perf = ctx.performanceByProduct?.[candidate.brandProductId];
   const recommendedFormat = recommendedFormatFor(perf, ctx.brandBestFormat);
   if (perf && perf.postsCount > 0 && perf.vsBrandAvgPct != null) {
@@ -501,6 +526,7 @@ export function rankWeeklyCandidates(
         performanceByProduct: input.performanceByProduct,
         brandBestFormat: input.brandBestFormat,
         audienceClusters: input.audienceClusters,
+        categoryTrends: input.categoryTrends,
       }),
     )
     .sort(

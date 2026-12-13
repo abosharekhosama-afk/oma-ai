@@ -264,6 +264,7 @@ const ANGLE_REASON_ORDER: readonly string[] = [
   'store_trending',
   'market_trend',
   'audience_demand',
+  'trend_rising',
   'search_signal',
   'high_performance',
   'discount',

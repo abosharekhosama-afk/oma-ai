@@ -54,6 +54,8 @@ export type WeeklyPicksData = {
   market_trend_signal?: boolean;
   /** Rising listening topics / audience questions were available for scoring. */
   audience_signal?: boolean;
+  /** Rising Google Trends categories were available for scoring. */
+  category_trend_signal?: boolean;
   market_trend_topics?: string[];
   /** Products the store marks as bestseller / trending / featured. */
   store_trend_products?: number;

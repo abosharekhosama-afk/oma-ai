@@ -62,7 +62,7 @@ const categoryTypes: Record<NotificationCategory, string[]> = {
   feedback: ['content.comment', 'task.comment', 'deliverable.comment'],
   tasks: ['request.assigned', 'request.converted', 'task.assigned'],
   workspace: ['membership.invited'],
-  listening: ['listening.alert_fired'],
+  listening: ['listening.alert_fired', 'listening.source_unhealthy'],
   inbox: ['inbox.message'],
 };
 

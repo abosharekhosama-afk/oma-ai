@@ -198,6 +198,8 @@ export type ListeningCompetitorDashboard = {
     sentiment: { positive: number; neutral: number; negative: number; balance: number };
     sharePct: number;
     shareChangePts: number;
+    /** Share of all tracked engagement; null when the sources give no engagement numbers. */
+    engagementSharePct?: number | null;
     sparkline: number[];
   }>;
   bySource: Array<{
@@ -351,4 +353,155 @@ export function answerContentHref(brandId: string | null | undefined, question: 
   });
   if (brandId) qs.set('brand', brandId);
   return '/app/content?' + qs.toString();
+}
+
+/* ── Competitor content (their own posts), source health, Google Trends ── */
+
+export type PostFormat = 'IMAGE' | 'VIDEO' | 'REEL' | 'CAROUSEL' | 'TEXT';
+
+export type CompetitorTopPost = {
+  text: string | null;
+  format: PostFormat | null;
+  platform: string;
+  postedAt: string | null;
+  engagement: number | null;
+  views: number | null;
+  url: string | null;
+};
+
+export type CompetitorContentRow = {
+  competitorId: string;
+  name: string;
+  accounts: Array<{
+    id: string;
+    platform: string;
+    handle: string | null;
+    syncStatus: string;
+    lastSyncAt: string | null;
+    lastSyncError: string | null;
+    supported: boolean;
+  }>;
+  availability: {
+    available: boolean;
+    reason: 'no_accounts' | 'platform_unsupported' | 'no_posts' | null;
+  };
+  summary: {
+    posts: number;
+    postsWithText: number;
+    platforms: string[];
+    postsPerWeek: number | null;
+    activeDays: number;
+    byWeekday: number[];
+    peakWeekday: number | null;
+    avgGapHours: number | null;
+    lastPostAt: string | null;
+    formats: Array<{
+      format: PostFormat | 'UNKNOWN';
+      posts: number;
+      sharePct: number;
+      avgEngagement: number | null;
+    }>;
+    formatAvailable: boolean;
+    topFormat: PostFormat | null;
+    engagementAvailable: boolean;
+    topPosts: CompetitorTopPost[];
+  };
+};
+
+export type ListeningCompetitorContent = {
+  windowDays: number;
+  sov: {
+    totalMentions: number;
+    totalEngagement: number;
+    engagementAvailable: boolean;
+    rows: Array<{
+      id: string;
+      name: string;
+      isYou: boolean;
+      mentions: number;
+      mentionsSharePct: number;
+      engagement: number;
+      engagementSharePct: number | null;
+    }>;
+  } | null;
+  competitors: CompetitorContentRow[];
+};
+
+export async function getListeningCompetitorContent(
+  brandId: string,
+  days = 30,
+): Promise<ListeningCompetitorContent | null> {
+  try {
+    const res = await api<{ data?: ListeningCompetitorContent | null }>(
+      '/api/v1/listening/competitor-content?brandId=' +
+        encodeURIComponent(brandId) +
+        '&days=' +
+        days,
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export type ListeningSourceHealthItem = {
+  id: string;
+  kind: 'RULE' | 'COMPETITOR_ACCOUNT' | string;
+  source: string;
+  sourceLabel: { en: string; ar: string };
+  label: string;
+  status: 'OK' | 'NO_RESULTS' | 'ERRORING' | 'NOT_CONFIGURED';
+  statusSince: string | null;
+  results7d: number;
+  lastSuccessAt: string | null;
+  lastErrorAt: string | null;
+  lastError: string | null;
+  lastNotifiedAt: string | null;
+};
+
+export async function getListeningSourceHealth(
+  brandId?: string | null,
+): Promise<{ items: ListeningSourceHealthItem[]; flagged: number }> {
+  try {
+    const q = brandId ? '?brandId=' + encodeURIComponent(brandId) : '';
+    return await api<{ items: ListeningSourceHealthItem[]; flagged: number }>(
+      '/api/v1/listening/source-health' + q,
+    );
+  } catch {
+    return { items: [], flagged: 0 };
+  }
+}
+
+export type ListeningTrendItem = {
+  term: string;
+  kind: 'CATEGORY' | 'KEYWORD';
+  recent: number;
+  avg: number | null;
+  changePct: number | null;
+  rising: boolean;
+  risingQueries: Array<{ query: string; value: number | null; breakout: boolean }>;
+  points: Array<[number, number]>;
+};
+
+export type ListeningTrends = {
+  geo: string;
+  provider: string | null;
+  fetchedAt: string;
+  items: ListeningTrendItem[];
+};
+
+export async function getListeningTrends(brandId: string): Promise<ListeningTrends | null> {
+  try {
+    const res = await api<{ data?: ListeningTrends | null }>(
+      '/api/v1/listening/trends?brandId=' + encodeURIComponent(brandId),
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Sources worth showing to the user: no results for 7 days, or failing repeatedly. */
+export function flaggedSources(items: readonly ListeningSourceHealthItem[]) {
+  return items.filter((i) => i.status === 'NO_RESULTS' || i.status === 'ERRORING');
 }

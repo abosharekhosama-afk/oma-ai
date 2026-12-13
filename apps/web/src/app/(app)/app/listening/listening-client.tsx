@@ -36,6 +36,8 @@ import { ListeningDateRange, resolveDateRange, type DateRangeValue } from './lis
 import { ListeningSourceMenu } from './listening-source-menu';
 import { ListeningVolumeChart } from './listening-volume-chart';
 import { ListeningTopicsPanel } from './listening-topics-panel';
+import { ListeningSourceHealthBanner } from './listening-source-health';
+import { ListeningTrendsCard } from './listening-trends-card';
 import {
   exportHitsCsv,
   formatCount,
@@ -443,6 +445,7 @@ export function ListeningClient({ view }: { view: ListeningView }) {
           {t('listening.exportCsv') || 'Export CSV'}
         </Button>
       </header>
+      <ListeningSourceHealthBanner brandId={activeBrandId} />
 
       <div className="oma-plx-listening__intro">
         <div>
@@ -568,6 +571,7 @@ export function ListeningClient({ view }: { view: ListeningView }) {
       ) : null}
 
       {view === 'brand' ? <ListeningTopicsPanel brandId={activeBrandId} /> : null}
+      {view === 'brand' ? <ListeningTrendsCard brandId={activeBrandId} /> : null}
 
       <section className="oma-plx-listening-panel oma-plx-listening-mentions">
         <header className="oma-plx-listening-panel__head">

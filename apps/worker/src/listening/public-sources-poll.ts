@@ -1,4 +1,9 @@
-import { isListeningPlatformProductDisabled, listeningSearchTerms } from '@oma/domain';
+import {
+  detectPostFormat,
+  isListeningPlatformProductDisabled,
+  listeningSearchTerms,
+} from '@oma/domain';
+import type { SourceRun } from '@oma/db';
 import { createLogger } from '@oma/observability';
 import { matchedTerms, recordListeningHit } from './record-hit';
 
@@ -22,6 +27,23 @@ function platformAllowed(platforms: string[], p: string) {
 }
 
 const UA = 'oma-listening/1.0';
+
+/** ingested = stored mentions; fetched = results the source returned (before keyword filtering). */
+type PollResult = { ingested: number; errors: string[]; fetched: number };
+
+/** X media type → post format (no attachments = plain text). */
+export function xTweetFormat(
+  tweet: { attachments?: { media_keys?: string[] } },
+  media: ReadonlyMap<string, string>,
+  url: string | null,
+) {
+  const types = (tweet.attachments?.media_keys ?? [])
+    .map((k) => media.get(k))
+    .filter((t): t is string => Boolean(t));
+  if (!types.length) return detectPostFormat({ platform: 'X', url, noMedia: true });
+  const first = types[0]!;
+  return detectPostFormat({ platform: 'X', mediaType: first, mediaCount: types.length, url });
+}
 
 let redditTokenCache: { token: string; exp: number } | null = null;
 
@@ -60,10 +82,11 @@ async function pollReddit(
   keywords: string[],
   hashtags: string[],
   q: string,
-): Promise<{ ingested: number; errors: string[] }> {
-  if (!q) return { ingested: 0, errors: [] };
+): Promise<PollResult> {
+  if (!q) return { ingested: 0, errors: [], fetched: 0 };
   const errors: string[] = [];
   let ingested = 0;
+  let fetched = 0;
   try {
     const token = await redditAccessToken();
     const url = token
@@ -85,10 +108,15 @@ async function pollReddit(
             created_utc?: number;
             ups?: number;
             num_comments?: number;
+            is_self?: boolean;
+            is_video?: boolean;
+            is_gallery?: boolean;
+            post_hint?: string;
           };
         }>;
       };
     };
+    fetched = body.data?.children?.length ?? 0;
     for (const child of body.data?.children ?? []) {
       const d = child.data;
       if (!d?.id) continue;
@@ -108,13 +136,26 @@ async function pollReddit(
         likeCount: d.ups ?? 0,
         commentCount: d.num_comments ?? 0,
         capturedAt: d.created_utc ? new Date(d.created_utc * 1000) : undefined,
+        postedAt: d.created_utc ? new Date(d.created_utc * 1000) : null,
+        contentFormat: detectPostFormat({
+          platform: 'REDDIT',
+          mediaType: d.is_gallery
+            ? 'CAROUSEL'
+            : d.is_video
+              ? 'VIDEO'
+              : d.post_hint === 'image'
+                ? 'IMAGE'
+                : d.is_self
+                  ? 'TEXT'
+                  : null,
+        }),
       });
       if (r === 'created' || r === 'updated') ingested += 1;
     }
   } catch (e) {
     errors.push(`reddit:${e instanceof Error ? e.message : String(e)}`);
   }
-  return { ingested, errors };
+  return { ingested, errors, fetched };
 }
 
 async function pollYoutube(
@@ -122,12 +163,13 @@ async function pollYoutube(
   keywords: string[],
   hashtags: string[],
   q: string,
-): Promise<{ ingested: number; errors: string[] }> {
+): Promise<PollResult> {
   const key = process.env.YOUTUBE_API_KEY?.trim();
-  if (!key) return { ingested: 0, errors: ['youtube:YOUTUBE_API_KEY_missing'] };
-  if (!q) return { ingested: 0, errors: [] };
+  if (!key) return { ingested: 0, errors: ['youtube:YOUTUBE_API_KEY_missing'], fetched: 0 };
+  if (!q) return { ingested: 0, errors: [], fetched: 0 };
   const errors: string[] = [];
   let ingested = 0;
+  let fetched = 0;
   try {
     const params = new URLSearchParams({
       part: 'snippet',
@@ -151,6 +193,7 @@ async function pollYoutube(
       error?: { message?: string };
     };
     if (!res.ok) throw new Error(body.error?.message ?? `HTTP ${res.status}`);
+    fetched = body.items?.length ?? 0;
     for (const item of body.items ?? []) {
       const vid = item.id?.videoId;
       if (!vid) continue;
@@ -168,13 +211,15 @@ async function pollYoutube(
         url: `https://www.youtube.com/watch?v=${vid}`,
         matchedKeywords: terms,
         capturedAt: sn?.publishedAt ? new Date(sn.publishedAt) : undefined,
+        postedAt: sn?.publishedAt ? new Date(sn.publishedAt) : null,
+        contentFormat: 'VIDEO',
       });
       if (r === 'created' || r === 'updated') ingested += 1;
     }
   } catch (e) {
     errors.push(`youtube:${e instanceof Error ? e.message : String(e)}`);
   }
-  return { ingested, errors };
+  return { ingested, errors, fetched };
 }
 
 async function pollWeb(
@@ -183,16 +228,21 @@ async function pollWeb(
   hashtags: string[],
   q: string,
   opts?: { platform?: 'WEB' | 'LINKEDIN' | 'TIKTOK'; site?: string; authorName?: string },
-): Promise<{ ingested: number; errors: string[] }> {
+): Promise<PollResult> {
   const platform = opts?.platform ?? 'WEB';
   const cseKey = process.env.GOOGLE_CSE_API_KEY?.trim();
   const cseCx = process.env.GOOGLE_CSE_CX?.trim();
   if (!cseKey || !cseCx)
-    return { ingested: 0, errors: [`${platform.toLowerCase()}:GOOGLE_CSE_not_configured`] };
-  if (!q) return { ingested: 0, errors: [] };
+    return {
+      ingested: 0,
+      errors: [`${platform.toLowerCase()}:GOOGLE_CSE_not_configured`],
+      fetched: 0,
+    };
+  if (!q) return { ingested: 0, errors: [], fetched: 0 };
   const query = opts?.site ? `${q} site:${opts.site}` : q;
   const errors: string[] = [];
   let ingested = 0;
+  let fetched = 0;
   try {
     const params = new URLSearchParams({
       key: cseKey,
@@ -207,6 +257,7 @@ async function pollWeb(
       error?: { message?: string };
     };
     if (!res.ok) throw new Error(body.error?.message ?? `HTTP ${res.status}`);
+    fetched = body.items?.length ?? 0;
     for (const item of body.items ?? []) {
       const content = [item.title, item.snippet].filter(Boolean).join('\n');
       const terms = matchedTerms(content, keywords, hashtags);
@@ -229,7 +280,7 @@ async function pollWeb(
   } catch (e) {
     errors.push(`${platform.toLowerCase()}:${e instanceof Error ? e.message : String(e)}`);
   }
-  return { ingested, errors };
+  return { ingested, errors, fetched };
 }
 
 async function xBearerToken(): Promise<string | null> {
@@ -259,19 +310,21 @@ async function pollX(
   keywords: string[],
   hashtags: string[],
   q: string,
-): Promise<{ ingested: number; errors: string[] }> {
-  if (!q) return { ingested: 0, errors: [] };
+): Promise<PollResult> {
+  if (!q) return { ingested: 0, errors: [], fetched: 0 };
   const token = await xBearerToken();
-  if (!token) return { ingested: 0, errors: ['x:X_BEARER_TOKEN_missing'] };
+  if (!token) return { ingested: 0, errors: ['x:X_BEARER_TOKEN_missing'], fetched: 0 };
   const errors: string[] = [];
   let ingested = 0;
+  let fetched = 0;
   try {
     const params = new URLSearchParams({
       query: q.slice(0, 512),
       max_results: '25',
-      'tweet.fields': 'created_at,public_metrics,author_id',
-      expansions: 'author_id',
+      'tweet.fields': 'created_at,public_metrics,author_id,attachments',
+      expansions: 'author_id,attachments.media_keys',
       'user.fields': 'name,username',
+      'media.fields': 'type',
     });
     const res = await fetch(`https://api.x.com/2/tweets/search/recent?${params}`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -282,9 +335,18 @@ async function pollX(
         text?: string;
         author_id?: string;
         created_at?: string;
-        public_metrics?: { like_count?: number; reply_count?: number; retweet_count?: number };
+        attachments?: { media_keys?: string[] };
+        public_metrics?: {
+          like_count?: number;
+          reply_count?: number;
+          retweet_count?: number;
+          impression_count?: number;
+        };
       }>;
-      includes?: { users?: Array<{ id: string; name?: string; username?: string }> };
+      includes?: {
+        users?: Array<{ id: string; name?: string; username?: string }>;
+        media?: Array<{ media_key: string; type?: string }>;
+      };
       errors?: Array<{ message?: string }>;
       title?: string;
       detail?: string;
@@ -294,11 +356,16 @@ async function pollX(
         body.detail || body.title || body.errors?.[0]?.message || `HTTP ${res.status}`,
       );
     const users = new Map((body.includes?.users ?? []).map((u) => [u.id, u]));
+    const media = new Map((body.includes?.media ?? []).map((m) => [m.media_key, m.type ?? '']));
+    fetched = body.data?.length ?? 0;
     for (const tweet of body.data ?? []) {
       const content = tweet.text ?? '';
       const terms = matchedTerms(content, keywords, hashtags);
       if (!terms.length && keywords.length + hashtags.length > 0) continue;
       const author = tweet.author_id ? users.get(tweet.author_id) : undefined;
+      const tweetUrl = author?.username
+        ? `https://x.com/${author.username}/status/${tweet.id}`
+        : `https://x.com/i/web/status/${tweet.id}`;
       const r = await recordListeningHit({
         tenantId: rule.tenantId,
         ruleId: rule.id,
@@ -307,21 +374,22 @@ async function pollX(
         authorName: author?.name ?? 'X user',
         authorHandle: author?.username ? `@${author.username}` : null,
         content,
-        url: author?.username
-          ? `https://x.com/${author.username}/status/${tweet.id}`
-          : `https://x.com/i/web/status/${tweet.id}`,
+        url: tweetUrl,
         matchedKeywords: terms,
         likeCount: tweet.public_metrics?.like_count ?? 0,
         commentCount: tweet.public_metrics?.reply_count ?? 0,
         shareCount: tweet.public_metrics?.retweet_count ?? 0,
         capturedAt: tweet.created_at ? new Date(tweet.created_at) : undefined,
+        postedAt: tweet.created_at ? new Date(tweet.created_at) : null,
+        contentFormat: xTweetFormat(tweet, media, tweetUrl),
+        viewCount: tweet.public_metrics?.impression_count ?? null,
       });
       if (r === 'created' || r === 'updated') ingested += 1;
     }
   } catch (e) {
     errors.push(`x:${e instanceof Error ? e.message : String(e)}`);
   }
-  return { ingested, errors };
+  return { ingested, errors, fetched };
 }
 
 async function pollTikTokResearch(
@@ -329,13 +397,15 @@ async function pollTikTokResearch(
   keywords: string[],
   hashtags: string[],
   q: string,
-): Promise<{ ingested: number; errors: string[] }> {
+): Promise<PollResult> {
   const key = process.env.TIKTOK_RESEARCH_CLIENT_KEY?.trim();
   const secret = process.env.TIKTOK_RESEARCH_CLIENT_SECRET?.trim();
-  if (!key || !secret) return { ingested: 0, errors: ['tiktok:TIKTOK_RESEARCH_not_configured'] };
-  if (!q) return { ingested: 0, errors: [] };
+  if (!key || !secret)
+    return { ingested: 0, errors: ['tiktok:TIKTOK_RESEARCH_not_configured'], fetched: 0 };
+  if (!q) return { ingested: 0, errors: [], fetched: 0 };
   const errors: string[] = [];
   let ingested = 0;
+  let fetched = 0;
   try {
     const tokenRes = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
       method: 'POST',
@@ -386,11 +456,13 @@ async function pollTikTokResearch(
           like_count?: number;
           comment_count?: number;
           share_count?: number;
+          view_count?: number;
         }>;
       };
       error?: { message?: string };
     };
     if (!res.ok) throw new Error(body.error?.message ?? `HTTP ${res.status}`);
+    fetched = body.data?.videos?.length ?? 0;
     for (const video of body.data?.videos ?? []) {
       if (!video.id) continue;
       const content = video.video_description ?? '';
@@ -410,13 +482,39 @@ async function pollTikTokResearch(
         commentCount: video.comment_count ?? 0,
         shareCount: video.share_count ?? 0,
         capturedAt: video.create_time ? new Date(video.create_time * 1000) : undefined,
+        postedAt: video.create_time ? new Date(video.create_time * 1000) : null,
+        contentFormat: 'VIDEO',
+        viewCount: video.view_count ?? null,
       });
       if (r === 'created' || r === 'updated') ingested += 1;
     }
   } catch (e) {
     errors.push(`tiktok:${e instanceof Error ? e.message : String(e)}`);
   }
-  return { ingested, errors };
+  return { ingested, errors, fetched };
+}
+
+/** Per-source outcome of one poll (source health): results fetched, or the error. */
+class SourceRunTracker {
+  private runs = new Map<string, { fetched: number; error: string | null }>();
+  add(source: string, r: { fetched: number; errors: string[] }) {
+    const cur = this.runs.get(source) ?? { fetched: 0, error: null };
+    cur.fetched += r.fetched;
+    if (r.errors.length && !cur.error)
+      cur.error = r.errors[0]!.replace(new RegExp('^' + source + ':', 'i'), '');
+    this.runs.set(source, cur);
+  }
+  config(source: string, error: string) {
+    if (!this.runs.has(source)) this.runs.set(source, { fetched: 0, error });
+  }
+  /** A source that returned results is healthy even if one of its queries failed. */
+  toRuns(): SourceRun[] {
+    return [...this.runs.entries()].map(([source, r]) => ({
+      source,
+      fetched: r.fetched,
+      error: r.fetched > 0 ? null : r.error,
+    }));
+  }
 }
 
 /** Reddit, YouTube, web, X, and official/fallback sources when env keys are set. */
@@ -426,12 +524,13 @@ export async function pollPublicListeningSources(rule: {
   keywordsJson: string;
   hashtagsJson: string;
   platformsJson: string;
-}): Promise<{ ingested: number; errors: string[] }> {
+}): Promise<{ ingested: number; errors: string[]; runs: SourceRun[] }> {
   const keywords = parseArr(rule.keywordsJson);
   const hashtags = parseArr(rule.hashtagsJson);
   const platforms = parseArr(rule.platformsJson);
   let ingested = 0;
   const errors: string[] = [];
+  const tracker = new SourceRunTracker();
 
   const queries = listeningSearchTerms(keywords, hashtags);
   const youtubeReady = Boolean(process.env.YOUTUBE_API_KEY?.trim());
@@ -446,68 +545,69 @@ export async function pollPublicListeningSources(rule: {
     process.env.TIKTOK_RESEARCH_CLIENT_KEY?.trim() &&
     process.env.TIKTOK_RESEARCH_CLIENT_SECRET?.trim(),
   );
+  const notConfigured = (source: string, message: string) => {
+    errors.push(message);
+    tracker.config(source, message.replace(new RegExp('^' + source + ':', 'i'), ''));
+  };
   if (platformAllowed(platforms, 'YOUTUBE') && !youtubeReady) {
-    errors.push('youtube:YOUTUBE_API_KEY_missing');
+    notConfigured('youtube', 'youtube:YOUTUBE_API_KEY_missing');
   }
   if (platformAllowed(platforms, 'WEB') && !webReady) {
-    errors.push('web:GOOGLE_CSE_not_configured');
+    notConfigured('web', 'web:GOOGLE_CSE_not_configured');
   }
   if (platformAllowed(platforms, 'X') && !xReady) {
-    errors.push('x:X_BEARER_TOKEN_missing');
+    notConfigured('x', 'x:X_BEARER_TOKEN_missing');
   }
   if (platformAllowed(platforms, 'TIKTOK') && !tiktokResearchReady && !webReady) {
-    errors.push('tiktok:TIKTOK_RESEARCH_not_configured');
+    notConfigured('tiktok', 'tiktok:TIKTOK_RESEARCH_not_configured');
   }
   if (platformAllowed(platforms, 'LINKEDIN') && !webReady) {
-    errors.push('linkedin:GOOGLE_CSE_not_configured');
+    notConfigured('linkedin', 'linkedin:GOOGLE_CSE_not_configured');
   }
+  const take = (source: string, r: PollResult) => {
+    ingested += r.ingested;
+    errors.push(...r.errors);
+    tracker.add(source, r);
+  };
   for (const q of queries) {
     if (platformAllowed(platforms, 'REDDIT')) {
-      const r = await pollReddit(rule, keywords, hashtags, q);
-      ingested += r.ingested;
-      errors.push(...r.errors);
+      take('reddit', await pollReddit(rule, keywords, hashtags, q));
     }
     if (platformAllowed(platforms, 'YOUTUBE') && youtubeReady) {
-      const r = await pollYoutube(rule, keywords, hashtags, q);
-      ingested += r.ingested;
-      errors.push(...r.errors);
+      take('youtube', await pollYoutube(rule, keywords, hashtags, q));
     }
     if (platformAllowed(platforms, 'WEB') && webReady) {
-      const r = await pollWeb(rule, keywords, hashtags, q);
-      ingested += r.ingested;
-      errors.push(...r.errors);
+      take('web', await pollWeb(rule, keywords, hashtags, q));
     }
     if (platformAllowed(platforms, 'X') && xReady) {
-      const r = await pollX(rule, keywords, hashtags, q);
-      ingested += r.ingested;
-      errors.push(...r.errors);
+      take('x', await pollX(rule, keywords, hashtags, q));
     }
     if (platformAllowed(platforms, 'TIKTOK')) {
       if (tiktokResearchReady) {
-        const r = await pollTikTokResearch(rule, keywords, hashtags, q);
-        ingested += r.ingested;
-        errors.push(...r.errors);
+        take('tiktok', await pollTikTokResearch(rule, keywords, hashtags, q));
       } else if (webReady) {
-        const r = await pollWeb(rule, keywords, hashtags, q, {
-          platform: 'TIKTOK',
-          site: 'tiktok.com',
-          authorName: 'TikTok',
-        });
-        ingested += r.ingested;
-        errors.push(...r.errors);
+        take(
+          'tiktok',
+          await pollWeb(rule, keywords, hashtags, q, {
+            platform: 'TIKTOK',
+            site: 'tiktok.com',
+            authorName: 'TikTok',
+          }),
+        );
       }
     }
     if (platformAllowed(platforms, 'LINKEDIN') && webReady) {
-      const r = await pollWeb(rule, keywords, hashtags, q, {
-        platform: 'LINKEDIN',
-        site: 'linkedin.com',
-        authorName: 'LinkedIn',
-      });
-      ingested += r.ingested;
-      errors.push(...r.errors);
+      take(
+        'linkedin',
+        await pollWeb(rule, keywords, hashtags, q, {
+          platform: 'LINKEDIN',
+          site: 'linkedin.com',
+          authorName: 'LinkedIn',
+        }),
+      );
     }
   }
 
   if (errors.length) log.info({ ruleId: rule.id, errors: errors.length, ingested }, 'public poll');
-  return { ingested, errors };
+  return { ingested, errors, runs: tracker.toRuns() };
 }

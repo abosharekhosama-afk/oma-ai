@@ -3474,6 +3474,12 @@ model ListeningHit {
   sentimentSource     String?
   matchedKeywordsJson String          @default("[]")
   capturedAt          DateTime        @default(now())
+  /// When the post was published by the source (null when the source gives no time; capturedAt is then the best estimate).
+  postedAt            DateTime?
+  /// IMAGE | VIDEO | REEL | CAROUSEL | TEXT. Null = the source does not say ("unavailable").
+  contentFormat       String?
+  /// Public view count when the source provides one.
+  viewCount           Int?
   tenant              Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   rule                ListeningRule?  @relation(fields: [ruleId], references: [id], onDelete: SetNull)
 
@@ -3562,6 +3568,76 @@ model ListeningAiUsage {
   updatedAt DateTime @updatedAt
 
   @@unique([tenantId, brandId, day, kind])
+}
+
+/// Health of one listening / competitor source (a rule's platform feed or a competitor account
+/// collector): last success, last error, results per day (7-day window) and the weekly admin notice.
+model ListeningSourceHealth {
+  id                String    @id
+  tenantId          String
+  brandId           String?
+  /// RULE | COMPETITOR_ACCOUNT
+  kind              String
+  /// ListeningRule.id or CompetitorAccount.id
+  refId             String
+  /// reddit | youtube | web | x | tiktok | linkedin | fb_tagged | ig_tags | ig_hashtag | x_mentions | competitor_youtube | competitor_x
+  source            String
+  /// Rule name or competitor name, for display.
+  label             String
+  firstAttemptAt    DateTime?
+  lastAttemptAt     DateTime?
+  lastSuccessAt     DateTime?
+  lastErrorAt       DateTime?
+  /// Short provider-free error text, never tokens or response bodies.
+  lastError         String?
+  consecutiveErrors Int       @default(0)
+  errorStreakSince  DateTime?
+  /// {"YYYY-MM-DD":{"a":attempts,"f":results,"e":errors}} for the last 14 days.
+  dailyJson         String    @default("{}")
+  /// OK | NO_RESULTS | ERRORING | NOT_CONFIGURED
+  status            String    @default("OK")
+  statusSince       DateTime?
+  lastNotifiedAt    DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([tenantId, kind, refId, source])
+  @@index([tenantId, brandId, status])
+}
+
+/// Google Trends interest for one brand term (product category or keyword) in one country; also the cache and retry marker of the weekly job.
+model ListeningTrend {
+  id           String    @id
+  tenantId     String
+  brandId      String
+  /// ISO country; '' = worldwide.
+  geo          String    @default("")
+  term         String
+  /// CATEGORY | KEYWORD
+  kind         String
+  /// google_explore | serpapi
+  provider     String?
+  /// OK | NO_DATA | FAILED
+  status       String    @default("OK")
+  /// [[epochSeconds, interest 0-100], ...] weekly points of the last 12 months.
+  interestJson String    @default("[]")
+  avg          Float?
+  recent       Float?
+  previous     Float?
+  changePct    Int?
+  /// [{"query":"...","value":150,"breakout":false}]
+  risingJson   String    @default("[]")
+  /// Last successful fetch (cache age).
+  fetchedAt    DateTime?
+  attemptedAt  DateTime?
+  failCount    Int       @default(0)
+  nextRetryAt  DateTime?
+  lastError    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([tenantId, brandId, geo, term])
+  @@index([tenantId, brandId, fetchedAt])
 }
 
 /// Deduplicated inbound provider webhooks (FR-090). Tenant is filled after page mapping.
@@ -3685,6 +3761,8 @@ model CompetitorPost {
   shares              Int?
   views               Int?
   permalink           String?
+  /// Caption / title / tweet text of the competitor's own post (null when the source gives none).
+  text                String?
   createdAt           DateTime          @default(now())
   competitorAccount   CompetitorAccount @relation(fields: [competitorAccountId], references: [id], onDelete: Cascade)
 

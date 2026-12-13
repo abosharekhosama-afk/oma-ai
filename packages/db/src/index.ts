@@ -18,3 +18,6 @@ export * from './brand-products';
 export * from './weekly-picks-engine';
 export * from './listening-topics';
 export * from './listening-ai-budget';
+export * from './listening-competitors';
+export * from './listening-source-health';
+export * from './listening-trends';

@@ -25,6 +25,8 @@ import { useLocale, useT } from '../../../../lib/use-locale';
 import { ListeningRulePanel } from './listening-rule-panel';
 import { ListeningDateRange, resolveDateRange, type DateRangeValue } from './listening-date-range';
 import { ListeningSourceMenu } from './listening-source-menu';
+import { ListeningSourceHealthBanner } from './listening-source-health';
+import { ListeningCompetitorContent } from './listening-competitor-content';
 import {
   formatCount,
   highlightKeywords,
@@ -249,6 +251,8 @@ export function ListeningCompetitorsView() {
         <ListeningDateRange value={dateRange} onChange={setDateRange} />
       </header>
 
+      <ListeningSourceHealthBanner brandId={brandId} />
+
       <div className="oma-plx-listening-comp__vs-bar">
         <div className="oma-plx-listening-comp__vs-pills">
           {youEntity ? (
@@ -429,6 +433,7 @@ export function ListeningCompetitorsView() {
                   <tr>
                     <th>{ar ? 'العلامة' : 'Brand'}</th>
                     <th>{ar ? 'الحصة' : 'Share'}</th>
+                    <th>{t('listening.sov.engagementShare')}</th>
                     <th>{ar ? 'التغير' : 'Change'}</th>
                   </tr>
                 </thead>
@@ -449,6 +454,11 @@ export function ListeningCompetitorsView() {
                         ) : null}
                       </td>
                       <td className="oma-ltr">{e.sharePct}%</td>
+                      <td className="oma-ltr" data-testid="engagement-share">
+                        {e.engagementSharePct != null
+                          ? e.engagementSharePct + '%'
+                          : t('listening.unavailable')}
+                      </td>
                       <td
                         className={`oma-ltr ${
                           e.shareChangePts >= 0
@@ -465,6 +475,9 @@ export function ListeningCompetitorsView() {
               </table>
             </div>
           </section>
+
+          {/* 3b. Competitors' own content: cadence, formats, top posts */}
+          <ListeningCompetitorContent brandId={brandId} />
 
           {/* 4. Sentiment */}
           <section className="oma-plx-listening-panel oma-plx-listening-comp__sentiment">

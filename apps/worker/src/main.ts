@@ -106,6 +106,28 @@ async function main() {
       .catch((err) => log.error({ err: String(err) }, 'listening sentiment ai tick failed'));
   setTimeout(listeningSentimentAi, 4 * 60_000);
   setInterval(listeningSentimentAi, 15 * 60_000);
+  // Listening: source health re-evaluation + weekly in-app notice to brand admins for sources that
+  // returned nothing for 7 days or keep erroring (at most once per source per week).
+  const listeningSourceHealth = () =>
+    void import('./listening/source-health-job')
+      .then(({ runListeningSourceHealthTick }) => runListeningSourceHealthTick())
+      .then((res) => {
+        if (res.notifiedSources) log.info(res, 'listening source health tick');
+      })
+      .catch((err) => log.error({ err: String(err) }, 'listening source health tick failed'));
+  setTimeout(listeningSourceHealth, 5 * 60_000);
+  setInterval(listeningSourceHealth, 60 * 60 * 1000);
+  // Listening: weekly Google Trends interest for product categories/keywords. DB-state driven
+  // (catches up after downtime); GOOGLE_TRENDS_JOB=false disables, SERPAPI_KEY optional.
+  const listeningTrends = () =>
+    void import('./listening/trends-job')
+      .then(({ runListeningTrendsTick }) => runListeningTrendsTick())
+      .then((res) => {
+        if (!res.skipped && (res.fetched || res.failed)) log.info(res, 'listening trends tick');
+      })
+      .catch((err) => log.error({ err: String(err) }, 'listening trends tick failed'));
+  setTimeout(listeningTrends, 6 * 60_000);
+  setInterval(listeningTrends, 6 * 60 * 60 * 1000);
   // DEC-029 4.8: daily read-only Meta Ads insights (META_ADS_MODE=live only).
   const metaAdsDaily = () =>
     void import('./brand/meta-ads-daily-sync')
