@@ -597,6 +597,32 @@ export function startSocialJobs(
     () => runInsights('social insights startup catch-up failed'),
     Number(process.env.SOCIAL_INSIGHTS_STARTUP_DELAY_MS ?? 20_000),
   );
+  // Phase 1: daily account snapshots. Hourly catch-up sweep (only due accounts are read) plus a
+  // startup run so days missed while the worker slept are filled right away.
+  let accountRunning = false;
+  const runAccounts = (label: string) => {
+    if (accountRunning) return;
+    accountRunning = true;
+    void import('./account-snapshots')
+      .then(({ runAccountSnapshotTick }) => runAccountSnapshotTick())
+      .then((r) => {
+        if (r.failed || r.reauth || r.rateLimited) {
+          log.error({ ...r }, 'account snapshot tick finished with fetch problems');
+        }
+      })
+      .catch((e) => log.error({ err: String(e) }, label))
+      .finally(() => {
+        accountRunning = false;
+      });
+  };
+  const accounts = setInterval(
+    () => runAccounts('account snapshot tick failed'),
+    Number(process.env.ACCOUNT_SNAPSHOT_INTERVAL_MS ?? 60 * 60_000),
+  );
+  setTimeout(
+    () => runAccounts('account snapshot startup catch-up failed'),
+    Number(process.env.ACCOUNT_SNAPSHOT_STARTUP_DELAY_MS ?? 60_000),
+  );
   const optimal = setInterval(
     () => {
       void import('./optimal-times')
@@ -633,6 +659,7 @@ export function startSocialJobs(
     clearInterval(publish);
     clearInterval(refresh);
     clearInterval(insights);
+    clearInterval(accounts);
     clearInterval(optimal);
     clearInterval(historical);
   };

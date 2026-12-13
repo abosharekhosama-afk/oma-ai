@@ -340,6 +340,8 @@ export type ProductPerformanceSummary = {
   bestFormat: ContentFormat | null;
   /** Posts of this product that landed well below the brand average (≥30% under). */
   underperformingPosts: number;
+  /** Phase 1: mean D7 normalized score (100 = typical); absent for raw-metric summaries. */
+  avgScore?: number | null;
 };
 
 export const UNDERPERFORMING_POST_RATIO = 0.7;

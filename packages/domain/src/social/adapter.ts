@@ -77,6 +77,21 @@ export type PostInsights = {
   fetchedAt: string;
 };
 
+/**
+ * Account-level daily insights (phase 1): followers, profile views and reach where the network
+ * exposes them. Missing fields stay undefined.
+ */
+export type AccountInsights = {
+  followers?: number;
+  /** Profile / page views over the last day. */
+  profileViews?: number;
+  /** Unique accounts reached over the last day. */
+  reach?: number;
+  /** Impressions over the last day. */
+  impressions?: number;
+  fetchedAt: string;
+};
+
 /** Hints for picking the right metric set (e.g. Instagram Stories vs Reels). */
 export type InsightsFetchOptions = { contentType?: string | null };
 
@@ -148,6 +163,12 @@ export interface SocialProviderAdapter {
     externalPostId: string,
     opts?: InsightsFetchOptions,
   ): Promise<PostInsights | null>;
+  /**
+   * Optional account-level snapshot (followers, profile views, reach). Return null when the
+   * account type has no such API (e.g. LinkedIn member profiles). Throw account-level errors
+   * (token, rate limit, permission) like fetchInsights.
+   */
+  fetchAccountInsights?(page: PublishablePage): Promise<AccountInsights | null>;
   /**
    * Optional listing of recent live posts (including those not published via OMA).
    * Used to backfill PostMetricSnapshot. Omit when the network has no list API

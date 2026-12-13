@@ -4,6 +4,7 @@ import {
   remoteMediaMime,
   safeRemoteMediaUrl,
   productPerformanceSummaries,
+  productScoreSummaries,
   selectWeeklyPicks,
   storeTrendSignalsFromAttributes,
   type ContentFormat,
@@ -16,6 +17,7 @@ import { getPrisma } from './prisma.service';
 import { tenantWhere } from './tenant-scope';
 import { syncBrandProductsFromScan } from './brand-products';
 import { loadBrandPerformanceRows } from './post-metric-snapshot';
+import { loadD7ScoredPosts } from './account-snapshots';
 
 /**
  * Weekly product picks inputs + generation core, shared by the API (manual generate / refresh)
@@ -250,7 +252,12 @@ export type WeeklyPerformanceSignals = {
   performanceByProduct: Record<string, ProductPerformanceSummary>;
   brandBestFormat: ContentFormat | null;
   postsMeasured: number;
+  /** Phase 1: 'd7_normalized' when D7 normalized scores drove the summary, else raw metrics. */
+  basis?: 'd7_normalized' | 'raw';
 };
+
+/** Scored posts needed before D7 normalized scores replace raw metrics in the picks. */
+export const WEEKLY_PICK_MIN_SCORED_POSTS = 3;
 
 /** Per-product and brand-wide performance of the last 30 days (empty when nothing published). */
 export async function loadWeeklyPerformanceSignals(
@@ -258,6 +265,23 @@ export async function loadWeeklyPerformanceSignals(
   brandId: string,
   now: Date = new Date(),
 ): Promise<WeeklyPerformanceSignals> {
+  const from = new Date(now.getTime() - WEEKLY_PICK_PERFORMANCE_DAYS * 24 * 60 * 60 * 1000);
+  // Phase 1: D7 normalized score (account size + platform/format median) when enough posts
+  // have a closed D7 window; raw 30-day metrics otherwise.
+  try {
+    const scored = await loadD7ScoredPosts({ tenantId, brandId, from, to: now, now });
+    const summary = productScoreSummaries(scored);
+    if (summary.scoredPosts >= WEEKLY_PICK_MIN_SCORED_POSTS) {
+      return {
+        performanceByProduct: summary.byProduct,
+        brandBestFormat: summary.brandBestFormat,
+        postsMeasured: summary.scoredPosts,
+        basis: 'd7_normalized',
+      };
+    }
+  } catch {
+    /* fall through to raw metrics */
+  }
   try {
     const rows = await loadBrandPerformanceRows({
       tenantId,
@@ -271,6 +295,7 @@ export async function loadWeeklyPerformanceSignals(
       performanceByProduct: summary.byProduct,
       brandBestFormat: summary.brandBestFormat,
       postsMeasured: rows.length,
+      basis: 'raw',
     };
   } catch {
     return { performanceByProduct: {}, brandBestFormat: null, postsMeasured: 0 };

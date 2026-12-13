@@ -34,6 +34,7 @@ import {
 } from '@oma/domain';
 import { z } from 'zod';
 import { buildStrategyPlanPrompt } from '@oma/ai';
+import { loadStrategyEvidenceText } from './strategy-evidence-pack.service';
 import type { AuditService } from '../audit/audit.service';
 import { loadBrandContext } from '../ai/brand-context.service';
 import { runStructuredGeneration } from '../ai/structured-run';
@@ -895,8 +896,13 @@ export class StrategyPlanService {
       );
     }
 
-    const current = await readStrategyPlan(getPrisma(), versionId);
+    const [current, performanceEvidence] = await Promise.all([
+      readStrategyPlan(getPrisma(), versionId),
+      // Phase 1: measured evidence (also grounds monthly-review revisions).
+      loadStrategyEvidenceText(tenantId, brandId),
+    ]);
     const prompt = buildStrategyPlanPrompt({
+      performanceEvidence,
       language,
       brand,
       organicEnabled: tracks.organic,

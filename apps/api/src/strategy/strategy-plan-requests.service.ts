@@ -38,6 +38,7 @@ import {
 } from '../content/plan-content-handoff.service';
 import { brandTimezone } from '../brand/brand.service';
 import { readStrategyPlan } from './strategy-plan.service';
+import { loadStrategyEvidencePack } from './strategy-evidence-pack.service';
 import {
   brandProductIdsForSnapshots,
   loadWeeklyPicksForPlan,
@@ -240,15 +241,20 @@ export class StrategyPlanRequestsService {
     const paidBudgetRaw = paid?.budgetAmount != null ? Number(paid.budgetAmount) : null;
     const paidBudgetAmount =
       paidBudgetRaw != null && Number.isFinite(paidBudgetRaw) ? paidBudgetRaw : null;
-    const weeklyPicks = await loadWeeklyPicksForPlan(version.tenantId, version.brandId).catch(
-      (err: unknown) => {
+    const [weeklyPicks, evidence] = await Promise.all([
+      loadWeeklyPicksForPlan(version.tenantId, version.brandId).catch((err: unknown) => {
         // Picks are an optional preference: never block plan → requests on them.
         console.warn('[plan] weekly picks unavailable', err);
         return [];
-      },
-    );
+      }),
+      // Phase 1: measured evidence orders the plan's formats (optional, never blocks).
+      loadStrategyEvidencePack(version.tenantId, version.brandId).catch(() => null),
+    ]);
     const drafts = buildPlanWorkRequestDrafts({
       weeklyPicks,
+      provenFormats: (evidence?.formats.top ?? [])
+        .filter((f) => f.vs_typical_pct > 0)
+        .map((f) => f.key),
       strategyName: version.strategy.name,
       foundation: parseJson(version.foundationJson, {}),
       organicEnabled: version.organicEnabled,

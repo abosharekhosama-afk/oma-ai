@@ -383,22 +383,32 @@ export function scoreWeeklyCandidate(
   if (perf && perf.postsCount > 0 && perf.vsBrandAvgPct != null) {
     const lift = perf.vsBrandAvgPct;
     const fmt = perf.bestFormat ? FORMAT_LABELS[perf.bestFormat] : null;
+    // Phase 1: when the summary comes from D7 normalized scores, say so (100 = typical post).
+    const scored = typeof perf.avgScore === 'number';
     if (lift >= HIGH_PERFORMANCE_MIN_PCT) {
       reasons.push(
         reason(
           'high_performance',
           Math.min(25, 10 + Math.round(lift / 5)),
-          'Recent posts beat your average (+' +
+          (scored
+            ? 'Recent posts scored ' + perf.avgScore + ' at 7 days vs a typical 100 (+'
+            : 'Recent posts beat your average (+') +
             lift +
             '%' +
             (fmt ? ', best as ' + fmt.en : '') +
             ')',
-          'منشوراته الأخيرة تفوقت على متوسطك (+' +
+          (scored
+            ? 'سجّلت منشوراته الأخيرة ' + perf.avgScore + ' بعد 7 أيام مقابل 100 للمنشور المعتاد (+'
+            : 'منشوراته الأخيرة تفوقت على متوسطك (+') +
             lift +
             '%' +
             (fmt ? '، الأفضل كـ' + fmt.ar : '') +
             ')',
-          '+' + lift + '%' + (perf.bestFormat ? ' | ' + perf.bestFormat : ''),
+          (scored ? 'D7 ' + perf.avgScore + ' | ' : '') +
+            '+' +
+            lift +
+            '%' +
+            (perf.bestFormat ? ' | ' + perf.bestFormat : ''),
         ),
       );
     } else if (
@@ -409,9 +419,17 @@ export function scoreWeeklyCandidate(
         reason(
           'low_performance_cooldown',
           -15,
-          'Recent posts underperformed (' + lift + '%) — try a fresh angle or swap',
-          'منشوراته الأخيرة أقل من المتوسط (' + lift + '%) — جرّب زاوية جديدة أو استبدله',
-          lift + '% | ' + perf.underperformingPosts,
+          (scored
+            ? 'Recent posts scored ' + perf.avgScore + ' at 7 days (typical 100, '
+            : 'Recent posts underperformed (') +
+            lift +
+            '%) — try a fresh angle or swap',
+          (scored
+            ? 'سجّلت منشوراته الأخيرة ' + perf.avgScore + ' بعد 7 أيام (المعتاد 100، '
+            : 'منشوراته الأخيرة أقل من المتوسط (') +
+            lift +
+            '%) — جرّب زاوية جديدة أو استبدله',
+          (scored ? 'D7 ' + perf.avgScore + ' | ' : '') + lift + '% | ' + perf.underperformingPosts,
         ),
       );
     }

@@ -189,6 +189,10 @@ export async function recordPostMetricHistory(input: {
 export type BrandPerformanceRow = PerformanceMetricRow & {
   contentItemId: string | null;
   publishedAt: Date;
+  /** Snapshot id (phase 1: stable post key for scoring). */
+  snapshotId?: string;
+  publishTargetId?: string | null;
+  socialPageId?: string;
 };
 
 /**
@@ -213,6 +217,9 @@ export async function loadBrandPerformanceRows(input: {
     orderBy: { publishedAt: 'desc' },
     take: Math.min(5000, Math.max(1, input.limit ?? 2000)),
     select: {
+      id: true,
+      publishTargetId: true,
+      socialPageId: true,
       contentItemId: true,
       publishedAt: true,
       impressions: true,
@@ -244,6 +251,9 @@ export async function loadBrandPerformanceRows(input: {
     const item = r.contentItemId ? itemById.get(r.contentItemId) : undefined;
     const network = r.socialPage?.network ? String(r.socialPage.network).toLowerCase() : null;
     return {
+      snapshotId: r.id,
+      publishTargetId: r.publishTargetId,
+      socialPageId: r.socialPageId,
       contentItemId: r.contentItemId,
       publishedAt: r.publishedAt,
       impressions: r.impressions,

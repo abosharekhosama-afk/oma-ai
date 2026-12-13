@@ -32,6 +32,7 @@ import {
 } from '@oma/domain';
 import { resolveEffectiveCurrentStrategy } from './effective-current';
 import { buildStrategyProposePrompt } from '@oma/ai';
+import { loadStrategyEvidenceText } from './strategy-evidence-pack.service';
 import { loadBrandContext } from '../ai/brand-context.service';
 import { runStructuredGeneration } from '../ai/structured-run';
 import { notificationAllowed } from '@oma/domain';
@@ -2235,7 +2236,10 @@ export class StrategyService {
     }
     const language =
       brand.languages.includes('ar') && !brand.languages.includes('en') ? 'ar' : 'en';
+    // Phase 1: measured evidence (bounded; null when nothing was measured yet).
+    const performanceEvidence = await loadStrategyEvidenceText(tenantId, brandId);
     const prompt = buildStrategyProposePrompt({
+      performanceEvidence,
       language,
       brand,
       organicEnabled: version.organicEnabled,
