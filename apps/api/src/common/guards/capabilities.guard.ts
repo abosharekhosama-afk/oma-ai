@@ -331,6 +331,8 @@ const routeRequirements: Record<string, string[]> = {
   'POST /api/v1/brands/:brandId/ai/hashtags': ['content.create'],
   'GET /api/v1/content/:contentId': ['content.read'],
   'GET /api/v1/content/:contentId/channel-analytics': ['content.read'],
+  'GET /api/v1/content/:contentId/analytics': ['content.read'],
+  'POST /api/v1/content/:contentId/analytics/refresh': ['content.update'],
   'GET /api/v1/content/:contentId/schedule-readiness': ['content.read'],
   'PATCH /api/v1/content/:contentId': ['content.update'],
   'POST /api/v1/content/:contentId/request-approval': ['content.request_approval'],
@@ -726,6 +728,11 @@ export function matchRequirements(method: string, path: string): string[] | null
       /\/api\/v1\/content\/[^/]+\/channel-analytics/,
       '/api/v1/content/:contentId/channel-analytics',
     )
+    .replace(
+      /\/api\/v1\/content\/[^/]+\/analytics\/refresh/,
+      '/api/v1/content/:contentId/analytics/refresh',
+    )
+    .replace(/\/api\/v1\/content\/[^/]+\/analytics/, '/api/v1/content/:contentId/analytics')
     .replace(/\/api\/v1\/content\/[^/]+\/labels/, '/api/v1/content/:contentId/labels')
     .replace(/\/api\/v1\/content\/[^/]+\/visibility/, '/api/v1/content/:contentId/visibility')
     .replace(

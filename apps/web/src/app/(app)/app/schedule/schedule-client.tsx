@@ -3,6 +3,7 @@ import { useReloadOnBrandChange } from '../../../../lib/active-brand';
 import {
   AgendaListOutlined,
   ArrowLeftOutlined,
+  BarChartOutlined,
   CalendarDaysOutlined,
   CheckOutlined,
   CloseOutlined,
@@ -1363,6 +1364,16 @@ export default function SchedulePage() {
                       </li>
                     )}
                   </ul>
+                </section>
+                <section className="oma-plx-listening-panel oma-plx-sched-drawer__section">
+                  <Link
+                    href={'/app/content?item=' + selected.contentId + '&panel=analytics'}
+                    className="oma-plx-sched-drawer__analytics-link"
+                    data-testid="schedule-open-post-analytics"
+                  >
+                    <BarChartOutlined width={16} height={16} aria-hidden />{' '}
+                    {t('content.analytics.title')}
+                  </Link>
                 </section>
                 <section className="oma-plx-listening-panel oma-plx-sched-drawer__section">
                   <p data-testid="demo-schedule-policy">

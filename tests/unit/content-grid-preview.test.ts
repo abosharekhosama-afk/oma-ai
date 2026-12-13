@@ -50,7 +50,7 @@ describe('content grid + preview analytics', () => {
     expect(client).toContain('content-modal-analytics');
     expect(pills).toContain('Apply post template');
     expect(pills).toContain('Add labels');
-    expect(client).toContain('PostChannelAnalytics');
+    expect(client).toContain('PostAnalyticsPanel');
     expect(client).toContain('ContentEmojiPicker');
   });
 

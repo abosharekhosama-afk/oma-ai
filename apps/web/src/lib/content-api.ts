@@ -879,6 +879,114 @@ export async function getContentChannelAnalytics(contentId: string, channel?: st
   return res.data;
 }
 
+export type PostMetricKey =
+  | 'impressions'
+  | 'reach'
+  | 'views'
+  | 'likes'
+  | 'comments'
+  | 'shares'
+  | 'saves'
+  | 'clicks'
+  | 'engagement_rate';
+export type PostMetrics = Record<PostMetricKey, number | null>;
+export type PostAnalyticsStatus =
+  | 'not_published'
+  | 'not_connected'
+  | 'no_external_id'
+  | 'no_data_yet'
+  | 'unsupported'
+  | 'needs_reconnect'
+  | 'fetch_failed'
+  | 'ready';
+export type ComparisonVerdict = 'above' | 'on_par' | 'below' | 'insufficient';
+export type PostAnalyticsRefreshReason =
+  'queued' | 'recent' | 'rate_limited' | 'needs_reconnect' | 'not_trackable';
+
+export type PostAnalyticsTarget = {
+  target_id: string;
+  social_page_id: string;
+  network: string;
+  account_name: string | null;
+  account_status: string | null;
+  publish_state: string;
+  published_at: string | null;
+  external_post_url: string | null;
+  status: PostAnalyticsStatus;
+  metrics: PostMetrics | null;
+  metrics_at: string | null;
+  windows: Record<'H24' | 'D7' | 'D30', { captured_at: string; metrics: PostMetrics } | null>;
+  series: Array<{ at: string; label: 'H24' | 'D7' | 'D30' | 'latest'; metrics: PostMetrics }>;
+  tracking: {
+    insights_status: string | null;
+    insights_error: string | null;
+    next_insights_at: string | null;
+    insights_failures: number;
+    insights_attention: boolean;
+    insights_reconnect: boolean;
+    last_fetched_at: string | null;
+    next_fetch_at: string | null;
+    complete: boolean;
+    refresh_queued: boolean;
+  };
+  refresh: { allowed: boolean; reason: PostAnalyticsRefreshReason | null; retry_at: string | null };
+  comparison: {
+    scope: 'platform_format' | 'platform' | 'none';
+    sample_size: number;
+    content_type: string | null;
+    metrics: Partial<
+      Record<
+        PostMetricKey,
+        {
+          value: number | null;
+          average: number | null;
+          delta_pct: number | null;
+          verdict: ComparisonVerdict;
+        }
+      >
+    >;
+  };
+};
+
+export type PostAnalytics = {
+  content_id: string;
+  brand_id: string;
+  content_type: string | null;
+  published: boolean;
+  published_at: string | null;
+  has_targets: boolean;
+  totals: PostMetrics | null;
+  targets: PostAnalyticsTarget[];
+  generated_at: string;
+};
+
+/** Per-post Analytics & Engagement (post card tab). Reads stored data; never calls a network. */
+export async function getPostAnalytics(contentId: string) {
+  const res = await api<{ data: PostAnalytics }>(`/api/v1/content/${contentId}/analytics`, {
+    cache: 'no-store',
+  });
+  return res.data;
+}
+
+/** Queue an immediate insights fetch (worker queue) for the post, or one platform target. */
+export async function refreshPostAnalytics(contentId: string, targetId?: string) {
+  const res = await api<{
+    data: {
+      queued: string[];
+      skipped: Array<{
+        target_id: string;
+        reason: PostAnalyticsRefreshReason;
+        retry_at: string | null;
+      }>;
+      min_interval_ms: number;
+    };
+  }>(`/api/v1/content/${contentId}/analytics/refresh`, {
+    method: 'POST',
+    body: JSON.stringify(targetId ? { target_id: targetId } : {}),
+  });
+  return res.data;
+}
+
 export async function reactContentComment(contentId: string, commentId: string, emoji: string) {
   const res = await api<{ data: ContentCommentDto }>(
     `/api/v1/content/${contentId}/comments/${commentId}/react`,

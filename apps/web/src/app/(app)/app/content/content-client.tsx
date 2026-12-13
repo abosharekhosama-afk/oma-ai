@@ -121,10 +121,7 @@ import { ComposeMediaToolbar } from '../../../../components/content/compose-medi
 import { ComposeMetaPills } from '../../../../components/content/compose-meta-pills';
 import { ContentEmojiPicker } from '../../../../components/content/content-emoji-picker';
 import { SlotPostGenerator } from '../../../../components/content/slot-post-generator';
-import {
-  PostChannelAnalytics,
-  type ChannelAnalytics,
-} from '../../../../components/content/post-channel-analytics';
+import { PostAnalyticsPanel } from '../../../../components/content/post-analytics-panel';
 import { mediaApi, type MediaAsset } from '../../../../lib/workdrive-api';
 import {
   hasContentViewPref,
@@ -214,7 +211,6 @@ import {
   resolveContentComment,
   reactContentComment,
   contentMediaUrls,
-  getContentChannelAnalytics,
 } from '../../../../lib/content-api';
 import {
   createRequest,
@@ -1669,9 +1665,6 @@ export default function ContentPage() {
   const [detailSidePanel, setDetailSidePanel] = useState<
     'none' | 'activity' | 'feedback' | 'analytics'
   >('none');
-  const [channelAnalytics, setChannelAnalytics] = useState<ChannelAnalytics | null>(null);
-  const [channelAnalyticsLoading, setChannelAnalyticsLoading] = useState(false);
-  const [channelAnalyticsError, setChannelAnalyticsError] = useState<string | null>(null);
   const [approvalEvents, setApprovalEvents] = useState<ApprovalEvent[]>([]);
   const [prodComments, setProdComments] = useState<ContentCommentDto[]>([]);
   const [commentDraft, setCommentDraft] = useState('');
@@ -2021,7 +2014,6 @@ export default function ContentPage() {
     if (!selectedId) {
       setApprovalEvents([]);
       setProdComments([]);
-      setChannelAnalytics(null);
       return;
     }
     let cancelled = false;
@@ -2050,40 +2042,6 @@ export default function ContentPage() {
       controller.abort();
     };
   }, [selectedId, detailRev]);
-
-  useEffect(() => {
-    if (!selectedId) {
-      setChannelAnalytics(null);
-      setChannelAnalyticsError(null);
-      return;
-    }
-    let cancelled = false;
-    const controller = new AbortController();
-    setChannelAnalyticsLoading(true);
-    setChannelAnalyticsError(null);
-    void runWithSignal(controller.signal, () =>
-      getContentChannelAnalytics(selectedId, previewChannel || undefined),
-    )
-      .then((data) => {
-        if (!cancelled) {
-          setChannelAnalytics(data);
-          setChannelAnalyticsError(null);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setChannelAnalytics(null);
-          setChannelAnalyticsError(err instanceof Error ? err.message : 'Analytics unavailable');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setChannelAnalyticsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [selectedId, previewChannel, detailRev]);
 
   useEffect(() => {
     setDetailCampaignMenu(false);
@@ -2922,6 +2880,8 @@ export default function ContentPage() {
     if (!row) return;
     if (selectedId === item) return;
     setSelectedId(row.id);
+    // Deep link from the schedule card: /app/content?item=ID&panel=analytics
+    if (search.get('panel') === 'analytics') setDetailSidePanel('analytics');
     const next = draftFromItem(row, locale);
     setDraft(next);
     setBaseline(next);
@@ -5550,10 +5510,11 @@ export default function ContentPage() {
                   >
                     <MessageOutlined width={16} height={16} aria-hidden />
                   </OmaIconAction>
-                  <OmaIconAction
+                  <button
                     type="button"
-                    className="oma-plan-post__icon-btn"
-                    aria-label={t('nav.analytics')}
+                    className="oma-plan-post__analytics-btn"
+                    aria-label={t('content.analytics.title')}
+                    aria-pressed={detailSidePanel === 'analytics'}
                     data-active={detailSidePanel === 'analytics' ? 'true' : 'false'}
                     data-testid="content-modal-analytics"
                     onClick={() =>
@@ -5561,7 +5522,8 @@ export default function ContentPage() {
                     }
                   >
                     <BarChartOutlined width={16} height={16} aria-hidden />
-                  </OmaIconAction>
+                    <span>{t('content.analytics.title')}</span>
+                  </button>
                   <OmaIconAction
                     type="button"
                     className="oma-plan-post__icon-btn"
@@ -5658,7 +5620,7 @@ export default function ContentPage() {
                           role="menuitem"
                           onClick={() => setDetailSidePanel('analytics')}
                         >
-                          <BarChartOutlined /> {t('nav.analytics')}
+                          <BarChartOutlined /> {t('content.analytics.title')}
                         </button>
                       </li>
                       <li className="oma-plan-post__more-section" aria-hidden>
@@ -6477,7 +6439,7 @@ export default function ContentPage() {
                         {detailSidePanel === 'activity'
                           ? t('nav.activity')
                           : detailSidePanel === 'analytics'
-                            ? t('nav.analytics')
+                            ? t('content.analytics.title')
                             : t('content.feedback')}
                       </strong>
                       <button
@@ -6490,30 +6452,12 @@ export default function ContentPage() {
                       </button>
                     </header>
 
-                    {detailSidePanel === 'analytics' ? (
-                      channelAnalyticsLoading ? (
-                        <p className="oma-muted" style={{ padding: 16 }}>
-                          {isAr ? 'جاري تحميل التحليلات…' : 'Loading analytics…'}
-                        </p>
-                      ) : channelAnalyticsError ? (
-                        <p className="oma-inbox-error" style={{ padding: 16 }} role="alert">
-                          {channelAnalyticsError}
-                        </p>
-                      ) : channelAnalytics ? (
-                        <PostChannelAnalytics
-                          data={channelAnalytics}
-                          locale={locale}
-                          onViewAll={() => {
-                            window.location.href = '/app/analytics';
-                          }}
-                        />
-                      ) : (
-                        <p className="oma-muted" style={{ padding: 16 }}>
-                          {isAr
-                            ? 'لا تحليلات بعد. ستظهر بعد النشر أو عند توفر تعليقات وتفاعلات OMA.'
-                            : 'No analytics yet. Metrics appear after publish or from OMA comments and reactions.'}
-                        </p>
-                      )
+                    {detailSidePanel === 'analytics' && selectedId ? (
+                      <PostAnalyticsPanel
+                        contentId={selectedId}
+                        brandId={selected.brandId}
+                        detailRev={detailRev}
+                      />
                     ) : detailSidePanel === 'activity' ? (
                       <div className="oma-plan-post__activity">
                         <div className="oma-plan-post__workflow-chip" style={{ marginBottom: 12 }}>

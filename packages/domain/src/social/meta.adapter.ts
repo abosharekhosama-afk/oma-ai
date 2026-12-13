@@ -451,6 +451,7 @@ export class MetaAdapter implements SocialProviderAdapter {
         (typeof media?.comments_count === 'number' ? media.comments_count : undefined),
       shares: map.shares ?? map.saved,
       views: map.views ?? map.plays ?? map.impressions,
+      saves: map.saved,
       fetchedAt,
     };
   }

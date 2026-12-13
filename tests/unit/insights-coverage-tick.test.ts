@@ -221,4 +221,34 @@ describe('runInsightsTick (insights coverage)', () => {
     await runInsightsTick({ now: () => now, key, adapterFor: adapter(fetchInsights) });
     expect(lastUpdate('a')).toMatchObject({ insightsStatus: 'complete', nextInsightsAt: null });
   });
+  it('"refresh now" (refresh_requested) fetches even a post whose 30 day tracking is complete', async () => {
+    const published = new Date(now.getTime() - 60 * 24 * H);
+    db.targets = [
+      target('done', {
+        publishedAt: published,
+        lastInsightsAt: new Date(published.getTime() + 30 * 24 * H),
+        nextInsightsAt: now,
+        insightsStatus: 'refresh_requested',
+      }),
+      // same shape without the request is just marked complete, no API call
+      target('plain', {
+        publishedAt: published,
+        lastInsightsAt: new Date(published.getTime() + 30 * 24 * H),
+        nextInsightsAt: now,
+        insightsStatus: 'ok',
+      }),
+    ];
+    const fetchInsights = vi.fn(async () => ({
+      likes: 11,
+      saves: 3,
+      fetchedAt: now.toISOString(),
+    }));
+    const out = await runInsightsTick({ now: () => now, key, adapterFor: adapter(fetchInsights) });
+    expect(fetchInsights).toHaveBeenCalledTimes(1);
+    expect(fetchInsights).toHaveBeenCalledWith(expect.anything(), 'm-done', expect.anything());
+    expect(out.updated).toBe(1);
+    expect(lastUpdate('done')).toMatchObject({ insightsStatus: 'complete', nextInsightsAt: null });
+    expect(JSON.parse(lastUpdate('done').insightsJson).saves).toBe(3);
+    expect(lastUpdate('plain')).toMatchObject({ insightsStatus: 'complete' });
+  });
 });
