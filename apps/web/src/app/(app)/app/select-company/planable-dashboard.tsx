@@ -1,6 +1,5 @@
-﻿'use client';
+'use client';
 import { CardGridShimmer } from '../../../../components/ui/shimmer';
-import { openSettings } from '../../../../lib/settings-dialog';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -13,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { api } from '../../../../lib/api';
+import { createdTenantId, hasNoWorkspace } from '../../../../lib/no-workspace';
 import { announceBrandLogo, setActiveBrandId } from '../../../../lib/active-brand';
 import {
   brandSettingsApi,
@@ -162,6 +162,7 @@ export function PlanableDashboard() {
   const [workspaceQuery, setWorkspaceQuery] = useState('');
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [needWorkspaceOpen, setNeedWorkspaceOpen] = useState(false);
   const [createStep, setCreateStep] = useState<1 | 2 | 3>(1);
   const [timezones] = useState(() =>
     timezoneOptions(Intl.DateTimeFormat().resolvedOptions().timeZone),
@@ -182,6 +183,7 @@ export function PlanableDashboard() {
     'default',
   );
   const createdBrandId = useRef<string | null>(null);
+  const createdTenantRef = useRef<string | null>(null);
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -241,6 +243,7 @@ export function PlanableDashboard() {
         setCompanyMenuOpen(false);
         setWsMenuFor(null);
         setInviteOpen(false);
+        setNeedWorkspaceOpen(false);
         setCreateOpen(false);
         setRenameOpen(false);
       }
@@ -301,6 +304,31 @@ export function PlanableDashboard() {
     );
   }, [others, normalizedWorkspaceQuery]);
   const canCreateWorkspace = memberships.length === 0;
+  /** Signed in, but no workspace yet: billing, settings, team and invites have nothing to act on. */
+  const noWorkspace = hasNoWorkspace(me);
+
+  function needWorkspace() {
+    setCompanyMenuOpen(false);
+    setWsMenuFor(null);
+    setNeedWorkspaceOpen(true);
+  }
+
+  function openInvite() {
+    if (noWorkspace) {
+      needWorkspace();
+      return;
+    }
+    setInviteOpen(true);
+  }
+
+  // `/app/workspaces/new` (and old links) land here with ?create=1 to open the create flow.
+  useEffect(() => {
+    if (!me || !canCreateWorkspace) return;
+    if (new URLSearchParams(window.location.search).get('create') !== '1') return;
+    window.history.replaceState(null, '', window.location.pathname);
+    setCreateOpen(true);
+    setCreateStep(1);
+  }, [me]);
 
   const companyName =
     primary[0]?.tenant_name ??
@@ -358,7 +386,14 @@ export function PlanableDashboard() {
       );
       return;
     }
-    router.push('/app/workspaces/new');
+    // /app/workspaces/new sits behind the membership gate, which bounces a user without a
+    // workspace straight back to this page, so the click used to do nothing. Open the create
+    // flow right here instead.
+    setNeedWorkspaceOpen(false);
+    setCompanyMenuOpen(false);
+    setCreateError(null);
+    setCreateStep(1);
+    setCreateOpen(true);
   }
 
   async function saveRenamedWorkspace(e: FormEvent) {
@@ -392,13 +427,16 @@ export function PlanableDashboard() {
   async function ensureBrand(): Promise<string> {
     if (createdBrandId.current) return createdBrandId.current;
     if (!wsName.trim()) throw new Error(t('companies.name_required'));
-    let tenantId = me?.active_tenant_id;
+    let tenantId = me?.active_tenant_id ?? createdTenantRef.current;
     if (!tenantId) {
-      const created = await api<{ data?: { id: string }; id?: string }>('/api/v1/tenants', {
+      // The API answers `{ tenant: { id } }`. Reading `data.id` here left tenantId empty, and
+      // a retry after a failed brand step then asked for a second workspace.
+      const created = await api<unknown>('/api/v1/tenants', {
         method: 'POST',
         body: JSON.stringify({ name: wsName.trim() }),
       });
-      tenantId = created.data?.id ?? created.id ?? null;
+      tenantId = createdTenantId(created);
+      createdTenantRef.current = tenantId;
       if (tenantId) {
         try {
           await api('/api/v1/tenants/active', {
@@ -507,8 +545,8 @@ export function PlanableDashboard() {
           />
         </div>
         <span className="plx-topbar-spacer" />
-        <NotificationsBell />
-        <UserMenu variant="header" />
+        {me?.active_tenant_id ? <NotificationsBell /> : null}
+        <UserMenu variant="header" onBillingBlocked={noWorkspace ? needWorkspace : undefined} />
       </header>
 
       {loading ? (
@@ -588,6 +626,15 @@ export function PlanableDashboard() {
                       >
                         <CardIcon /> {t('companies.admin_billing')}
                       </button>
+                    ) : noWorkspace ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="plx-menu-item"
+                        onClick={needWorkspace}
+                      >
+                        <CrownIcon /> {t('companies.upgrade')}
+                      </button>
                     ) : (
                       <Link
                         className="plx-menu-item"
@@ -603,6 +650,7 @@ export function PlanableDashboard() {
                       role="menuitem"
                       className="plx-menu-item"
                       onClick={() => {
+                        if (noWorkspace) return needWorkspace();
                         setCompanyMenuOpen(false);
                         router.push('/app/subscription');
                       }}
@@ -615,6 +663,7 @@ export function PlanableDashboard() {
                         role="menuitem"
                         className="plx-menu-item"
                         onClick={() => {
+                          if (noWorkspace) return needWorkspace();
                           setCompanyMenuOpen(false);
                           router.push('/app/billing');
                         }}
@@ -627,36 +676,44 @@ export function PlanableDashboard() {
                       role="menuitem"
                       className="plx-menu-item"
                       onClick={() => {
+                        if (noWorkspace) return needWorkspace();
                         setCompanyMenuOpen(false);
-                        openSettings('workspace');
+                        // This page has no app shell to receive the settings event, so open the
+                        // settings card on the workspace home.
+                        if (me?.active_tenant_id) window.location.assign('/app?settings=workspace');
+                        else setActionError(t('selectCompany.body'));
                       }}
                     >
                       <SettingsIcon /> {t('nav.settings')}
                     </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="plx-menu-item"
-                      onClick={() => {
-                        setCompanyMenuOpen(false);
-                        setRenameValue(companyName);
-                        setRenameOpen(true);
-                      }}
-                      data-testid="company-menu-rename"
-                    >
-                      <PencilIcon /> {t('companies.rename_company')}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="plx-menu-item"
-                      onClick={() => {
-                        setCompanyMenuOpen(false);
-                        router.push('/app/team');
-                      }}
-                    >
-                      <UsersIcon /> {t('nav.team')}
-                    </button>
+                    {noWorkspace ? null : (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="plx-menu-item"
+                          onClick={() => {
+                            setCompanyMenuOpen(false);
+                            setRenameValue(companyName);
+                            setRenameOpen(true);
+                          }}
+                          data-testid="company-menu-rename"
+                        >
+                          <PencilIcon /> {t('companies.rename_company')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="plx-menu-item"
+                          onClick={() => {
+                            setCompanyMenuOpen(false);
+                            router.push('/app/team');
+                          }}
+                        >
+                          <UsersIcon /> {t('nav.team')}
+                        </button>
+                      </>
+                    )}
                     <div className="plx-menu-sep" />
                     <button
                       type="button"
@@ -664,7 +721,7 @@ export function PlanableDashboard() {
                       className="plx-menu-item"
                       onClick={() => {
                         setCompanyMenuOpen(false);
-                        setInviteOpen(true);
+                        openInvite();
                       }}
                     >
                       <UserPlusIcon /> {t('companies.invite_users')}
@@ -688,14 +745,14 @@ export function PlanableDashboard() {
                 <button
                   type="button"
                   className="plx-upgrade-pill"
-                  onClick={() => router.push('/app/billing')}
+                  onClick={() => (noWorkspace ? needWorkspace() : router.push('/app/billing'))}
                   data-testid="workspace-upgrade"
                 >
                   <SparkleIcon width={15} height={15} />
                   {t('companies.upgrade')}
                 </button>
               )}
-              <button type="button" className="plx-ghost-pill" onClick={() => setInviteOpen(true)}>
+              <button type="button" className="plx-ghost-pill" onClick={openInvite}>
                 <UserPlusIcon width={16} height={16} />
                 {t('companies.invite_users')}
               </button>
@@ -839,6 +896,45 @@ export function PlanableDashboard() {
       )}
 
       <TeamInviteDialog open={inviteOpen} onClose={() => setInviteOpen(false)} />
+
+      {needWorkspaceOpen ? (
+        <div
+          className="plx-modal-backdrop"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setNeedWorkspaceOpen(false)}
+          data-testid="need-workspace-modal"
+        >
+          <div
+            className="plx-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="plx-need-ws-title"
+          >
+            <button
+              type="button"
+              className="plx-modal-x"
+              aria-label={t('brand.evidence.close')}
+              onClick={() => setNeedWorkspaceOpen(false)}
+            >
+              <CloseIcon />
+            </button>
+            <h2 className="plx-modal-title-center" id="plx-need-ws-title">
+              {t('noWorkspace.title')}
+            </h2>
+            <p className="plx-muted" style={{ textAlign: 'center' }}>
+              {t('noWorkspace.body')}
+            </p>
+            <button
+              type="button"
+              className="plx-btn plx-btn--dark plx-btn--block"
+              onClick={openCreate}
+              data-testid="need-workspace-create"
+            >
+              {t('noWorkspace.create')}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {renameOpen ? (
         <div

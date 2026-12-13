@@ -4205,5 +4205,8 @@
   "errors.verification_hourly_limit": "طلبت رموزًا كثيرة. حاول مجددًا بعد نحو ساعة.",
   "errors.email_not_verified": "تحقّق من بريدك الإلكتروني للمتابعة.",
   "errors.email_already_verified": "تم التحقق من هذا البريد بالفعل.",
-  "errors.password_too_short": "يجب ألا تقل كلمة المرور عن 12 حرفًا."
+  "errors.password_too_short": "يجب ألا تقل كلمة المرور عن 12 حرفًا.",
+  "noWorkspace.title": "أنشئ مساحة عمل أولاً",
+  "noWorkspace.body": "الفوترة والخطط والإعدادات والفريق والدعوات تتبع لمساحة عمل. أنشئ مساحة العمل الخاصة بك لتفعيلها.",
+  "noWorkspace.create": "إنشاء مساحة عمل"
 }
