@@ -47,6 +47,7 @@ const routeRequirements: Record<string, string[]> = {
   'PATCH /api/v1/workspace/holiday-calendars': ['content.update'],
   'GET /api/v1/workspace/storage': ['tenant.manage'],
   'PATCH /api/v1/workspace/storage': ['tenant.manage'],
+  'PATCH /api/v1/workspace/storage/scan-product-images': ['tenant.manage'],
   'GET /api/v1/workspace/storage/backup': ['tenant.manage'],
   'POST /api/v1/workspace/storage/backup/backfill': ['tenant.manage'],
   'POST /api/v1/workspace/storage/backup/retry-failed': ['tenant.manage'],

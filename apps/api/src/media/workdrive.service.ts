@@ -9,6 +9,7 @@ import {
   encryptToken,
   ensurePlatformScopedKey,
   isWorkDriveKey,
+  maxProductMediaDownloadsFromEnv,
   newId,
   REQUIRED_SCOPES,
   revokePlatformKeyForTenant,
@@ -423,8 +424,59 @@ export class WorkDriveService {
         backup_available: true,
         can_upload: await this.canUpload(tenantId),
         last_quota_reconcile: await this.lastQuotaReconcile(),
+        store_scan_product_images: await this.storeScanProductImages(tenantId),
+        max_scan_product_media: maxProductMediaDownloadsFromEnv(),
       },
     };
+  }
+
+  /** Workspace "store product images when scanning" (default false = keep only image links). */
+  private async storeScanProductImages(tenantId: string) {
+    try {
+      const row = await getPrisma().workspaceStorageSetting.findUnique({
+        where: { tenantId },
+        select: { storeScanProductImages: true },
+      });
+      return row?.storeScanProductImages === true;
+    } catch {
+      // Column missing (migration not applied yet): report the safe default.
+      return false;
+    }
+  }
+
+  async setStoreScanProductImages(
+    tenantId: string,
+    userId: string,
+    body: unknown,
+    correlationId?: string,
+  ) {
+    const raw = (body ?? {}) as Record<string, unknown>;
+    const value = raw.store_scan_product_images;
+    if (typeof value !== 'boolean') {
+      throw new DomainError(
+        'VALIDATION_FAILED',
+        'store_scan_product_images must be a boolean',
+        400,
+        'errors.validation_failed',
+      );
+    }
+    const prev = await this.storeScanProductImages(tenantId);
+    await getPrisma().workspaceStorageSetting.upsert({
+      where: { tenantId },
+      create: { tenantId, storeScanProductImages: value },
+      update: { storeScanProductImages: value },
+    });
+    await this.audit.write({
+      actorUserId: userId,
+      tenantId,
+      action: 'storage.scan_product_images_changed',
+      targetType: 'WorkspaceStorageSetting',
+      targetId: tenantId,
+      beforeRef: String(prev),
+      afterRef: String(value),
+      correlationId,
+    });
+    return this.storageStatus(tenantId);
   }
 
   private async lastQuotaReconcile() {

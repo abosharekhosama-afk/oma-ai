@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { getPrisma, tenantWhere } from '@oma/db';
-import { DomainError, type CatalogGenerateKind, type CatalogOffering } from '@oma/domain';
+import {
+  DomainError,
+  remoteMediaMime,
+  safeRemoteMediaUrl,
+  type CatalogGenerateKind,
+  type CatalogOffering,
+} from '@oma/domain';
 import { mediaViewUrl } from '../media/media.service';
 import { generateCatalogProductCreative } from './catalog-generate';
 import { enqueueCatalogGenerate, enqueueCatalogReimport } from './enqueue-catalog';
@@ -11,8 +17,28 @@ function mapCatalogMedia(row: {
   reviewStatus: string;
   sourceUrl: string | null;
   sortOrder: number;
-  mediaAsset: { id: string; mime: string; name: string; status: string };
+  mediaAssetId?: string | null;
+  mediaAsset: { id: string; mime: string; name: string; status: string } | null;
 }) {
+  if (!row.mediaAsset) {
+    // Link-only scan media: show the store's image URL directly (nothing stored).
+    const remote = safeRemoteMediaUrl(row.sourceUrl);
+    const mime = remoteMediaMime(row.sourceUrl, row.role);
+    return {
+      id: row.id,
+      role: row.role,
+      review_status: row.reviewStatus,
+      source_url: row.sourceUrl,
+      sort_order: row.sortOrder,
+      mime,
+      name: '',
+      status: remote ? 'READY' : 'MISSING',
+      view_url: remote ?? '',
+      stream_url: remote && mime.startsWith('video/') ? remote : null,
+      stored: false,
+      media_asset_id: null,
+    };
+  }
   return {
     id: row.id,
     role: row.role,
@@ -26,6 +52,8 @@ function mapCatalogMedia(row: {
     stream_url: row.mediaAsset.mime.startsWith('video/')
       ? `/api/v1/media/${row.mediaAsset.id}/stream`
       : null,
+    stored: true,
+    media_asset_id: row.mediaAsset.id,
   };
 }
 

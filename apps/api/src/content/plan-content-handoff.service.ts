@@ -23,12 +23,17 @@ export function planProductContentFields(draft: PlanWorkRequestDraft) {
   const product = draft.product ?? null;
   const mediaAssetIds = [...new Set(product?.media_asset_ids ?? [])].slice(0, 10);
   const preview = mediaAssetIds[0] ?? null;
+  // Link-only product images: no stored asset, so the post preview points at the store URL.
+  const remote =
+    !preview && product?.preview_media_url && /^https:\/\//i.test(product.preview_media_url)
+      ? product.preview_media_url
+      : null;
   return {
     brandProductId: product?.brand_product_id ?? null,
     discoveredProductId: product?.discovered_product_id ?? null,
     mediaAssetIds,
     previewAssetId: preview,
-    previewAssetUrl: preview ? mediaViewUrl(preview) : null,
+    previewAssetUrl: preview ? mediaViewUrl(preview) : remote,
   };
 }
 

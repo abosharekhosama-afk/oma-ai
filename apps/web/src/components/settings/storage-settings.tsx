@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from 'antd';
+import { Button, Modal, Switch } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { getApiError } from '../../lib/brand-api';
 import {
@@ -41,6 +41,8 @@ export function StorageSettings({
   const [migrateBusy, setMigrateBusy] = useState<'start' | 'cancel' | null>(null);
   const [deleteSource, setDeleteSource] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [scanImagesConfirm, setScanImagesConfirm] = useState<'on' | 'off' | null>(null);
+  const [scanImagesBusy, setScanImagesBusy] = useState(false);
 
   const load = useCallback(() => {
     workDriveApi
@@ -385,6 +387,80 @@ export function StorageSettings({
           </div>
         </section>
       ) : null}
+
+      <section className="oma-bs-card" data-testid="storage-scan-images">
+        <p className="oma-bs-label" id="storage-scan-images-label">
+          {t('storage.scanImages.title')}
+        </p>
+        <div className="oma-bs-actions" style={{ alignItems: 'center', gap: 12 }}>
+          <Switch
+            checked={storage.store_scan_product_images === true}
+            disabled={scanImagesBusy}
+            aria-labelledby="storage-scan-images-label"
+            data-testid="storage-scan-images-toggle"
+            onChange={(next) => setScanImagesConfirm(next ? 'on' : 'off')}
+          />
+          <span className="oma-bs-hint" data-testid="storage-scan-images-state">
+            {storage.store_scan_product_images === true
+              ? t('storage.scanImages.stateOn')
+              : t('storage.scanImages.stateOff')}
+          </span>
+        </div>
+        <p className="oma-bs-hint">{t('storage.scanImages.desc')}</p>
+      </section>
+
+      <Modal
+        open={scanImagesConfirm !== null}
+        title={
+          scanImagesConfirm === 'off'
+            ? t('storage.scanImages.confirmOffTitle')
+            : t('storage.scanImages.confirmOnTitle')
+        }
+        okText={
+          scanImagesConfirm === 'off'
+            ? t('storage.scanImages.confirmOffOk')
+            : t('storage.scanImages.confirmOnOk')
+        }
+        cancelText={t('common.cancel')}
+        okButtonProps={{ loading: scanImagesBusy }}
+        onCancel={() => setScanImagesConfirm(null)}
+        onOk={async () => {
+          if (!scanImagesConfirm) return;
+          const next = scanImagesConfirm === 'on';
+          setScanImagesBusy(true);
+          setNotice(null);
+          try {
+            const r = await workDriveApi.setStoreScanProductImages(next);
+            setStorage(r.data);
+            setScanImagesConfirm(null);
+            setNotice({
+              kind: 'success',
+              text: next ? t('storage.scanImages.savedOn') : t('storage.scanImages.savedOff'),
+            });
+          } catch (e) {
+            setNotice({ kind: 'error', text: getApiError(e).message });
+          } finally {
+            setScanImagesBusy(false);
+          }
+        }}
+      >
+        <div data-testid="storage-scan-images-confirm">
+          {scanImagesConfirm === 'off' ? (
+            <p>{t('storage.scanImages.confirmOffBody')}</p>
+          ) : (
+            <ul style={{ paddingInlineStart: 20, margin: 0 }}>
+              <li>
+                {t('storage.scanImages.confirmOnQuota').replace(
+                  '{max}',
+                  String(storage.max_scan_product_media ?? 4),
+                )}
+              </li>
+              <li>{t('storage.scanImages.confirmOnPlans')}</li>
+              <li>{t('storage.scanImages.confirmOnLinks')}</li>
+            </ul>
+          )}
+        </div>
+      </Modal>
 
       <WorkDriveSettings t={t} locale={locale} canManage={canManage} onChanged={load} />
     </div>

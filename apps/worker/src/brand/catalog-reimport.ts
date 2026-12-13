@@ -281,7 +281,7 @@ export async function reimportCatalogMediaForScan(input: {
       productName: match!.name,
       media: match!.media ?? [],
     });
-    result.imported += synced.imported;
+    result.imported += synced.imported + synced.linked;
     result.mediaRemoved += synced.removed;
     result.skipped += synced.skipped;
   }
@@ -321,7 +321,7 @@ export async function reimportCatalogMediaForScan(input: {
         productName: product.name,
         media: product.media,
       });
-      result.imported += synced.imported;
+      result.imported += synced.imported + synced.linked;
       result.skipped += synced.skipped;
     }
   }

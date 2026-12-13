@@ -43,6 +43,7 @@ import {
   loadWeeklyPicksForPlan,
   markProductsFeatured,
   productMediaAssetIds,
+  remotePreviewUrl,
 } from '../catalog/weekly-picks.service';
 
 function parseJson<T>(raw: string | null | undefined, fallback: T): T {
@@ -308,7 +309,13 @@ export class StrategyPlanRequestsService {
       if (!snap) continue;
       if (!ref.brand_product_id) ref.brand_product_id = ids.get(snap) ?? null;
       if (!ref.media_asset_ids?.length) {
-        ref.media_asset_ids = (media.get(snap) ?? []).map((m) => m.mediaAssetId);
+        const refs = media.get(snap) ?? [];
+        ref.media_asset_ids = refs
+          .map((m) => m.mediaAssetId)
+          .filter((x): x is string => Boolean(x));
+        if (!ref.media_asset_ids.length && !ref.preview_media_url) {
+          ref.preview_media_url = remotePreviewUrl(refs);
+        }
       }
     }
   }

@@ -40,6 +40,8 @@ export type PlanProductRef = {
   media_asset_ids?: string[];
   /** True when the product came from this week's picks. */
   weekly_pick?: boolean;
+  /** Remote product image used as the post preview when the product has no stored media. */
+  preview_media_url?: string | null;
 };
 
 /** A "product of the week" handed to the plan builder (see weekly-product-picks). */
@@ -51,6 +53,7 @@ export type PlanWeeklyPickInput = {
   category?: string | null;
   price?: string | null;
   media_asset_ids?: string[];
+  preview_media_url?: string | null;
 };
 
 type CatalogProductLine = { item: CatalogOffering; pick: PlanWeeklyPickInput | null };
@@ -102,6 +105,7 @@ function productRef(line: CatalogProductLine): PlanProductRef | null {
     brand_product_id: line.pick?.brand_product_id ?? null,
     discovered_product_id: discovered,
     media_asset_ids: line.pick?.media_asset_ids ?? [],
+    preview_media_url: line.pick?.preview_media_url ?? line.item.primary_media_view_url ?? null,
     weekly_pick: Boolean(line.pick),
   };
 }

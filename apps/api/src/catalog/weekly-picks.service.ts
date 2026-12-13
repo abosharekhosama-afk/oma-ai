@@ -18,6 +18,7 @@ import {
   type WeeklyPickCandidate,
   type WeeklyPickReason,
 } from '@oma/domain';
+import { remoteMediaMime, safeRemoteMediaUrl } from '@oma/domain';
 import { mediaViewUrl } from '../media/media.service';
 import { billingService } from '../billing/billing.service';
 import type { AuditService } from '../audit/audit.service';
@@ -255,8 +256,8 @@ export async function productMediaAssetIds(
   tenantId: string,
   discoveredProductIds: string[],
   perProduct = 4,
-): Promise<Map<string, Array<{ mediaAssetId: string; mime: string }>>> {
-  const out = new Map<string, Array<{ mediaAssetId: string; mime: string }>>();
+): Promise<Map<string, ProductMediaRef[]>> {
+  const out = new Map<string, ProductMediaRef[]>();
   if (!discoveredProductIds.length) return out;
   const rows = await getPrisma().catalogProductMedia.findMany({
     where: { tenantId, discoveredProductId: { in: discoveredProductIds }, ...USABLE_MEDIA },
@@ -265,6 +266,7 @@ export async function productMediaAssetIds(
       discoveredProductId: true,
       mediaAssetId: true,
       role: true,
+      sourceUrl: true,
       mediaAsset: { select: { mime: true, status: true } },
     },
   });
@@ -277,11 +279,22 @@ export async function productMediaAssetIds(
   for (const [id, list] of grouped) {
     const sorted = [...list].sort((a, b) => rolePriority(a.role) - rolePriority(b.role));
     const seen = new Set<string>();
-    const picked: Array<{ mediaAssetId: string; mime: string }> = [];
+    const picked: ProductMediaRef[] = [];
     for (const row of sorted) {
-      if (seen.has(row.mediaAssetId)) continue;
-      seen.add(row.mediaAssetId);
-      picked.push({ mediaAssetId: row.mediaAssetId, mime: row.mediaAsset.mime });
+      const remote = row.mediaAssetId ? null : safeRemoteMediaUrl(row.sourceUrl);
+      if (!row.mediaAssetId && !remote) continue;
+      const key = row.mediaAssetId ?? `url:${remote}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      picked.push(
+        row.mediaAssetId
+          ? {
+              mediaAssetId: row.mediaAssetId,
+              mime: row.mediaAsset?.mime ?? 'image/jpeg',
+              url: mediaViewUrl(row.mediaAssetId),
+            }
+          : { mediaAssetId: null, mime: remoteMediaMime(remote, row.role), url: remote! },
+      );
       if (picked.length >= perProduct) break;
     }
     out.set(id, picked);
@@ -289,10 +302,19 @@ export async function productMediaAssetIds(
   return out;
 }
 
+/** A displayable product media: a stored asset, or a link-only remote URL (mediaAssetId null). */
+/** First link-only image URL of a product that has no stored image asset. */
+export function remotePreviewUrl(media: ProductMediaRef[]): string | null {
+  if (media.some((m) => m.mediaAssetId)) return null;
+  return media.find((m) => m.mime.startsWith('image/'))?.url ?? null;
+}
+
+export type ProductMediaRef = { mediaAssetId: string | null; mime: string; url: string };
+
 function productView(
   snapshot: Snapshot | null,
   fallbackName: string,
-  media: Array<{ mediaAssetId: string; mime: string }>,
+  media: ProductMediaRef[],
   mediaCount: number,
 ) {
   const thumb = media.find((m) => m.mime.startsWith('image/')) ?? null;
@@ -308,7 +330,7 @@ function productView(
     stock: stockState(snapshot?.availability),
     source_url: snapshot?.sourceUrl ?? null,
     media_count: mediaCount,
-    thumbnail_url: thumb ? mediaViewUrl(thumb.mediaAssetId) : null,
+    thumbnail_url: thumb ? thumb.url : null,
   };
 }
 
@@ -669,6 +691,8 @@ export type PlanWeeklyPick = {
   category: string | null;
   price: string | null;
   media_asset_ids: string[];
+  /** Remote product image URL when the product only has link-only scan media (no stored asset). */
+  preview_media_url?: string | null;
 };
 
 /**
@@ -713,7 +737,12 @@ export async function loadWeeklyPicksForPlan(
       description: snap?.description ?? null,
       category: snap?.category ?? null,
       price,
-      media_asset_ids: snapshotId ? (media.get(snapshotId) ?? []).map((m) => m.mediaAssetId) : [],
+      media_asset_ids: snapshotId
+        ? (media.get(snapshotId) ?? [])
+            .map((m) => m.mediaAssetId)
+            .filter((x): x is string => Boolean(x))
+        : [],
+      preview_media_url: snapshotId ? remotePreviewUrl(media.get(snapshotId) ?? []) : null,
     };
   });
 }
