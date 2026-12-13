@@ -213,6 +213,7 @@ export class LinkedInAdapter implements SocialProviderAdapter {
           out.views = n('impressionCount');
           out.reach = n('uniqueImpressionsCount');
           out.shares = n('shareCount');
+          out.clicks = n('clickCount');
           out.likes = Math.max(out.likes ?? 0, n('likeCount') ?? 0);
           out.comments = Math.max(out.comments ?? 0, n('commentCount') ?? 0);
         }

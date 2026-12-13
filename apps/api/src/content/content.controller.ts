@@ -18,6 +18,7 @@ import { CapabilitiesGuard } from '../common/guards/capabilities.guard';
 import { DomainError } from '@oma/domain';
 import { contentService } from '../container';
 import { resolveBrandAccess } from '../brand/brand-access';
+import { loadPostAnalytics, queuePostInsightsRefresh } from './post-analytics';
 
 @Controller()
 @UseGuards(AuthGuard, CapabilitiesGuard)
@@ -160,6 +161,32 @@ export class ContentController {
     this.requireTenant(req);
     const shouldRefresh = refresh === '1' || refresh === 'true';
     return contentService.channelAnalytics(req.oma!.tenantId!, contentId, channel, shouldRefresh);
+  }
+
+  /** Per-post Analytics & Engagement (post card tab): per-target metrics, history, comparison. */
+  @Get('api/v1/content/:contentId/analytics')
+  async postAnalytics(@Req() req: Request, @Param('contentId') contentId: string) {
+    this.requireTenant(req);
+    const data = await loadPostAnalytics(req.oma!.tenantId!, contentId, {
+      isClientAudience: (brandId) => this.isClientAudience(req, brandId),
+    });
+    return { data };
+  }
+
+  /** Queue an immediate insights fetch (worker insights queue) for this post's targets. */
+  @Post('api/v1/content/:contentId/analytics/refresh')
+  @UseGuards(CsrfGuard)
+  async refreshPostAnalytics(
+    @Req() req: Request,
+    @Param('contentId') contentId: string,
+    @Body() body: { target_id?: unknown } | undefined,
+  ) {
+    this.requireTenant(req);
+    const targetId = typeof body?.target_id === 'string' && body.target_id ? body.target_id : null;
+    const result = await queuePostInsightsRefresh(req.oma!.tenantId!, req.oma!.userId!, contentId, {
+      targetId,
+    });
+    return { data: result };
   }
 
   @Get('api/v1/content/:contentId')

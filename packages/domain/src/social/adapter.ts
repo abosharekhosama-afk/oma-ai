@@ -70,6 +70,10 @@ export type PostInsights = {
   comments?: number;
   shares?: number;
   views?: number;
+  /** Saves / bookmarks (Instagram). Reported separately from shares. */
+  saves?: number;
+  /** Link / post clicks when the network reports them (LinkedIn). */
+  clicks?: number;
   fetchedAt: string;
 };
 

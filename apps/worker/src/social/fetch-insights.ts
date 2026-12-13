@@ -149,18 +149,21 @@ export async function runInsightsTick(deps: Deps = {}): Promise<InsightsTickResu
       continue;
     }
 
+    // A user pressed "refresh now" on the post card: fetch even if every schedule point is covered.
+    const forced = target.insightsStatus === 'refresh_requested';
+
     // Not enrolled yet and the first point is in the future: just enroll (no API call).
     const due = nextInsightsFetchAt({
       publishedAt,
       lastFetchedAt: target.lastInsightsAt,
       contentType,
     });
-    if (!target.insightsStatus && due && due.getTime() > now.getTime()) {
+    if (!forced && !target.insightsStatus && due && due.getTime() > now.getTime()) {
       await save(target.id, { insightsStatus: 'scheduled', nextInsightsAt: due });
       out.enrolled++;
       continue;
     }
-    if (!due && target.lastInsightsAt) {
+    if (!forced && !due && target.lastInsightsAt) {
       await save(target.id, { insightsStatus: 'complete', nextInsightsAt: null });
       out.skipped++;
       continue;

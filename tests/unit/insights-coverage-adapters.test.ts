@@ -57,13 +57,21 @@ describe('insights adapters surface account-level errors', () => {
             data: [
               { name: 'views', values: [{ value: 300 }] },
               { name: 'reach', values: [{ value: 200 }] },
+              { name: 'saved', values: [{ value: 7 }] },
             ],
           }),
       ],
       [/\/m1\?/, () => json({ like_count: 12, comments_count: 3 })],
     ]);
     const res = await new MetaAdapter('instagram', {}, ok.fn).fetchInsights(pg, 'm1');
-    expect(res).toMatchObject({ views: 300, reach: 200, impressions: 300, likes: 12, comments: 3 });
+    expect(res).toMatchObject({
+      views: 300,
+      reach: 200,
+      impressions: 300,
+      likes: 12,
+      comments: 3,
+      saves: 7,
+    });
   });
 
   it('Instagram stories use the story metric set and skip like_count', async () => {
@@ -125,6 +133,7 @@ describe('insights adapters surface account-level errors', () => {
                   impressionCount: 900,
                   uniqueImpressionsCount: 700,
                   shareCount: 2,
+                  clickCount: 15,
                   likeCount: 4,
                   commentCount: 1,
                 },
@@ -137,7 +146,14 @@ describe('insights adapters surface account-level errors', () => {
       { ...pg, externalId: 'urn:li:organization:42' },
       'urn:li:share:7',
     );
-    expect(res).toMatchObject({ impressions: 900, reach: 700, shares: 2, likes: 4, comments: 1 });
+    expect(res).toMatchObject({
+      impressions: 900,
+      reach: 700,
+      shares: 2,
+      clicks: 15,
+      likes: 4,
+      comments: 1,
+    });
   });
 });
 

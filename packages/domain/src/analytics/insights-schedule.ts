@@ -75,7 +75,9 @@ export type InsightsFetchStatus =
   /** The network has no per-post insights API. */
   | 'unsupported'
   /** Published without a stored platform post id, so nothing can be fetched. */
-  | 'no_external_id';
+  | 'no_external_id'
+  /** A user asked for an immediate fetch (post card "refresh now"); the next tick fetches it. */
+  | 'refresh_requested';
 
 export const INSIGHTS_FETCH_STATUSES: readonly InsightsFetchStatus[] = [
   'scheduled',
@@ -88,6 +90,7 @@ export const INSIGHTS_FETCH_STATUSES: readonly InsightsFetchStatus[] = [
   'permission',
   'unsupported',
   'no_external_id',
+  'refresh_requested',
 ];
 
 /** Statuses the user should act on or know about (shown as a warning). */
