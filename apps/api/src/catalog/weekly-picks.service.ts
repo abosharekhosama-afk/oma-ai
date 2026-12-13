@@ -1,5 +1,4 @@
 import {
-  USABLE_PRODUCT_MEDIA,
   WEEKLY_PICK_SNAPSHOT_SELECT,
   ensureBrandProductsForLatestScan,
   generateWeeklyPicksForBrand,
@@ -11,7 +10,12 @@ import {
   tenantWhere,
   weeklyPickReasonsJson,
   type WeeklyPickSnapshot,
+  productMediaAssetIds,
+  remotePreviewUrl,
+  type ProductMediaRef,
 } from '@oma/db';
+
+export { productMediaAssetIds, remotePreviewUrl, type ProductMediaRef } from '@oma/db';
 import {
   DomainError,
   clampWeeklyPickCount,
@@ -27,7 +31,6 @@ import {
   stockState,
   weekStartUtc,
 } from '@oma/domain';
-import { mediaViewUrl } from '../media/media.service';
 import { billingService } from '../billing/billing.service';
 import type { AuditService } from '../audit/audit.service';
 
@@ -37,7 +40,6 @@ export type WeeklyPickAction = 'pin' | 'unpin' | 'swap' | 'dismiss' | 'restore';
 
 type Snapshot = WeeklyPickSnapshot;
 const SNAPSHOT_SELECT = WEEKLY_PICK_SNAPSHOT_SELECT;
-const USABLE_MEDIA = USABLE_PRODUCT_MEDIA;
 const loadCandidates = loadWeeklyPickCandidates;
 export { ensureBrandProductsForLatestScan, recentMarketTrendTopics };
 
@@ -53,49 +55,10 @@ async function assertBrand(tenantId: string, brandId: string) {
   if (!brand) throw new DomainError('NOT_FOUND', 'Brand not found', 404, 'errors.not_found');
 }
 
-/** Ordered usable media asset ids per snapshot (thumbnail/primary first). */
-export async function productMediaAssetIds(
-  tenantId: string,
-  discoveredProductIds: string[],
-  perProduct = 4,
-): Promise<Map<string, Array<{ mediaAssetId: string; mime: string }>>> {
-  const out = new Map<string, Array<{ mediaAssetId: string; mime: string }>>();
-  if (!discoveredProductIds.length) return out;
-  const rows = await getPrisma().catalogProductMedia.findMany({
-    where: { tenantId, discoveredProductId: { in: discoveredProductIds }, ...USABLE_MEDIA },
-    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-    select: {
-      discoveredProductId: true,
-      mediaAssetId: true,
-      role: true,
-      mediaAsset: { select: { mime: true, status: true } },
-    },
-  });
-  const rolePriority = (role: string) =>
-    role === 'SCAN_THUMBNAIL' ? 0 : role.endsWith('IMAGE') ? 1 : 2;
-  const grouped = new Map<string, typeof rows>();
-  for (const row of rows) {
-    grouped.set(row.discoveredProductId, [...(grouped.get(row.discoveredProductId) ?? []), row]);
-  }
-  for (const [id, list] of grouped) {
-    const sorted = [...list].sort((a, b) => rolePriority(a.role) - rolePriority(b.role));
-    const seen = new Set<string>();
-    const picked: Array<{ mediaAssetId: string; mime: string }> = [];
-    for (const row of sorted) {
-      if (seen.has(row.mediaAssetId)) continue;
-      seen.add(row.mediaAssetId);
-      picked.push({ mediaAssetId: row.mediaAssetId, mime: row.mediaAsset.mime });
-      if (picked.length >= perProduct) break;
-    }
-    out.set(id, picked);
-  }
-  return out;
-}
-
 function productView(
   snapshot: Snapshot | null,
   fallbackName: string,
-  media: Array<{ mediaAssetId: string; mime: string }>,
+  media: ProductMediaRef[],
   mediaCount: number,
 ) {
   const thumb = media.find((m) => m.mime.startsWith('image/')) ?? null;
@@ -111,7 +74,7 @@ function productView(
     stock: stockState(snapshot?.availability),
     source_url: snapshot?.sourceUrl ?? null,
     media_count: mediaCount,
-    thumbnail_url: thumb ? mediaViewUrl(thumb.mediaAssetId) : null,
+    thumbnail_url: thumb ? thumb.url : null,
   };
 }
 
@@ -433,6 +396,8 @@ export type PlanWeeklyPick = {
   category: string | null;
   price: string | null;
   media_asset_ids: string[];
+  /** Remote product image URL when the product only has link-only scan media (no stored asset). */
+  preview_media_url?: string | null;
   recommended_format: string | null;
 };
 
@@ -478,7 +443,12 @@ export async function loadWeeklyPicksForPlan(
       description: snap?.description ?? null,
       category: snap?.category ?? null,
       price,
-      media_asset_ids: snapshotId ? (media.get(snapshotId) ?? []).map((m) => m.mediaAssetId) : [],
+      media_asset_ids: snapshotId
+        ? (media.get(snapshotId) ?? [])
+            .map((m) => m.mediaAssetId)
+            .filter((x): x is string => Boolean(x))
+        : [],
+      preview_media_url: snapshotId ? remotePreviewUrl(media.get(snapshotId) ?? []) : null,
       recommended_format: normalizeContentFormat(row.recommendedFormat),
     };
   });

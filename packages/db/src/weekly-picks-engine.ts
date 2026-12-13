@@ -1,6 +1,8 @@
 import {
   extractTrendTopics,
   newId,
+  remoteMediaMime,
+  safeRemoteMediaUrl,
   productPerformanceSummaries,
   selectWeeklyPicks,
   storeTrendSignalsFromAttributes,
@@ -370,3 +372,70 @@ export async function generateWeeklyPicksForBrand(input: {
 export function weeklyPickReasonsJson(reasons: WeeklyPickReason[]): Prisma.InputJsonValue {
   return reasons as unknown as Prisma.InputJsonValue;
 }
+
+/** Stable media view URL (same as the API's mediaViewUrl). */
+const mediaViewUrl = (id: string) => `/api/v1/media/${id}/view`;
+
+/**
+ * Ordered usable media per snapshot (thumbnail/primary first). Stored assets resolve to their
+ * media view URL; link-only scan media (mediaAssetId null) falls back to the store's remote
+ * https image URL so weekly picks still show a thumbnail.
+ */
+export async function productMediaAssetIds(
+  tenantId: string,
+  discoveredProductIds: string[],
+  perProduct = 4,
+): Promise<Map<string, ProductMediaRef[]>> {
+  const out = new Map<string, ProductMediaRef[]>();
+  if (!discoveredProductIds.length) return out;
+  const rows = await getPrisma().catalogProductMedia.findMany({
+    where: { tenantId, discoveredProductId: { in: discoveredProductIds }, ...USABLE_PRODUCT_MEDIA },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    select: {
+      discoveredProductId: true,
+      mediaAssetId: true,
+      role: true,
+      sourceUrl: true,
+      mediaAsset: { select: { mime: true, status: true } },
+    },
+  });
+  const rolePriority = (role: string) =>
+    role === 'SCAN_THUMBNAIL' ? 0 : role.endsWith('IMAGE') ? 1 : 2;
+  const grouped = new Map<string, typeof rows>();
+  for (const row of rows) {
+    grouped.set(row.discoveredProductId, [...(grouped.get(row.discoveredProductId) ?? []), row]);
+  }
+  for (const [id, list] of grouped) {
+    const sorted = [...list].sort((a, b) => rolePriority(a.role) - rolePriority(b.role));
+    const seen = new Set<string>();
+    const picked: ProductMediaRef[] = [];
+    for (const row of sorted) {
+      const remote = row.mediaAssetId ? null : safeRemoteMediaUrl(row.sourceUrl);
+      if (!row.mediaAssetId && !remote) continue;
+      const key = row.mediaAssetId ?? `url:${remote}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      picked.push(
+        row.mediaAssetId
+          ? {
+              mediaAssetId: row.mediaAssetId,
+              mime: row.mediaAsset?.mime ?? 'image/jpeg',
+              url: mediaViewUrl(row.mediaAssetId),
+            }
+          : { mediaAssetId: null, mime: remoteMediaMime(remote, row.role), url: remote! },
+      );
+      if (picked.length >= perProduct) break;
+    }
+    out.set(id, picked);
+  }
+  return out;
+}
+
+/** A displayable product media: a stored asset, or a link-only remote URL (mediaAssetId null). */
+/** First link-only image URL of a product that has no stored image asset. */
+export function remotePreviewUrl(media: ProductMediaRef[]): string | null {
+  if (media.some((m) => m.mediaAssetId)) return null;
+  return media.find((m) => m.mime.startsWith('image/'))?.url ?? null;
+}
+
+export type ProductMediaRef = { mediaAssetId: string | null; mime: string; url: string };

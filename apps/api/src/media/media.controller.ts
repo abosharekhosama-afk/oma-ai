@@ -51,6 +51,13 @@ export class WorkDriveController {
     return workDriveService.setStorageMode(c.tenantId, c.userId, body, c.correlationId);
   }
 
+  @Patch('api/v1/workspace/storage/scan-product-images')
+  @UseGuards(AuthGuard, CsrfGuard, CapabilitiesGuard)
+  updateScanProductImages(@Req() req: Request, @Body() body: unknown) {
+    const c = ctx(req);
+    return workDriveService.setStoreScanProductImages(c.tenantId, c.userId, body, c.correlationId);
+  }
+
   @Get('api/v1/workspace/storage/backup')
   @UseGuards(AuthGuard, CapabilitiesGuard)
   backupStatus(@Req() req: Request) {

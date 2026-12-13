@@ -58,6 +58,35 @@ async function writeTargetForTenant(tenantId: string, fetchImpl?: FetchLike) {
 
 type ScanRole = 'SCAN_THUMBNAIL' | 'SCAN_IMAGE' | 'SCAN_VIDEO';
 
+/**
+ * Workspace choice: download scanned product images into workspace storage (counts toward the
+ * plan quota) or keep only the store's image URL. Default OFF (link-only). Missing settings row
+ * or a read error (e.g. migration not applied yet) falls back to link-only, never to downloads.
+ */
+export async function storeScanProductImagesEnabled(tenantId: string): Promise<boolean> {
+  try {
+    const row = await getPrisma().workspaceStorageSetting.findUnique({
+      where: { tenantId },
+      select: { storeScanProductImages: true },
+    });
+    return row?.storeScanProductImages === true;
+  } catch {
+    return false;
+  }
+}
+
+function isHttpsUrl(raw: string | null | undefined): raw is string {
+  if (!raw) return false;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:') return false;
+    assertSsrfAllowed(u.hostname);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const SCAN_ROLES: ScanRole[] = ['SCAN_THUMBNAIL', 'SCAN_IMAGE', 'SCAN_VIDEO'];
 
 /** Images smaller than this are icons/trackers, not product photos. */
@@ -65,6 +94,8 @@ const MIN_IMAGE_BYTES = 1_024;
 
 export type ScanMediaSyncResult = {
   imported: number;
+  /** Link-only rows written (remote URL kept, nothing downloaded). */
+  linked: number;
   kept: number;
   removed: number;
   skipped: number;
@@ -72,7 +103,8 @@ export type ScanMediaSyncResult = {
 
 /**
  * Makes a product's scanned media exactly match `media` (already curated, in display order):
- * missing items are downloaded into WorkDrive, items no longer attributed to the product are
+ * missing items are downloaded into workspace storage when the workspace enabled
+ * "store product images when scanning", otherwise only their remote URL is saved (link-only), items no longer attributed to the product are
  * unlinked, and order/thumbnail are rewritten. Only SCAN_* links are touched — generated and
  * human-reviewed media are never removed. Idempotent: a second run with the same list is a no-op.
  */
@@ -86,9 +118,12 @@ export async function syncProductScanMedia(input: {
   fetchImpl?: FetchLike;
   /** Per-product download cap (default BRAND_MAX_PRODUCT_MEDIA_DOWNLOADS or 4). */
   maxMedia?: number;
+  /** Override the workspace "store product images when scanning" setting (tests). */
+  storeImages?: boolean;
 }): Promise<ScanMediaSyncResult> {
   const prisma = getPrisma();
-  const result: ScanMediaSyncResult = { imported: 0, kept: 0, removed: 0, skipped: 0 };
+  const result: ScanMediaSyncResult = { imported: 0, linked: 0, kept: 0, removed: 0, skipped: 0 };
+  const storeImages = input.storeImages ?? (await storeScanProductImagesEnabled(input.tenantId));
   const existing = await prisma.catalogProductMedia.findMany({
     where: {
       tenantId: input.tenantId,
@@ -126,9 +161,10 @@ export async function syncProductScanMedia(input: {
     result.removed++;
   }
 
-  const c = desired.some((d) => !keptByKey.has(d.key))
-    ? await writeTargetForTenant(input.tenantId, input.fetchImpl)
-    : null;
+  const c =
+    storeImages && desired.length > 0
+      ? await writeTargetForTenant(input.tenantId, input.fetchImpl)
+      : null;
   const fetchImpl = input.fetchImpl ?? fetch;
   const brand = { id: input.brandId, name: input.brandName };
 
@@ -140,6 +176,26 @@ export async function syncProductScanMedia(input: {
     const kept = keptByKey.get(item.key);
     if (kept) {
       if (role === 'SCAN_THUMBNAIL') hasThumbnail = true;
+      // Setting turned ON later: download a previously link-only image into storage.
+      if (storeImages && !kept.mediaAssetId && c) {
+        const upgraded = await tryImport({
+          tenantId: input.tenantId,
+          brandId: input.brandId,
+          productName: input.productName,
+          item,
+          fetchImpl,
+          target: c,
+          brand,
+        });
+        if (upgraded) {
+          await prisma.catalogProductMedia
+            .update({ where: { id: kept.id }, data: { mediaAssetId: upgraded, role, sortOrder } })
+            .catch(() => undefined);
+          sortOrder++;
+          result.imported++;
+          continue;
+        }
+      }
       if (kept.role !== role || kept.sortOrder !== sortOrder) {
         await prisma.catalogProductMedia
           .update({ where: { id: kept.id }, data: { role, sortOrder } })
@@ -149,8 +205,39 @@ export async function syncProductScanMedia(input: {
       result.kept++;
       continue;
     }
+    const linkOnly = async () => {
+      if (!isHttpsUrl(item.url)) {
+        result.skipped++;
+        return;
+      }
+      try {
+        await prisma.catalogProductMedia.create({
+          data: {
+            id: newId(),
+            tenantId: input.tenantId,
+            brandId: input.brandId,
+            discoveredProductId: input.discoveredProductId,
+            mediaAssetId: null,
+            role,
+            reviewStatus: 'APPROVED',
+            sourceUrl: item.url,
+            sortOrder,
+          },
+        });
+        sortOrder++;
+        if (role === 'SCAN_THUMBNAIL') hasThumbnail = true;
+        result.linked++;
+      } catch {
+        result.skipped++;
+      }
+    };
+    if (!storeImages) {
+      await linkOnly();
+      continue;
+    }
     if (!c) {
-      result.skipped++;
+      // Storage unavailable: still keep the remote link so the product shows its image.
+      await linkOnly();
       continue;
     }
     let assetId: string | null;
@@ -175,13 +262,14 @@ export async function syncProductScanMedia(input: {
     } catch (e) {
       // Over the OMA storage quota: keep the product, skip storing more media.
       if (e instanceof DomainError && e.code === 'PLAN_LIMIT_REACHED') {
-        result.skipped++;
+        await linkOnly();
         continue;
       }
       throw e;
     }
     if (!assetId) {
-      result.skipped++;
+      // Download failed (blocked, not an image, too small...): keep the link instead.
+      await linkOnly();
       continue;
     }
     try {
@@ -205,6 +293,39 @@ export async function syncProductScanMedia(input: {
     }
   }
   return result;
+}
+
+/** importAsset that never throws: returns null when the download/upload is not possible. */
+async function tryImport(input: {
+  tenantId: string;
+  brandId: string;
+  productName: string;
+  item: ExtractedProductMedia;
+  fetchImpl: FetchLike;
+  target: NonNullable<Awaited<ReturnType<typeof writeTargetForTenant>>>;
+  brand: { id: string; name: string };
+}): Promise<string | null> {
+  try {
+    return await importAsset({
+      tenantId: input.tenantId,
+      brandId: input.brandId,
+      productName: input.productName,
+      item: input.item,
+      fetchImpl: input.fetchImpl,
+      upload: (args) =>
+        uploadToStorageTarget({
+          target: input.target,
+          brand: input.brand,
+          kind: 'catalog',
+          name: args.name,
+          mime: args.mimeType,
+          bytes: args.source.full(),
+          sha256: args.sha256,
+        }),
+    });
+  } catch {
+    return null;
+  }
 }
 
 type UploadArgs = {

@@ -46,6 +46,10 @@ export type WorkspaceStorage = {
   internal_available: boolean;
   backup_available: boolean;
   can_upload: boolean;
+  /** Store (download) scanned product images into workspace storage. Default false: links only. */
+  store_scan_product_images?: boolean;
+  /** Per-product cap on scan images (BRAND_MAX_PRODUCT_MEDIA_DOWNLOADS, default 4). */
+  max_scan_product_media?: number;
   last_quota_reconcile?: {
     at: string;
     oma_internal_bytes: number;
@@ -194,6 +198,11 @@ export const workDriveApi = {
   storage: () => api<{ data: WorkspaceStorage }>('/api/v1/workspace/storage'),
   setMode: (mode: StorageMode) =>
     api<{ data: WorkspaceStorage }>('/api/v1/workspace/storage', json('PATCH', { mode })),
+  setStoreScanProductImages: (enabled: boolean) =>
+    api<{ data: WorkspaceStorage }>(
+      '/api/v1/workspace/storage/scan-product-images',
+      json('PATCH', { store_scan_product_images: enabled }),
+    ),
   backup: () => api<{ data: WorkspaceBackup }>('/api/v1/workspace/storage/backup'),
   backfillBackup: () =>
     api<{ data: { enqueued: number; skipped: number } }>(

@@ -194,9 +194,9 @@ async function persistCatalog(input: {
         productName: product.name,
         media: product.media,
       });
-      productMediaImported += synced.imported;
+      productMediaImported += synced.imported + synced.linked;
       productMediaSkipped += synced.skipped;
-      if (synced.imported + synced.kept > 0) productsWithMedia += 1;
+      if (synced.imported + synced.linked + synced.kept > 0) productsWithMedia += 1;
     }
   }
   return { productsPersisted, productsWithMedia, productMediaImported, productMediaSkipped };

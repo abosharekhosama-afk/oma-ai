@@ -7,7 +7,7 @@ import {
   tenantWhere,
   uploadToStorageTarget,
 } from '@oma/db';
-import { DomainError, newId, safeFileName } from '@oma/domain';
+import { assertSsrfAllowed, DomainError, newId, safeFileName } from '@oma/domain';
 
 import type { CatalogGenerateKind } from '@oma/domain';
 
@@ -25,6 +25,35 @@ async function loadSharp() {
       'errors.media_transcode_unavailable',
     );
   }
+}
+
+/** Reads a link-only product image straight from the store (https only, SSRF-guarded). */
+async function fetchRemoteSourceImage(url: string | null): Promise<Buffer> {
+  const fail = () =>
+    new DomainError('WORKDRIVE_ERROR', 'Failed to read source image', 502, 'errors.media_fetch');
+  if (!url) throw fail();
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw fail();
+  }
+  if (parsed.protocol !== 'https:') throw fail();
+  try {
+    assertSsrfAllowed(parsed.hostname);
+  } catch {
+    throw fail();
+  }
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { Accept: 'image/*' }, redirect: 'follow' });
+  } catch {
+    throw fail();
+  }
+  if (!res.ok) throw fail();
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length <= 0 || buf.length > 25 * 1024 * 1024) throw fail();
+  return buf;
 }
 
 export async function generateCatalogProductCreative(input: {
@@ -70,12 +99,16 @@ export async function generateCatalogProductCreative(input: {
       tenantId: input.tenantId,
       discoveredProductId: product.id,
       role: { in: ['SCAN_THUMBNAIL', 'SCAN_IMAGE'] },
-      mediaAsset: { mime: { startsWith: 'image/' } },
+      OR: [
+        { mediaAsset: { mime: { startsWith: 'image/' } } },
+        // Link-only scan media: the store's image URL, nothing stored.
+        { mediaAssetId: null, sourceUrl: { startsWith: 'https://' } },
+      ],
     },
     include: { mediaAsset: true },
     orderBy: { sortOrder: 'asc' },
   });
-  if (!sourceLink?.mediaAsset) {
+  if (!sourceLink || (!sourceLink.mediaAsset && !sourceLink.sourceUrl)) {
     throw new DomainError(
       'VALIDATION_FAILED',
       'No product image to generate from.',
@@ -85,12 +118,19 @@ export async function generateCatalogProductCreative(input: {
   }
 
   // Read the source from wherever it lives; write output where the workspace setting says.
-  const reader = await storageTargetForAsset(input.tenantId, sourceLink.mediaAsset);
   const target = await resolveStorageWriteTarget(input.tenantId);
 
-  const signed = await reader.client.downloadUrl(sourceLink.mediaAsset.workdriveFileId);
-  const res = await fetch(signed.url);
-  if (!res.ok) {
+  let res: Response | null = null;
+  let remoteBytes: Buffer | null = null;
+  if (sourceLink.mediaAsset) {
+    // Read the source from wherever it lives; write output where the workspace setting says.
+    const reader = await storageTargetForAsset(input.tenantId, sourceLink.mediaAsset);
+    const signed = await reader.client.downloadUrl(sourceLink.mediaAsset.workdriveFileId);
+    res = await fetch(signed.url);
+  } else {
+    remoteBytes = await fetchRemoteSourceImage(sourceLink.sourceUrl);
+  }
+  if (!remoteBytes && (!res || !res.ok)) {
     throw new DomainError(
       'WORKDRIVE_ERROR',
       'Failed to read source image',
@@ -98,7 +138,7 @@ export async function generateCatalogProductCreative(input: {
       'errors.media_fetch',
     );
   }
-  const sourceBytes = Buffer.from(await res.arrayBuffer());
+  const sourceBytes = remoteBytes ?? Buffer.from(await res!.arrayBuffer());
   const sharp = await loadSharp();
 
   const variants: Array<{

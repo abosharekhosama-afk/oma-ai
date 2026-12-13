@@ -1007,14 +1007,15 @@ model CatalogProductMedia {
   tenantId            String
   brandId             String
   discoveredProductId String
-  mediaAssetId        String
+  /// Null for link-only scan media: only `sourceUrl` (the store's image URL) is kept.
+  mediaAssetId        String?
   role                CatalogMediaRole
   reviewStatus        CatalogMediaReviewStatus @default(APPROVED)
   sourceUrl           String?
   sortOrder           Int                      @default(0)
   createdAt           DateTime                 @default(now())
   discoveredProduct   DiscoveredProductService @relation(fields: [discoveredProductId], references: [id], onDelete: Cascade)
-  mediaAsset          MediaAsset               @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+  mediaAsset          MediaAsset?              @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
 
   @@unique([discoveredProductId, mediaAssetId, role])
   @@index([tenantId, brandId, discoveredProductId])
@@ -2843,6 +2844,9 @@ model WorkspaceStorageSetting {
   backupPausedReason     String?
   /// Super-admin override for plan storage_bytes (null = follow plan catalog only).
   adminStorageLimitBytes BigInt?
+  /// Store (download) scanned product images into workspace storage. Default false: keep only the
+  /// remote image URL on the product, so scans do not consume the plan storage quota.
+  storeScanProductImages Boolean     @default(false)
   updatedAt              DateTime    @updatedAt
   tenant                 Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
