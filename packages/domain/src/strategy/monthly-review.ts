@@ -21,6 +21,10 @@ export type MonthlyReviewFinding = {
     | 'FLIGHT_UNDERSPENDING'
     | 'EXPERIMENT_WINNER'
     | 'EXPERIMENT_INCONCLUSIVE'
+    | 'PERFORMANCE_TOP_FORMAT'
+    | 'PERFORMANCE_TOP_PILLAR'
+    | 'PERFORMANCE_WEAK_FORMAT'
+    | 'PERFORMANCE_WEAK_PILLAR'
     | 'ALL_ON_TRACK';
   severity: MonthlyReviewSeverity;
   subject: string;
@@ -47,7 +51,67 @@ export type MonthlyReviewInput = {
   }>;
   flights: Array<{ key: string; name: string; status: string; pacing_pct: number | null }>;
   experiments: Array<{ name: string; status: string; winner_variant_key: string | null }>;
+  /**
+   * Phase 3 (optional): measured engagement per pillar and per format for the month. Omitted or
+   * empty → no performance findings (fully backward compatible).
+   */
+  performance?: {
+    pillars?: MonthlyPerformanceGroup[];
+    formats?: MonthlyPerformanceGroup[];
+  } | null;
 };
+
+export type MonthlyPerformanceGroup = {
+  key: string;
+  label?: string | null;
+  posts: number;
+  /** Fraction (0.05 = 5%). */
+  avg_engagement_rate: number | null;
+  avg_reach?: number | null;
+  /** Lift vs the brand's own average for the month, whole percent. */
+  vs_brand_avg_pct: number | null;
+};
+
+/** Groups need this many published posts before their performance counts as a signal. */
+export const PERFORMANCE_MIN_POSTS = 2;
+export const PERFORMANCE_TOP_MIN_PCT = 15;
+export const PERFORMANCE_WEAK_MAX_PCT = -20;
+
+function performanceFindings(
+  groups: MonthlyPerformanceGroup[] | undefined,
+  top: 'PERFORMANCE_TOP_FORMAT' | 'PERFORMANCE_TOP_PILLAR',
+  weak: 'PERFORMANCE_WEAK_FORMAT' | 'PERFORMANCE_WEAK_PILLAR',
+): MonthlyReviewFinding[] {
+  const eligible = (groups ?? []).filter(
+    (g) => g.key && g.posts >= PERFORMANCE_MIN_POSTS && g.vs_brand_avg_pct != null,
+  );
+  // A comparison needs at least two measured groups.
+  if (eligible.length < 2) return [];
+  const sorted = [...eligible].sort(
+    (a, b) => (b.vs_brand_avg_pct ?? 0) - (a.vs_brand_avg_pct ?? 0) || a.key.localeCompare(b.key),
+  );
+  const facts = (g: MonthlyPerformanceGroup) => ({
+    posts: g.posts,
+    avg_engagement_rate_pct:
+      g.avg_engagement_rate == null ? null : Math.round(g.avg_engagement_rate * 1000) / 10,
+    vs_brand_avg_pct: g.vs_brand_avg_pct,
+  });
+  const out: MonthlyReviewFinding[] = [];
+  const best = sorted[0]!;
+  const worst = sorted[sorted.length - 1]!;
+  if ((best.vs_brand_avg_pct ?? 0) >= PERFORMANCE_TOP_MIN_PCT) {
+    out.push({ code: top, severity: 'info', subject: best.label || best.key, facts: facts(best) });
+  }
+  if (worst !== best && (worst.vs_brand_avg_pct ?? 0) <= PERFORMANCE_WEAK_MAX_PCT) {
+    out.push({
+      code: weak,
+      severity: 'warn',
+      subject: worst.label || worst.key,
+      facts: facts(worst),
+    });
+  }
+  return out;
+}
 
 const SEVERITY_ORDER: Record<MonthlyReviewSeverity, number> = { critical: 0, warn: 1, info: 2 };
 
@@ -143,7 +207,25 @@ export function monthlyReviewFindings(input: MonthlyReviewInput): MonthlyReviewF
     else
       out.push({ code: 'EXPERIMENT_INCONCLUSIVE', severity: 'info', subject: e.name, facts: {} });
   }
-  if (!out.some((f) => f.severity !== 'info' || f.code === 'KPI_AT_RISK')) {
+  if (input.performance) {
+    out.push(
+      ...performanceFindings(
+        input.performance.formats,
+        'PERFORMANCE_TOP_FORMAT',
+        'PERFORMANCE_WEAK_FORMAT',
+      ),
+      ...performanceFindings(
+        input.performance.pillars,
+        'PERFORMANCE_TOP_PILLAR',
+        'PERFORMANCE_WEAK_PILLAR',
+      ),
+    );
+  }
+  if (
+    !out.some(
+      (f) => f.severity !== 'info' || f.code === 'KPI_AT_RISK' || f.code.startsWith('PERFORMANCE_'),
+    )
+  ) {
     out.push({ code: 'ALL_ON_TRACK', severity: 'info', subject: input.month, facts: {} });
   }
   return out.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
@@ -162,6 +244,10 @@ export function actionableFindings(findings: MonthlyReviewFinding[]): MonthlyRev
       'FLIGHT_OVERSPENDING',
       'FLIGHT_UNDERSPENDING',
       'EXPERIMENT_WINNER',
+      'PERFORMANCE_TOP_FORMAT',
+      'PERFORMANCE_TOP_PILLAR',
+      'PERFORMANCE_WEAK_FORMAT',
+      'PERFORMANCE_WEAK_PILLAR',
     ].includes(f.code),
   );
 }

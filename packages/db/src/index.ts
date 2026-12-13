@@ -14,3 +14,4 @@ export * from './search-console-sync';
 export * from './meta-ads-sync';
 export * from './storage-target';
 export * from './brand-products';
+export * from './weekly-picks-engine';

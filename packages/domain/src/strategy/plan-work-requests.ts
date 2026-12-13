@@ -54,7 +54,27 @@ export type PlanWeeklyPickInput = {
   price?: string | null;
   media_asset_ids?: string[];
   preview_media_url?: string | null;
+  /** Best-performing format for this product (phase 3), e.g. REEL. */
+  recommended_format?: string | null;
 };
+
+const RECOMMENDED_FORMAT_LABEL: Record<string, string> = {
+  REEL: 'Reel',
+  CAROUSEL: 'Carousel',
+  POST: 'Post',
+  STORY: 'Story',
+  STATIC: 'Static',
+};
+
+/** Puts the pick's recommended format first (case-insensitive dedupe). */
+export function formatsWithRecommendation(
+  formats: string[],
+  recommended: string | null | undefined,
+): string[] {
+  const label = recommended ? RECOMMENDED_FORMAT_LABEL[recommended.toUpperCase()] : undefined;
+  if (!label) return formats;
+  return [label, ...formats.filter((f) => f.trim().toLowerCase() !== label.toLowerCase())];
+}
 
 type CatalogProductLine = { item: CatalogOffering; pick: PlanWeeklyPickInput | null };
 
@@ -329,7 +349,7 @@ export function buildPlanWorkRequestDrafts(input: {
         ),
         description: desc,
         channels,
-        formats,
+        formats: formatsWithRecommendation(formats, line.pick?.recommended_format),
         brief: {
           objective: bi(`Spotlight catalog product: ${focus}`, `إبراز منتج من الكتالوج: ${focus}`),
           audience: audienceText,

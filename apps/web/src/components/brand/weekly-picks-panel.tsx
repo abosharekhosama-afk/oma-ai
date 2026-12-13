@@ -119,6 +119,7 @@ export function WeeklyPicksPanel({ brandId }: { brandId: string }) {
               {t('brand.weeklyPicks.candidates').replace('{count}', String(data.candidates_count))}
               {data.search_signal ? ' · ' + t('brand.weeklyPicks.searchSignalOn') : ''}
               {data.market_trend_signal ? ' · ' + t('brand.weeklyPicks.marketTrendOn') : ''}
+              {data.performance_signal ? ' · ' + t('brand.weeklyPicks.performanceOn') : ''}
               {data.store_trend_products
                 ? ' · ' +
                   t('brand.weeklyPicks.storeTrendCount').replace(
@@ -196,6 +197,18 @@ export function WeeklyPicksPanel({ brandId }: { brandId: string }) {
                     {pick.pinned ? (
                       <span className="oma-weekly-picks__tag is-info">
                         {t('brand.weeklyPicks.pinned')}
+                      </span>
+                    ) : null}
+                    {pick.recommended_format ? (
+                      <span
+                        className="oma-weekly-picks__tag is-format"
+                        data-testid="weekly-pick-format"
+                        title={t('brand.weeklyPicks.recommendedFormatHint')}
+                      >
+                        {t('brand.weeklyPicks.recommendedFormat').replace(
+                          '{format}',
+                          t('analytics.performance.format.' + pick.recommended_format),
+                        )}
                       </span>
                     ) : null}
                     {pick.status === 'USED' ? (

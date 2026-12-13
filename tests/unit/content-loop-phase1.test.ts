@@ -9,12 +9,31 @@ const db = {
   weeklyProductPick: { updateMany: vi.fn(), findMany: vi.fn() },
 };
 
-vi.mock('@oma/db', () => ({
-  getPrisma: () => db,
-  tenantWhere: (tenantId: string, where: Record<string, unknown>) => ({ tenantId, ...where }),
-  syncBrandProductsFromScan: vi.fn(),
-  Prisma: {},
-}));
+// The weekly-picks media lookup now lives in @oma/db (weekly-picks-engine); use the real
+// implementation against the mocked prisma client.
+vi.mock('../../packages/db/src/prisma.service', () => ({ getPrisma: () => db }));
+vi.mock('@oma/db', async () => {
+  const engine = await vi.importActual<typeof import('../../packages/db/src/weekly-picks-engine')>(
+    '../../packages/db/src/weekly-picks-engine',
+  );
+  return {
+    productMediaAssetIds: engine.productMediaAssetIds,
+    remotePreviewUrl: engine.remotePreviewUrl,
+    getPrisma: () => db,
+    tenantWhere: (tenantId: string, where: Record<string, unknown>) => ({ tenantId, ...where }),
+    syncBrandProductsFromScan: vi.fn(),
+    USABLE_PRODUCT_MEDIA: { reviewStatus: { not: 'REJECTED' } },
+    WEEKLY_PICK_SNAPSHOT_SELECT: {},
+    ensureBrandProductsForLatestScan: vi.fn(),
+    generateWeeklyPicksForBrand: vi.fn(),
+    loadWeeklyPerformanceSignals: vi.fn(),
+    loadWeeklyPickCandidates: vi.fn(),
+    recentMarketTrendTopics: vi.fn(),
+    recentSearchQueries: vi.fn(),
+    weeklyPickReasonsJson: (r: unknown) => r,
+    Prisma: {},
+  };
+});
 vi.mock('../../apps/api/src/billing/billing.service', () => ({
   billingService: { assertWriteAccess: vi.fn() },
 }));

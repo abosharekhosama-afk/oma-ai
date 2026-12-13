@@ -71,6 +71,17 @@ async function main() {
       .catch((err) => log.error({ err: String(err) }, 'seo weekly sync failed'));
   setTimeout(seoWeekly, 60_000);
   setInterval(seoWeekly, 6 * 60 * 60 * 1000);
+  // Content loop phase 3: pre-generate next week's product picks from performance feedback
+  // (WEEKLY_PICKS_AUTO_SYNC=false disables; quiet unless something was generated or failed).
+  const weeklyPicks = () =>
+    void import('./brand/weekly-picks-sync')
+      .then(({ runWeeklyPicksSync }) => runWeeklyPicksSync())
+      .then((res) => {
+        if (!res.skipped && (res.generated || res.failed)) log.info(res, 'weekly picks sync tick');
+      })
+      .catch((err) => log.error({ err: String(err) }, 'weekly picks sync failed'));
+  setTimeout(weeklyPicks, 2 * 60_000);
+  setInterval(weeklyPicks, 6 * 60 * 60 * 1000);
   // DEC-029 4.8: daily read-only Meta Ads insights (META_ADS_MODE=live only).
   const metaAdsDaily = () =>
     void import('./brand/meta-ads-daily-sync')

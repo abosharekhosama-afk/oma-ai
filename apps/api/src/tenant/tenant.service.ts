@@ -113,28 +113,43 @@ export class TenantService {
       return t;
     });
 
-    await billingService.ensureSubscription(tenant.id);
-
+    // The workspace and its owner membership are committed above. Everything below is
+    // best-effort follow-up: a failure here must not turn into a 500 that leaves the user with a
+    // half-created workspace (a retry would then hit WORKSPACE_LIMIT_REACHED). Billing rows are
+    // also created lazily on first use, as the default plan for a workspace this young.
     if (sessionToken) {
-      const session = await prisma.session.findUnique({
-        where: { tokenHash: hashSessionToken(sessionToken) },
-      });
-      if (session && session.userId === actorUserId && !session.revokedAt) {
-        await prisma.session.update({
-          where: { id: session.id },
-          data: { activeTenantId: tenant.id },
+      try {
+        const session = await prisma.session.findUnique({
+          where: { tokenHash: hashSessionToken(sessionToken) },
         });
+        if (session && session.userId === actorUserId && !session.revokedAt) {
+          await prisma.session.update({
+            where: { id: session.id },
+            data: { activeTenantId: tenant.id },
+          });
+        }
+      } catch (err) {
+        console.error('[tenant.create] could not activate the new workspace on the session', err);
       }
     }
+    try {
+      await billingService.ensureSubscription(tenant.id);
+    } catch (err) {
+      console.error('[tenant.create] could not create the default subscription', err);
+    }
 
-    await this.audit.write({
-      actorUserId,
-      tenantId: tenant.id,
-      action: 'tenant.created',
-      targetType: 'Tenant',
-      targetId: tenant.id,
-      correlationId,
-    });
+    try {
+      await this.audit.write({
+        actorUserId,
+        tenantId: tenant.id,
+        action: 'tenant.created',
+        targetType: 'Tenant',
+        targetId: tenant.id,
+        correlationId,
+      });
+    } catch (err) {
+      console.error('[tenant.create] audit write failed', err);
+    }
     return tenant;
   }
 

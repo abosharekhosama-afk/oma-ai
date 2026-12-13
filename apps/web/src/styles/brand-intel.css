@@ -2619,3 +2619,8 @@ video.oma-media-carousel__media {
   background: #eff8ff;
   color: #175cd3;
 }
+.oma-weekly-picks__tag.is-format {
+  background: #f0f9ff;
+  color: #026aa2;
+  font-weight: 600;
+}
