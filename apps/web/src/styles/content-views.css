@@ -1301,6 +1301,10 @@
   color: var(--oma-fg-subtle);
 }
 
+.oma-plx-post-an__synced--warn {
+  color: var(--oma-warning, #b45309);
+}
+
 .oma-plx-post-an__kpis {
   display: grid;
   gap: 8px;

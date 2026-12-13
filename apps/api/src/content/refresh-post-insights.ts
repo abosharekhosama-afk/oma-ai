@@ -1,5 +1,6 @@
 import { getPrisma, upsertPostMetricSnapshot } from '@oma/db';
 import {
+  classifyInsightsError,
   createSocialAdapter,
   decryptToken,
   fromSocialEnum,
@@ -32,7 +33,8 @@ export type InsightsTarget = {
   insightsJson: string | null;
   lastInsightsAt: Date | null;
   socialPage: InsightsPage | null;
-  contentItem?: { brandId?: string; publishedAt?: Date | null } | null;
+  contentItem?: { brandId?: string; publishedAt?: Date | null; contentType?: string | null } | null;
+  insightsStatus?: string | null;
 };
 
 /**
@@ -77,6 +79,7 @@ export async function maybeRefreshPublishTargetInsights(
         meta: { ...meta, scopes: page.scopes },
       },
       target.externalPostId,
+      { contentType: target.contentItem?.contentType ?? null },
     );
     const now = new Date();
     if (insights) {
@@ -86,6 +89,9 @@ export async function maybeRefreshPublishTargetInsights(
         data: {
           insightsJson,
           lastInsightsAt: now,
+          lastInsightsError: null,
+          insightsFailureCount: 0,
+          ...(target.insightsStatus === 'complete' ? {} : { insightsStatus: 'ok' }),
         },
       });
       const tenantId = target.tenantId ?? page.tenantId;
@@ -109,6 +115,7 @@ export async function maybeRefreshPublishTargetInsights(
             socialPageId,
             publishTargetId: target.id,
             contentItemId,
+            externalPostId: target.externalPostId,
             publishedAt,
             insightsJson,
             capturedAt: now,
@@ -117,17 +124,35 @@ export async function maybeRefreshPublishTargetInsights(
       }
       return { insightsJson: updated.insightsJson, lastInsightsAt: updated.lastInsightsAt };
     }
-    await prisma.contentPublishTarget.update({
-      where: { id: target.id },
-      data: { lastInsightsAt: now },
-    });
-    return { insightsJson: target.insightsJson, lastInsightsAt: now };
-  } catch {
+    // No metrics returned: keep lastInsightsAt (it drives the fetch schedule) and the old numbers.
+    await prisma.contentPublishTarget
+      .update({
+        where: { id: target.id },
+        data: {
+          lastInsightsError: 'The network returned no metrics for this post.',
+          ...(target.insightsJson ? {} : { insightsStatus: 'no_data' }),
+        },
+      })
+      .catch(() => undefined);
+    return null;
+  } catch (error) {
+    const { kind, message } = classifyInsightsError(error);
     try {
       await prisma.contentPublishTarget.update({
         where: { id: target.id },
-        data: { lastInsightsAt: new Date() },
+        data: {
+          insightsStatus: kind === 'failed' ? 'failed' : kind,
+          lastInsightsError: message,
+          // reauth resumes automatically once the account is reconnected (worker catch-up).
+          ...(kind === 'reauth' ? { nextInsightsAt: null } : {}),
+        },
       });
+      if (kind === 'reauth') {
+        await prisma.socialPage.update({
+          where: { id: page.id },
+          data: { status: 'NEEDS_REAUTH', lastError: message.slice(0, 500) },
+        });
+      }
     } catch {
       /* keep the previously loaded snapshot */
     }

@@ -93,6 +93,19 @@ export async function upsertPostMetricSnapshot(input: {
     ...attribution,
   };
   if (input.publishTargetId) {
+    if (input.externalPostId) {
+      // The historical importer may already hold this post keyed by (page, externalPostId)
+      // without a target. Drop that duplicate so the post is counted once, under its target.
+      await prisma.postMetricSnapshot
+        .deleteMany({
+          where: {
+            socialPageId: input.socialPageId,
+            externalPostId: input.externalPostId,
+            publishTargetId: null,
+          },
+        })
+        .catch(() => undefined);
+    }
     await prisma.postMetricSnapshot.upsert({
       where: { publishTargetId: input.publishTargetId },
       create: { id: newId(), ...data, publishTargetId: input.publishTargetId },

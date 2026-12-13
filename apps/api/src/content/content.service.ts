@@ -790,11 +790,20 @@ export class ContentService {
 
     let insightsRaw = target?.insightsJson ?? null;
     let lastInsightsAt = target?.lastInsightsAt ?? null;
+    let refreshedOk = false;
     if (refresh && target) {
-      const updated = await maybeRefreshPublishTargetInsights(target);
+      const updated = await maybeRefreshPublishTargetInsights({
+        ...target,
+        contentItem: {
+          brandId: row.brandId,
+          publishedAt: row.publishedAt,
+          contentType: row.contentType ? String(row.contentType) : null,
+        },
+      });
       if (updated) {
         insightsRaw = updated.insightsJson;
         lastInsightsAt = updated.lastInsightsAt;
+        refreshedOk = true;
       }
     }
     const live = parseInsights(insightsRaw);
@@ -809,6 +818,13 @@ export class ContentService {
         externalPostId: target?.externalPostId ?? null,
         live,
         lastInsightsAt,
+        insightsStatus:
+          refreshedOk && target?.insightsStatus !== 'complete'
+            ? 'ok'
+            : (target?.insightsStatus ?? null),
+        lastInsightsError: refreshedOk ? null : (target?.lastInsightsError ?? null),
+        nextInsightsAt: target?.nextInsightsAt ?? null,
+        insightsFailureCount: target?.insightsFailureCount ?? 0,
         omaLikes: likes,
         omaPublicComments: publicComments,
         omaCommentsTotal: comments.length,

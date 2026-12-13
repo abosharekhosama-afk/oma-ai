@@ -95,7 +95,23 @@ export async function runHistoricalImportTick(
       await markImported(page.id, page.metaJson, now);
       continue;
     }
+    // Posts published through OMA are tracked by the insights scheduler under their publish
+    // target; importing them again here would double count them in analytics.
+    const ownIds = new Set(
+      (
+        await prisma.contentPublishTarget.findMany({
+          where: {
+            socialPageId: page.id,
+            externalPostId: { in: listed.map((p) => p.externalPostId).filter(Boolean) },
+          },
+          select: { externalPostId: true },
+        })
+      )
+        .map((t) => t.externalPostId)
+        .filter((x): x is string => Boolean(x)),
+    );
     for (const post of listed) {
+      if (ownIds.has(post.externalPostId)) continue;
       let insight = post.insights ?? null;
       if (!insight && adapter.fetchInsights) {
         try {

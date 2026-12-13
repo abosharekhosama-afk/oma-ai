@@ -49,6 +49,20 @@ export type ContentPerformance = {
   groups: PerformanceGroupRow[];
   top_combos: ProductFormatComboRow[];
   unattributed_posts: number;
+  /** Is every published post in the window still getting engagement metrics? */
+  metrics_coverage?: MetricsCoverage;
+};
+
+export type MetricsCoverage = {
+  published_posts: number;
+  tracked: number;
+  pending: number;
+  failing: number;
+  needs_reconnect: number;
+  unsupported: number;
+  no_external_id: number;
+  overdue: number;
+  last_fetched_at: string | null;
 };
 
 export function fetchContentPerformance(

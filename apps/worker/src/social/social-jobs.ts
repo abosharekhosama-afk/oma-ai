@@ -570,13 +570,32 @@ export function startSocialJobs(
     },
     Number(process.env.SOCIAL_REFRESH_INTERVAL_MS ?? 15 * 60_000),
   );
+  // Insights coverage: the tick is a catch-up sweep over a post-age schedule, so a short
+  // interval only checks what is due; it also runs shortly after boot so posts that came due
+  // while the worker was asleep / redeploying are fetched right away.
+  let insightsRunning = false;
+  const runInsights = (label: string) => {
+    if (insightsRunning) return;
+    insightsRunning = true;
+    void import('./fetch-insights')
+      .then(({ runInsightsTick }) => runInsightsTick())
+      .then((r) => {
+        if (r.failed || r.reauth || r.rateLimited) {
+          log.error({ ...r }, 'social insights tick finished with fetch problems');
+        }
+      })
+      .catch((e) => log.error({ err: String(e) }, label))
+      .finally(() => {
+        insightsRunning = false;
+      });
+  };
   const insights = setInterval(
-    () => {
-      void import('./fetch-insights')
-        .then(({ runInsightsTick }) => runInsightsTick())
-        .catch((e) => log.error({ err: String(e) }, 'social insights tick failed'));
-    },
-    Number(process.env.SOCIAL_INSIGHTS_INTERVAL_MS ?? 15 * 60_000),
+    () => runInsights('social insights tick failed'),
+    Number(process.env.SOCIAL_INSIGHTS_INTERVAL_MS ?? 5 * 60_000),
+  );
+  setTimeout(
+    () => runInsights('social insights startup catch-up failed'),
+    Number(process.env.SOCIAL_INSIGHTS_STARTUP_DELAY_MS ?? 20_000),
   );
   const optimal = setInterval(
     () => {

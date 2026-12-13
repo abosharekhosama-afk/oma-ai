@@ -1,7 +1,14 @@
 import { isDemoModeEnabled } from '@oma/demo';
 
 export type ChannelAnalyticsStatus =
-  'not_published' | 'not_connected' | 'no_external_id' | 'no_data_yet' | 'unsupported' | 'ready';
+  | 'not_published'
+  | 'not_connected'
+  | 'no_external_id'
+  | 'no_data_yet'
+  | 'unsupported'
+  | 'needs_reconnect'
+  | 'fetch_failed'
+  | 'ready';
 
 export type ChannelAnalyticsSource = 'oma_local' | 'platform' | 'demo';
 
@@ -45,6 +52,10 @@ const NOTES: Record<ChannelAnalyticsStatus, string> = {
   no_data_yet:
     'The post is live on this channel, but the platform has not returned insights yet. They usually appear a few minutes after publishing.',
   unsupported: 'This channel does not provide per-post analytics.',
+  needs_reconnect:
+    'Metrics stopped updating: the account must be reconnected (token expired or insights permission missing).',
+  fetch_failed:
+    'Fetching metrics from the platform failed. It is retried automatically with backoff.',
   ready: 'Live metrics from the connected platform, plus workspace comments and reactions.',
 };
 
@@ -67,15 +78,48 @@ export function resolveChannelAnalyticsStatus(input: {
   externalPostId?: string | null;
   hasLiveInsights: boolean;
   unsupported?: boolean;
+  /** ContentPublishTarget.insightsStatus from the insights scheduler. */
+  insightsStatus?: string | null;
 }): ChannelAnalyticsStatus {
   if (!input.isPublished) return 'not_published';
-  if (input.unsupported) return 'unsupported';
+  if (input.unsupported || input.insightsStatus === 'unsupported') return 'unsupported';
   if (!input.platformConnected || (input.pageStatus && input.pageStatus !== 'CONNECTED')) {
     return 'not_connected';
   }
   if (!input.externalPostId) return 'no_external_id';
-  if (!input.hasLiveInsights) return 'no_data_yet';
+  if (!input.hasLiveInsights) {
+    if (input.insightsStatus === 'reauth' || input.insightsStatus === 'permission') {
+      return 'needs_reconnect';
+    }
+    if (
+      input.insightsStatus === 'failed' ||
+      input.insightsStatus === 'no_data' ||
+      input.insightsStatus === 'rate_limited'
+    ) {
+      return 'fetch_failed';
+    }
+    return 'no_data_yet';
+  }
   return 'ready';
+}
+
+/** Per-target fetch health shown next to post metrics. */
+export function insightsHealthView(input: {
+  insightsStatus?: string | null;
+  lastInsightsError?: string | null;
+  nextInsightsAt?: Date | null;
+  insightsFailureCount?: number | null;
+}) {
+  const status = input.insightsStatus ?? null;
+  return {
+    insights_status: status,
+    insights_error: input.lastInsightsError ?? null,
+    next_insights_at: input.nextInsightsAt ? input.nextInsightsAt.toISOString() : null,
+    insights_failures: input.insightsFailureCount ?? 0,
+    insights_attention:
+      status === 'reauth' || status === 'permission' || status === 'failed' || status === 'no_data',
+    insights_reconnect: status === 'reauth' || status === 'permission',
+  };
 }
 
 export function buildChannelAnalyticsView(input: {
@@ -87,6 +131,11 @@ export function buildChannelAnalyticsView(input: {
   externalPostId?: string | null;
   live: ParsedInsights | null;
   lastInsightsAt: Date | null;
+  /** Insights scheduler state for this target (coverage / last error). */
+  insightsStatus?: string | null;
+  lastInsightsError?: string | null;
+  nextInsightsAt?: Date | null;
+  insightsFailureCount?: number | null;
   omaLikes: number;
   omaPublicComments: number;
   omaCommentsTotal: number;
@@ -112,6 +161,7 @@ export function buildChannelAnalyticsView(input: {
     externalPostId: input.externalPostId,
     hasLiveInsights: Boolean(input.live),
     unsupported,
+    insightsStatus: input.insightsStatus,
   });
 
   const useDemo = demo && !input.live && input.isPublished && !unsupported;
@@ -175,6 +225,7 @@ export function buildChannelAnalyticsView(input: {
     insights_at: input.lastInsightsAt?.toISOString() ?? input.live?.fetchedAt ?? null,
     external_post_id: input.externalPostId ?? null,
     status: displayStatus,
+    ...insightsHealthView(input),
     kpis: { views, engagements, reach },
     organic_views: {
       reach,

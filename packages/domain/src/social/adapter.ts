@@ -73,6 +73,23 @@ export type PostInsights = {
   fetchedAt: string;
 };
 
+/** Hints for picking the right metric set (e.g. Instagram Stories vs Reels). */
+export type InsightsFetchOptions = { contentType?: string | null };
+
+/**
+ * Throw for errors that apply to the whole account (token invalid, rate limit, permission) so
+ * the insights scheduler can flag the account or back off instead of silently retrying.
+ */
+export function throwIfAccountLevelInsightsHttpError(
+  network: string,
+  res: Response,
+  body: Record<string, unknown>,
+) {
+  if (res.status === 401 || res.status === 403 || res.status === 429) {
+    throw httpError(network, res, body);
+  }
+}
+
 /** A post that already exists on the network (used to backfill optimal-time snapshots). */
 export type RecentNetworkPost = {
   externalPostId: string;
@@ -122,7 +139,11 @@ export interface SocialProviderAdapter {
   /** Optional reconciliation for providers whose publish endpoint returns an operation ID. */
   fetchPublishStatus?(page: PublishablePage, externalId: string): Promise<PublishStatusResult>;
   /** Optional live engagement for a published post id. Return null when the network has none. */
-  fetchInsights?(page: PublishablePage, externalPostId: string): Promise<PostInsights | null>;
+  fetchInsights?(
+    page: PublishablePage,
+    externalPostId: string,
+    opts?: InsightsFetchOptions,
+  ): Promise<PostInsights | null>;
   /**
    * Optional listing of recent live posts (including those not published via OMA).
    * Used to backfill PostMetricSnapshot. Omit when the network has no list API

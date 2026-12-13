@@ -2,6 +2,7 @@ import { publishMediaUrls } from '../time/publish-media';
 import {
   expiresIn,
   httpError,
+  throwIfAccountLevelInsightsHttpError,
   readJson,
   SocialProviderError,
   type FetchLike,
@@ -488,7 +489,10 @@ export class TikTokAdapter implements SocialProviderAdapter {
       },
     );
     const body = await readJson(res);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      throwIfAccountLevelInsightsHttpError('tiktok', res, body);
+      return null;
+    }
     const list = (body.data as { videos?: Array<Record<string, unknown>> } | undefined)?.videos;
     const row = list?.[0];
     if (!row) return null;

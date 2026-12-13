@@ -2578,29 +2578,36 @@ enum ContentPublishState {
 }
 
 model ContentPublishTarget {
-  id               String              @id
-  tenantId         String
-  contentItemId    String
-  socialPageId     String
-  publishState     ContentPublishState @default(NONE)
-  publishAttempts  Int                 @default(0)
-  nextPublishAt    DateTime?
-  lastPublishError String?
-  workerPickedAt   DateTime?
-  externalPostId   String?
-  externalPostUrl  String?
-  publishedAt      DateTime?
+  id                   String              @id
+  tenantId             String
+  contentItemId        String
+  socialPageId         String
+  publishState         ContentPublishState @default(NONE)
+  publishAttempts      Int                 @default(0)
+  nextPublishAt        DateTime?
+  lastPublishError     String?
+  workerPickedAt       DateTime?
+  externalPostId       String?
+  externalPostUrl      String?
+  publishedAt          DateTime?
   /// Last fetched provider insights JSON (impressions/likes/comments). Honest zeros until live.
-  insightsJson     String?
-  lastInsightsAt   DateTime?
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
-  contentItem      ContentItem         @relation(fields: [contentItemId], references: [id], onDelete: Cascade)
-  socialPage       SocialPage          @relation(fields: [socialPageId], references: [id], onDelete: Cascade)
+  insightsJson         String?
+  lastInsightsAt       DateTime?
+  /// Insights coverage: next post-age schedule point (1h, 6h, 24h, daily to D7, D14, D30).
+  nextInsightsAt       DateTime?
+  /// scheduled | ok | complete | failed | no_data | rate_limited | reauth | permission | unsupported | no_external_id
+  insightsStatus       String?
+  lastInsightsError    String?
+  insightsFailureCount Int                 @default(0)
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  contentItem          ContentItem         @relation(fields: [contentItemId], references: [id], onDelete: Cascade)
+  socialPage           SocialPage          @relation(fields: [socialPageId], references: [id], onDelete: Cascade)
 
   @@unique([contentItemId, socialPageId])
   @@index([tenantId, contentItemId])
   @@index([publishState, nextPublishAt])
+  @@index([publishState, nextInsightsAt])
   @@index([socialPageId])
 }
 

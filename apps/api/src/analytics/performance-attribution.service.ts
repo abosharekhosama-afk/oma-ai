@@ -4,6 +4,7 @@ import {
   clampPerformanceDays,
   computePerformanceAttribution,
   parsePerformanceGroupBy,
+  summarizeInsightsCoverage,
   type PerformanceGroupBy,
 } from '@oma/domain';
 
@@ -40,7 +41,7 @@ export class PerformanceAttributionService {
     const pillarKeys = [
       ...new Set(rows.map((r) => r.pillarKey).filter((x): x is string => Boolean(x))),
     ];
-    const [products, pillars] = await Promise.all([
+    const [products, pillars, coverageRows] = await Promise.all([
       productIds.length
         ? prisma.brandProduct.findMany({
             where: { tenantId, brandId, id: { in: productIds } },
@@ -58,6 +59,19 @@ export class PerformanceAttributionService {
             select: { key: true, nameEn: true, nameAr: true },
           })
         : Promise.resolve([]),
+      // Insights coverage: is every published post in the window still getting metrics?
+      prisma.contentPublishTarget
+        .findMany({
+          where: {
+            tenantId,
+            publishState: 'PUBLISHED',
+            publishedAt: { gte: from, lte: now },
+            contentItem: { brandId },
+          },
+          select: { insightsStatus: true, nextInsightsAt: true, lastInsightsAt: true },
+          take: 5000,
+        })
+        .catch(() => []),
     ]);
     const productNames = new Map(products.map((p) => [p.id, p.currentSnapshot?.name || p.name]));
     const pillarNames = new Map<string, { en: string; ar: string }>();
@@ -116,6 +130,7 @@ export class PerformanceAttributionService {
           vs_brand_avg_pct: c.vsBrandAvgPct,
         })),
         unattributed_posts: result.unattributedPosts,
+        metrics_coverage: summarizeInsightsCoverage(coverageRows, now),
       },
     };
   }
