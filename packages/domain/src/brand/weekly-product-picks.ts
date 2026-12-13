@@ -1,6 +1,15 @@
+import {
+  discriminativeTrendTopics,
+  foldTrendText,
+  productTrendTokens,
+  type StoreTrendSignal,
+} from './trend-signals';
+
 /**
  * Deterministic "products of the week" (content loop phase 1). No AI calls: a pure score over
- * scan facts (media, discount, stock, freshness, richness) plus optional Search Console demand.
+ * scan facts (media, discount, stock, freshness, richness) plus optional Search Console demand,
+ * store merchandising signals (bestseller/trending/featured) and market topics from competitor
+ * and social-listening posts (phase 2).
  * The weekly plan prefers these picks; humans can pin, swap, or dismiss any of them.
  */
 
@@ -24,6 +33,8 @@ export type WeeklyPickReasonCode =
   | 'rich_details'
   | 'search_signal'
   | 'new_arrival'
+  | 'store_trending'
+  | 'market_trend'
   | 'pinned';
 
 export type WeeklyPickReason = {
@@ -49,6 +60,24 @@ export type WeeklyPickCandidate = {
   mediaCount: number;
   lastFeaturedAt?: Date | string | null;
   firstSeenAt?: Date | string | null;
+  /** Store merchandising signals from the scan (bestseller, trending, featured …). */
+  storeTrendSignals?: ReadonlyArray<StoreTrendSignal | string>;
+};
+
+export type WeeklyScoreContext = {
+  now: Date;
+  searchQueries?: string[];
+  /** Trending topic tokens from recent competitor / listening posts. */
+  trendTopics?: string[];
+};
+
+const STORE_SIGNAL_LABELS: Record<string, { en: string; ar: string }> = {
+  bestseller: { en: 'best seller', ar: 'الأكثر مبيعًا' },
+  trending: { en: 'trending', ar: 'رائج' },
+  featured: { en: 'featured', ar: 'مميّز' },
+  popular: { en: 'popular', ar: 'الأكثر طلبًا' },
+  top_rated: { en: 'top rated', ar: 'الأعلى تقييمًا' },
+  hot: { en: 'hot', ar: 'مطلوب بقوة' },
 };
 
 export type ScoredWeeklyCandidate = {
@@ -165,7 +194,7 @@ function reason(
 /** Pure score of one candidate; reasons explain every point added or removed. */
 export function scoreWeeklyCandidate(
   candidate: WeeklyPickCandidate,
-  ctx: { now: Date; searchQueries?: string[] },
+  ctx: WeeklyScoreContext,
 ): ScoredWeeklyCandidate {
   const reasons: WeeklyPickReason[] = [];
 
@@ -268,6 +297,43 @@ export function scoreWeeklyCandidate(
     }
   }
 
+  const storeSignals = [...new Set(candidate.storeTrendSignals ?? [])].filter(
+    (s) => STORE_SIGNAL_LABELS[s],
+  );
+  if (storeSignals.length) {
+    const en = storeSignals.map((s) => STORE_SIGNAL_LABELS[s]!.en).join(', ');
+    const ar = storeSignals.map((s) => STORE_SIGNAL_LABELS[s]!.ar).join('، ');
+    reasons.push(
+      reason(
+        'store_trending',
+        Math.min(24, 14 + 5 * (storeSignals.length - 1)),
+        `Store marks it as ${en}`,
+        `المتجر يصنّفه: ${ar}`,
+        storeSignals.join(' | '),
+      ),
+    );
+  }
+
+  const topics = (ctx.trendTopics ?? []).map((t) => foldTrendText(t)).filter(Boolean);
+  if (topics.length) {
+    const tokens = productTrendTokens(candidate);
+    const strong = topics.filter((t) => tokens.strong.has(t));
+    const weak = topics.filter((t) => !tokens.strong.has(t) && tokens.weak.has(t));
+    // Name/category matches count fully; description-only matches need two distinct topics.
+    const matched = strong.length ? [...strong, ...weak] : weak.length >= 2 ? weak : [];
+    if (matched.length) {
+      reasons.push(
+        reason(
+          'market_trend',
+          Math.min(20, 8 + 4 * strong.length + 2 * weak.length),
+          'Matches topics trending with competitors / social listening',
+          'يطابق مواضيع رائجة عند المنافسين / الرصد الاجتماعي',
+          matched.slice(0, 4).join(' | '),
+        ),
+      );
+    }
+  }
+
   const firstSeen = toTime(candidate.firstSeenAt);
   if (firstSeen != null && (ctx.now.getTime() - firstSeen) / DAY_MS < WEEKLY_PICK_FRESHNESS_DAYS) {
     reasons.push(reason('new_arrival', 5, 'New in the catalog', 'جديد في الكتالوج'));
@@ -291,12 +357,14 @@ export function rankWeeklyCandidates(input: {
   candidates: WeeklyPickCandidate[];
   now?: Date;
   searchQueries?: string[];
+  trendTopics?: string[];
 }): ScoredWeeklyCandidate[] {
   const now = input.now ?? new Date();
   const products = input.candidates.filter((c) => (c.kind ?? 'PRODUCT') !== 'SERVICE');
   const names = new Map(products.map((c) => [c.brandProductId, c.name]));
+  const trendTopics = discriminativeTrendTopics(input.trendTopics ?? [], products);
   return products
-    .map((c) => scoreWeeklyCandidate(c, { now, searchQueries: input.searchQueries }))
+    .map((c) => scoreWeeklyCandidate(c, { now, searchQueries: input.searchQueries, trendTopics }))
     .sort(
       (a, b) =>
         b.score - a.score ||
@@ -317,6 +385,7 @@ export function selectWeeklyPicks(input: {
   pinnedIds?: string[];
   excludedIds?: string[];
   searchQueries?: string[];
+  trendTopics?: string[];
 }): WeeklyPickSelection[] {
   const count = clampWeeklyPickCount(input.count ?? DEFAULT_WEEKLY_PICK_COUNT);
   const ranked = rankWeeklyCandidates(input);
@@ -357,6 +426,7 @@ export function nextWeeklyAlternative(input: {
   currentIds: string[];
   excludedIds?: string[];
   searchQueries?: string[];
+  trendTopics?: string[];
 }): ScoredWeeklyCandidate | null {
   const skip = new Set([...input.currentIds, ...(input.excludedIds ?? [])]);
   const ranked = rankWeeklyCandidates(input).filter((r) => !skip.has(r.brandProductId));

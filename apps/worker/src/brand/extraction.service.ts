@@ -38,6 +38,7 @@ import {
   shouldAdoptRenderedExtraction,
   productMediaUrlCount,
   shouldUseJsRender,
+  productAttributesJson,
   type WebsiteConnectorPort,
 } from '@oma/domain';
 import {
@@ -156,7 +157,7 @@ async function persistCatalog(input: {
       sourceUrl: product.sourceUrl ?? null,
       platformId: product.platformId ?? null,
       variantCount: product.variantCount ?? null,
-      attributesJson: product.attributes?.length ? JSON.stringify(product.attributes) : null,
+      attributesJson: productAttributesJson(product),
       extractionSource: product.extractionSource ?? null,
       confidence: product.confidence ?? null,
     };

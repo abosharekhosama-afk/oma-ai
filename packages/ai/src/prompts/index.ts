@@ -13,6 +13,7 @@ export {
   USER_INPUT_OPEN,
   buildContentGenerationPrompt,
 } from './content-generation';
+export { buildPostGenerationPrompt, postFormatTask } from './post-generation';
 export {
   THREAD_CLOSE,
   THREAD_OPEN,

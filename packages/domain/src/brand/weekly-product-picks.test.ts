@@ -203,3 +203,79 @@ describe('parseWeeklyPickReasons', () => {
     expect(parseWeeklyPickReasons('nope')).toEqual([]);
   });
 });
+
+describe('phase 2 trend signals', () => {
+  it('store_trending: rewards store bestseller/trending/featured signals with bilingual labels', () => {
+    const plain = scoreWeeklyCandidate(candidate('a'), { now: NOW });
+    const hot = scoreWeeklyCandidate(
+      candidate('b', { storeTrendSignals: ['bestseller', 'featured'] }),
+      {
+        now: NOW,
+      },
+    );
+    const r = hot.reasons.find((x) => x.code === 'store_trending');
+    expect(r).toBeDefined();
+    expect(r!.weight).toBe(19);
+    expect(r!.label.en).toContain('best seller');
+    expect(r!.label.ar).toContain('الأكثر مبيعًا');
+    expect(r!.detail).toBe('bestseller | featured');
+    expect(hot.score - plain.score).toBe(19);
+    // Unknown signals are ignored.
+    const odd = scoreWeeklyCandidate(candidate('c', { storeTrendSignals: ['weird'] }), {
+      now: NOW,
+    });
+    expect(odd.reasons.some((x) => x.code === 'store_trending')).toBe(false);
+  });
+
+  it('market_trend: matches trending competitor/listening topics on name or category', () => {
+    const c = candidate('a', { name: 'Vitamin C Serum', category: 'Skincare' });
+    const scored = scoreWeeklyCandidate(c, { now: NOW, trendTopics: ['serum', 'retinol'] });
+    const r = scored.reasons.find((x) => x.code === 'market_trend');
+    expect(r).toBeDefined();
+    expect(r!.weight).toBe(12);
+    expect(r!.detail).toBe('serum');
+    expect(r!.label.ar).toContain('رائجة');
+    // Description-only needs two distinct topics.
+    const desc = candidate('d', { name: 'Night Cream', description: 'With retinol for glow' });
+    expect(
+      scoreWeeklyCandidate(desc, { now: NOW, trendTopics: ['retinol'] }).reasons.some(
+        (x) => x.code === 'market_trend',
+      ),
+    ).toBe(false);
+    expect(
+      scoreWeeklyCandidate(desc, { now: NOW, trendTopics: ['retinol', 'glow'] }).reasons.some(
+        (x) => x.code === 'market_trend',
+      ),
+    ).toBe(true);
+    // Arabic folding (أ/ا, ة/ه).
+    const ar = candidate('e', { name: 'كريم الألوة المرطب' });
+    expect(
+      scoreWeeklyCandidate(ar, { now: NOW, trendTopics: ['الالوه'] }).reasons.some(
+        (x) => x.code === 'market_trend',
+      ),
+    ).toBe(true);
+  });
+
+  it('ranking lifts trending products and ignores topics shared by most of the catalog', () => {
+    const candidates = [
+      candidate('a', { name: 'Velvet Lip Balm' }),
+      candidate('b', { name: 'Velvet Serum' }),
+      candidate('c', { name: 'Velvet Toner' }),
+      candidate('d', { name: 'Velvet Mask' }),
+      candidate('e', { name: 'Velvet Cleanser' }),
+    ];
+    const ranked = rankWeeklyCandidates({ candidates, now: NOW, trendTopics: ['velvet', 'serum'] });
+    expect(ranked[0]!.brandProductId).toBe('b');
+    const top = ranked[0]!.reasons.find((r) => r.code === 'market_trend');
+    expect(top?.detail).toBe('serum');
+    expect(ranked.slice(1).every((r) => !r.reasons.some((x) => x.code === 'market_trend'))).toBe(
+      true,
+    );
+    const picks = selectWeeklyPicks({
+      candidates: [...candidates, candidate('f', { storeTrendSignals: ['trending'] })],
+      now: NOW,
+      count: 5,
+    });
+    expect(picks[0]!.brandProductId).toBe('f');
+  });
+});

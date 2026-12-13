@@ -118,6 +118,14 @@ export function WeeklyPicksPanel({ brandId }: { brandId: string }) {
               {' · '}
               {t('brand.weeklyPicks.candidates').replace('{count}', String(data.candidates_count))}
               {data.search_signal ? ' · ' + t('brand.weeklyPicks.searchSignalOn') : ''}
+              {data.market_trend_signal ? ' · ' + t('brand.weeklyPicks.marketTrendOn') : ''}
+              {data.store_trend_products
+                ? ' · ' +
+                  t('brand.weeklyPicks.storeTrendCount').replace(
+                    '{count}',
+                    String(data.store_trend_products),
+                  )
+                : ''}
             </p>
           ) : null}
         </div>

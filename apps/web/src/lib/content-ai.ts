@@ -39,7 +39,7 @@ export type ContentAiProposal = {
 };
 
 export type ContentAiFallbackReason =
-  'ai_not_configured' | 'ai_disabled' | 'billing' | 'no_brand' | 'empty_result';
+  'ai_not_configured' | 'ai_disabled' | 'billing' | 'budget' | 'no_brand' | 'empty_result';
 
 type ApiVariant = {
   text?: string;
@@ -164,6 +164,10 @@ export function fallbackReasonText(reason: ContentAiFallbackReason, locale: stri
       return ar
         ? 'السبب: خطتك لا تشمل الذكاء الاصطناعي أو نفد الرصيد.'
         : 'Reason: your plan does not include AI or credits ran out.';
+    case 'budget':
+      return ar
+        ? 'السبب: تم بلوغ حد ميزانية الذكاء الاصطناعي لهذا الشهر.'
+        : 'Reason: the monthly AI budget limit was reached.';
     case 'no_brand':
       return ar ? 'السبب: اختر علامة تجارية أولاً.' : 'Reason: pick a brand first.';
     default:
@@ -277,7 +281,8 @@ export function fallbackReasonFor(err: unknown): ContentAiFallbackReason | null 
   const code = e?.code ?? e?.data?.error?.code;
   if (code === 'AI_NOT_CONFIGURED' || code === 'NOT_CONFIGURED') return 'ai_not_configured';
   if (code === 'AI_DISABLED') return 'ai_disabled';
-  if (code === 'BILLING_NOT_ENABLED') return 'billing';
+  if (code === 'BILLING_NOT_ENABLED' || code === 'PLAN_FEATURE_REQUIRED') return 'billing';
+  if (code === 'BUDGET_EXCEEDED') return 'budget';
   return null;
 }
 
@@ -407,4 +412,532 @@ export function appendAiRunId(
 ) {
   if (proposal.source !== 'ai' || !proposal.runId) return current;
   return current.includes(proposal.runId) ? current : [...current, proposal.runId];
+}
+
+/* ------------------------- Content loop phase 2: full post per slot ------------------------- */
+
+export type PostContentType = 'POST' | 'STATIC' | 'REEL' | 'CAROUSEL' | 'STORY';
+export type PostTone = 'professional' | 'friendly' | 'bold' | 'playful';
+export type PostLength = 'short' | 'medium' | 'long';
+
+export const POST_TONES: readonly PostTone[] = ['professional', 'friendly', 'bold', 'playful'];
+export const POST_LENGTHS: readonly PostLength[] = ['short', 'medium', 'long'];
+
+export type PostScene = {
+  seconds: number;
+  visual: string;
+  onScreenText: string;
+  voiceover: string;
+};
+export type PostSlide = { index: number; heading: string; body: string; visualNote: string };
+export type PostFrame = { index: number; text: string; stickerPrompt: string; visualNote: string };
+
+export type GeneratedPostVariant = {
+  hook: string;
+  caption: string;
+  cta: string;
+  hashtags: string[];
+  mediaBrief: string;
+  scenes: PostScene[];
+  coverTitle: string;
+  slides: PostSlide[];
+  ctaSlide: string;
+  frames: PostFrame[];
+  rationale: string;
+  factual: boolean;
+  groundingRefs: ContentAiGroundingRef[];
+  /** Publishable caption ready to apply (hook + body + CTA + hashtags). */
+  composedCaption: string;
+  generic?: boolean;
+};
+
+export type PostFormatSpec = {
+  channel: string;
+  contentType: PostContentType;
+  aspectRatio: string;
+  captionMax: number;
+  hashtagMax: number;
+  note: string;
+};
+
+export type PostProductContext = {
+  name: string;
+  brandProductId: string | null;
+  discoveredProductId: string | null;
+  price: string | null;
+  currency: string | null;
+  discountPct: number | null;
+};
+
+export type GeneratedPostProposal = {
+  source: 'ai' | 'template';
+  contentType: PostContentType;
+  variants: GeneratedPostVariant[];
+  banner: string;
+  runId: string | null;
+  fallbackReason?: ContentAiFallbackReason;
+  formatSpec: PostFormatSpec | null;
+  product: PostProductContext | null;
+  pillarName: string | null;
+  grounded: boolean;
+  warnings: string[];
+};
+
+type ApiPostVariant = {
+  hook?: string;
+  caption?: string;
+  cta?: string;
+  hashtags?: string[];
+  media_brief?: string;
+  scenes?: Array<{
+    seconds?: number;
+    visual?: string;
+    on_screen_text?: string;
+    voiceover?: string;
+  }>;
+  cover_title?: string;
+  slides?: Array<{ index?: number; heading?: string; body?: string; visual_note?: string }>;
+  cta_slide?: string;
+  frames?: Array<{ index?: number; text?: string; sticker_prompt?: string; visual_note?: string }>;
+  rationale?: string;
+  factual?: boolean;
+  grounding_refs?: ApiVariant['grounding_refs'];
+  composed_caption?: string;
+  generic?: boolean;
+};
+
+type ApiPostData = {
+  source?: 'ai' | 'template';
+  fallback_reason?: ContentAiFallbackReason | null;
+  content_type?: string;
+  run_id?: string | null;
+  banner?: string;
+  grounded?: boolean;
+  warnings?: string[];
+  variants?: ApiPostVariant[];
+  format_spec?: {
+    channel?: string;
+    content_type?: string;
+    aspect_ratio?: string;
+    caption_max?: number;
+    hashtag_max?: number;
+    note?: string;
+  } | null;
+  product_context?: {
+    name?: string | null;
+    brand_product_id?: string | null;
+    discovered_product_id?: string | null;
+    price?: string | null;
+    currency?: string | null;
+    discount_pct?: number | null;
+  } | null;
+  strategy_context?: { pillar_name?: string | null; pillar_key?: string | null } | null;
+};
+
+export function normalizePostType(raw?: string | null): PostContentType {
+  const v = (raw ?? '').trim().toUpperCase();
+  if (v === 'VIDEO') return 'REEL';
+  return (['POST', 'STATIC', 'REEL', 'CAROUSEL', 'STORY'] as const).includes(v as PostContentType)
+    ? (v as PostContentType)
+    : 'POST';
+}
+
+/** Publishable caption for a variant (same rules as the API's composed caption). */
+export function composeVariantCaption(
+  v: Pick<GeneratedPostVariant, 'hook' | 'caption' | 'cta' | 'hashtags' | 'frames'>,
+  contentType: PostContentType,
+): string {
+  let body: string;
+  if (contentType === 'STORY') {
+    body = [v.frames.map((f) => f.text).join('\n'), v.cta].filter(Boolean).join('\n\n');
+  } else {
+    const head = v.hook && !v.caption.startsWith(v.hook) ? v.hook : '';
+    const cta = v.cta && !v.caption.includes(v.cta) ? v.cta : '';
+    body = [head, v.caption, cta].filter(Boolean).join('\n\n');
+  }
+  return [body, v.hashtags.join(' ')].filter(Boolean).join('\n\n');
+}
+
+function str(v: unknown): string {
+  return typeof v === 'string' ? v.trim() : '';
+}
+
+export function mapPostProposal(
+  data: ApiPostData | undefined,
+  locale: string,
+  fallbackType: PostContentType,
+): GeneratedPostProposal | null {
+  const contentType = normalizePostType(data?.content_type ?? fallbackType);
+  const variants: GeneratedPostVariant[] = (data?.variants ?? []).map((v) => {
+    const base = {
+      hook: str(v.hook),
+      caption: str(v.caption),
+      cta: str(v.cta),
+      hashtags: (v.hashtags ?? []).map((t) => String(t).trim()).filter(Boolean),
+      mediaBrief: str(v.media_brief),
+      scenes: (v.scenes ?? []).map((s) => ({
+        seconds: Number(s.seconds) || 0,
+        visual: str(s.visual),
+        onScreenText: str(s.on_screen_text),
+        voiceover: str(s.voiceover),
+      })),
+      coverTitle: str(v.cover_title),
+      slides: (v.slides ?? []).map((s, i) => ({
+        index: Number(s.index) || i + 1,
+        heading: str(s.heading),
+        body: str(s.body),
+        visualNote: str(s.visual_note),
+      })),
+      ctaSlide: str(v.cta_slide),
+      frames: (v.frames ?? []).map((f, i) => ({
+        index: Number(f.index) || i + 1,
+        text: str(f.text),
+        stickerPrompt: str(f.sticker_prompt),
+        visualNote: str(f.visual_note),
+      })),
+      rationale: str(v.rationale),
+      factual: Boolean(v.factual),
+      groundingRefs: mapRefs(v.grounding_refs),
+      generic: v.generic,
+    };
+    return {
+      ...base,
+      composedCaption: str(v.composed_caption) || composeVariantCaption(base, contentType),
+    };
+  });
+  const usable = variants.filter((v) => v.composedCaption || v.scenes.length || v.slides.length);
+  if (!usable.length) return null;
+  const source = data?.source === 'template' ? 'template' : 'ai';
+  const reason = data?.fallback_reason ?? undefined;
+  const spec = data?.format_spec;
+  const product = data?.product_context;
+  return {
+    source,
+    contentType,
+    variants: usable,
+    banner:
+      source === 'template'
+        ? templateBanner(locale, reason)
+        : reviewBanner(locale, data?.banner ?? ''),
+    runId: source === 'ai' ? (data?.run_id ?? null) : null,
+    fallbackReason: source === 'template' ? reason : undefined,
+    formatSpec: spec
+      ? {
+          channel: str(spec.channel),
+          contentType: normalizePostType(spec.content_type ?? contentType),
+          aspectRatio: str(spec.aspect_ratio),
+          captionMax: Number(spec.caption_max) || 0,
+          hashtagMax: Number(spec.hashtag_max) || 0,
+          note: str(spec.note),
+        }
+      : null,
+    product: product?.name
+      ? {
+          name: product.name,
+          brandProductId: product.brand_product_id ?? null,
+          discoveredProductId: product.discovered_product_id ?? null,
+          price: product.price ?? null,
+          currency: product.currency ?? null,
+          discountPct: product.discount_pct ?? null,
+        }
+      : null,
+    pillarName: data?.strategy_context?.pillar_name ?? null,
+    grounded: Boolean(data?.grounded),
+    warnings: data?.warnings ?? [],
+  };
+}
+
+const LOCAL_ASPECT: Record<PostContentType, string> = {
+  POST: '4:5',
+  STATIC: '4:5',
+  CAROUSEL: '4:5',
+  REEL: '9:16',
+  STORY: '9:16',
+};
+
+/**
+ * Realistic local template post for the slot's format (used when the API is unreachable for
+ * AI reasons). Never states prices or claims; always shown with the template banner + reason.
+ */
+export function localPostProposal(input: {
+  contentType: string;
+  locale: string;
+  brandName?: string;
+  productName?: string | null;
+  channel?: string;
+  tone?: PostTone;
+  variantCount?: number;
+  reason?: ContentAiFallbackReason;
+}): GeneratedPostProposal {
+  const ar = isArLocale(input.locale);
+  const type = normalizePostType(input.contentType);
+  const brand = input.brandName?.trim() || (ar ? 'علامتنا' : 'our brand');
+  const subject = input.productName?.trim() || brand;
+  const tag = '#' + (brand.replace(/[^\p{L}\p{N}_]/gu, '') || 'brand');
+  const cta = ar ? 'اكتشفوه الآن عبر الرابط في البايو' : 'Discover it now — link in bio';
+  const n = Math.min(3, Math.max(1, input.variantCount ?? 2));
+  const hooks = ar
+    ? [
+        'تعرّف على ' + subject,
+        'هكذا يصير يومك أسهل مع ' + subject,
+        'سؤال سريع: هل جرّبتم ' + subject + '؟',
+      ]
+    : [
+        'Meet ' + subject,
+        'This is how ' + subject + ' makes your day easier',
+        'Quick question: have you tried ' + subject + '?',
+      ];
+  const variants: GeneratedPostVariant[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const hook = hooks[i % hooks.length]!;
+    const caption = ar
+      ? hook + '. نشارككم لماذا يحبّه عملاؤنا وكيف يناسب روتينكم. شاركونا رأيكم في التعليقات.'
+      : hook +
+        '. Here is why customers love it and how it fits your routine. Tell us what you think in the comments.';
+    const v: GeneratedPostVariant = {
+      hook,
+      caption,
+      cta,
+      hashtags: type === 'STORY' ? [] : [tag],
+      mediaBrief:
+        type === 'POST' || type === 'STATIC'
+          ? ar
+            ? 'صورة ' + subject + ' بمقاس ' + LOCAL_ASPECT[type] + ' بإضاءة طبيعية'
+            : subject + ' photo, ' + LOCAL_ASPECT[type] + ', natural light'
+          : '',
+      scenes: [],
+      coverTitle: '',
+      slides: [],
+      ctaSlide: '',
+      frames: [],
+      rationale: ar
+        ? 'قالب محلي — عدّله ليناسب صوت علامتك قبل النشر.'
+        : 'Local template — adapt it to your brand voice before publishing.',
+      factual: false,
+      groundingRefs: [],
+      composedCaption: '',
+    };
+    if (type === 'REEL') {
+      v.scenes = ar
+        ? [
+            {
+              seconds: 2,
+              visual: 'لقطة قريبة لـ' + subject + ' مع حركة سريعة',
+              onScreenText: hook,
+              voiceover: hook,
+            },
+            {
+              seconds: 6,
+              visual: 'استخدام ' + subject + ' في موقف يومي حقيقي',
+              onScreenText: 'الاستخدام اليومي',
+              voiceover: 'شوفوا كيف نستخدمه كل يوم.',
+            },
+            {
+              seconds: 6,
+              visual: 'تفاصيل المنتج عن قرب',
+              onScreenText: 'التفاصيل اللي بتفرق',
+              voiceover: 'التفاصيل الصغيرة هي اللي بتفرق.',
+            },
+            { seconds: 4, visual: 'لقطة نهائية مع الشعار', onScreenText: cta, voiceover: cta },
+          ]
+        : [
+            {
+              seconds: 2,
+              visual: 'Close-up of ' + subject + ' with a quick move',
+              onScreenText: hook,
+              voiceover: hook,
+            },
+            {
+              seconds: 6,
+              visual: subject + ' in a real everyday moment',
+              onScreenText: 'Everyday use',
+              voiceover: 'Here is how we use it every day.',
+            },
+            {
+              seconds: 6,
+              visual: 'Detail shots up close',
+              onScreenText: 'The details that matter',
+              voiceover: 'It is the small details that make the difference.',
+            },
+            { seconds: 4, visual: 'End frame with logo', onScreenText: cta, voiceover: cta },
+          ];
+    } else if (type === 'CAROUSEL') {
+      const heads = ar
+        ? ['ما هو ' + subject + '؟', 'لماذا تحتاجه', 'كيف تستخدمه', 'نصيحة من فريقنا']
+        : ['What is ' + subject + '?', 'Why you need it', 'How to use it', 'A tip from our team'];
+      v.coverTitle = hook;
+      v.slides = heads.map((heading, idx) => ({
+        index: idx + 1,
+        heading,
+        body: ar
+          ? 'نقطة قصيرة وواضحة تشرح الفكرة.'
+          : 'One short, clear point that explains the idea.',
+        visualNote: ar ? 'صورة المنتج بخلفية بسيطة' : 'Product photo on a clean background',
+      }));
+      v.ctaSlide = cta;
+    } else if (type === 'STORY') {
+      v.frames = [
+        {
+          index: 1,
+          text: hook,
+          stickerPrompt: ar ? 'استطلاع: جرّبتوه؟ نعم / لسا' : 'Poll: tried it? Yes / Not yet',
+          visualNote: '',
+        },
+        {
+          index: 2,
+          text: ar ? 'شوفوا التفاصيل عن قرب' : 'See the details up close',
+          stickerPrompt: '',
+          visualNote: '',
+        },
+        {
+          index: 3,
+          text: ar ? 'شو رأيكم؟' : 'What do you think?',
+          stickerPrompt: ar ? 'شريط تفاعل إيموجي' : 'Emoji slider',
+          visualNote: '',
+        },
+        { index: 4, text: cta, stickerPrompt: ar ? 'ملصق رابط' : 'Link sticker', visualNote: '' },
+      ];
+    }
+    v.composedCaption = composeVariantCaption(v, type);
+    variants.push(v);
+  }
+  return {
+    source: 'template',
+    contentType: type,
+    variants,
+    banner: templateBanner(input.locale, input.reason),
+    runId: null,
+    fallbackReason: input.reason,
+    formatSpec: {
+      channel: input.channel?.split(',')[0]?.trim().toLowerCase() || 'instagram',
+      contentType: type,
+      aspectRatio: LOCAL_ASPECT[type],
+      captionMax: 0,
+      hashtagMax: 0,
+      note: '',
+    },
+    product: input.productName
+      ? {
+          name: input.productName,
+          brandProductId: null,
+          discoveredProductId: null,
+          price: null,
+          currency: null,
+          discountPct: null,
+        }
+      : null,
+    pillarName: null,
+    grounded: false,
+    warnings: [],
+  };
+}
+
+/**
+ * Full format-aware post for a saved content slot. Stable Idempotency-Key (same payload in the
+ * same minute replays one AI run, so double clicks never cost two credits) and one shared
+ * in-flight request. AI-unavailable errors fall back to a local template with the reason.
+ */
+export async function generatePostForSlot(input: {
+  contentId: string;
+  contentType: string;
+  locale: string;
+  tone?: PostTone;
+  length?: PostLength;
+  variantCount?: number;
+  brandName?: string;
+  productName?: string | null;
+  channel?: string;
+}): Promise<GeneratedPostProposal> {
+  const type = normalizePostType(input.contentType);
+  const body = {
+    tone: input.tone,
+    length: input.length,
+    language: input.locale,
+    variant_count: Math.min(3, Math.max(1, input.variantCount ?? 2)),
+  };
+  const key = stableAiIdempotencyKey('post-' + input.contentId, body);
+  const fallback = (reason: ContentAiFallbackReason) =>
+    localPostProposal({
+      contentType: type,
+      locale: input.locale,
+      brandName: input.brandName,
+      productName: input.productName,
+      channel: input.channel,
+      tone: input.tone,
+      variantCount: body.variant_count,
+      reason,
+    });
+  try {
+    const res = await dedupeInflight(key, () =>
+      api<{ data?: ApiPostData }>('/api/v1/content/' + input.contentId + '/ai/generate-post', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': key },
+        body: JSON.stringify(body),
+      }),
+    );
+    return mapPostProposal(res.data, input.locale, type) ?? fallback('empty_result');
+  } catch (err) {
+    const reason = fallbackReasonFor(err);
+    if (reason) return fallback(reason);
+    throw err;
+  }
+}
+
+/** Internal production notes (script / slides / frames / media brief) for the post's team. */
+export function postProductionNotes(
+  variant: GeneratedPostVariant,
+  contentType: PostContentType,
+  locale: string,
+): string {
+  const ar = isArLocale(locale);
+  const lines: string[] = [
+    ar ? '🎬 خطة إنتاج المنشور (اقتراح ذكاء اصطناعي)' : '🎬 Post production plan (AI proposal)',
+  ];
+  if (contentType === 'REEL') {
+    lines.push((ar ? 'الهوك (أول ثانيتين): ' : 'Hook (first 2s): ') + variant.hook);
+    let t = 0;
+    variant.scenes.forEach((s, i) => {
+      const from = t;
+      t += s.seconds;
+      lines.push(
+        (ar ? 'مشهد ' : 'Scene ') +
+          (i + 1) +
+          ' (' +
+          from +
+          '–' +
+          t +
+          's): ' +
+          s.visual +
+          (s.onScreenText ? (ar ? ' | نص الشاشة: ' : ' | On-screen: ') + s.onScreenText : '') +
+          (s.voiceover ? (ar ? ' | التعليق الصوتي: ' : ' | Voiceover: ') + s.voiceover : ''),
+      );
+    });
+  } else if (contentType === 'CAROUSEL') {
+    lines.push((ar ? 'الغلاف: ' : 'Cover: ') + variant.coverTitle);
+    for (const s of variant.slides) {
+      lines.push(
+        (ar ? 'شريحة ' : 'Slide ') +
+          s.index +
+          ': ' +
+          s.heading +
+          (s.body ? ' — ' + s.body : '') +
+          (s.visualNote ? (ar ? ' | الصورة: ' : ' | Visual: ') + s.visualNote : ''),
+      );
+    }
+    lines.push((ar ? 'شريحة الدعوة: ' : 'CTA slide: ') + variant.ctaSlide);
+  } else if (contentType === 'STORY') {
+    for (const f of variant.frames) {
+      lines.push(
+        (ar ? 'إطار ' : 'Frame ') +
+          f.index +
+          ': ' +
+          f.text +
+          (f.stickerPrompt ? (ar ? ' | ملصق: ' : ' | Sticker: ') + f.stickerPrompt : '') +
+          (f.visualNote ? (ar ? ' | الصورة: ' : ' | Visual: ') + f.visualNote : ''),
+      );
+    }
+  }
+  if (variant.mediaBrief) lines.push((ar ? 'وصف الوسائط: ' : 'Media brief: ') + variant.mediaBrief);
+  if (variant.rationale) lines.push((ar ? 'لماذا: ' : 'Why: ') + variant.rationale);
+  return lines.filter(Boolean).join('\n');
 }

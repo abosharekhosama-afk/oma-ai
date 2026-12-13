@@ -3,6 +3,8 @@ import {
   DomainError,
   clampWeeklyPickCount,
   discountPercent,
+  discriminativeTrendTopics,
+  extractTrendTopics,
   newId,
   nextWeeklyAlternative,
   parseWeekStart,
@@ -11,6 +13,7 @@ import {
   scoreWeeklyCandidate,
   selectWeeklyPicks,
   stockState,
+  storeTrendSignalsFromAttributes,
   weekStartUtc,
   type WeeklyPickCandidate,
   type WeeklyPickReason,
@@ -22,6 +25,9 @@ import type { AuditService } from '../audit/audit.service';
 /** Bound on how many catalog products are scored per brand (300-product stores fit easily). */
 const MAX_SCORED_PRODUCTS = 3000;
 const SEARCH_SIGNAL_DAYS = 28;
+/** Window and bounds for competitor / listening trend topics. */
+const MARKET_TREND_DAYS = 30;
+const MARKET_TREND_MAX_POSTS = 400;
 const ALTERNATIVES_SHOWN = 8;
 
 export type WeeklyPickAction = 'pin' | 'unpin' | 'swap' | 'dismiss' | 'restore';
@@ -38,6 +44,7 @@ type Snapshot = {
   availability: string | null;
   sourceUrl: string | null;
   scanAttemptId: string;
+  attributesJson: string | null;
 };
 
 type CandidateRow = WeeklyPickCandidate & { snapshot: Snapshot };
@@ -54,6 +61,7 @@ const SNAPSHOT_SELECT = {
   availability: true,
   sourceUrl: true,
   scanAttemptId: true,
+  attributesJson: true,
 } as const;
 
 /** Usable product media: approved, or scan-imported and not rejected. */
@@ -110,6 +118,90 @@ async function recentSearchQueries(tenantId: string, brandId: string): Promise<s
   return [...new Set(rows.map((r) => r.keyword.trim()).filter(Boolean))].slice(0, 50);
 }
 
+function parseJsonList(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.map((v) => String(v ?? '').trim()).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Trending topic tokens for the brand from the last 30 days of social listening: hits of the
+ * brand's own TOPIC/COMPETITOR/BRAND rules and of its competitors' listening rules, weighted by
+ * engagement. Competitor posts store no captions, so competitor signal comes through their
+ * listening rules. Empty when nothing is set up (never throws).
+ */
+export async function recentMarketTrendTopics(
+  tenantId: string,
+  brandId: string,
+): Promise<string[]> {
+  try {
+    const prisma = getPrisma();
+    const since = new Date(Date.now() - MARKET_TREND_DAYS * 24 * 60 * 60 * 1000);
+    const [brand, rules, competitors] = await Promise.all([
+      prisma.brandWorkspace.findFirst({
+        where: tenantWhere(tenantId, { id: brandId }),
+        select: { name: true },
+      }),
+      prisma.listeningRule.findMany({
+        where: { tenantId, brandId },
+        select: { id: true, kind: true, keywordsJson: true },
+        take: 50,
+      }),
+      prisma.competitor.findMany({
+        where: { tenantId, brandId },
+        select: { name: true, listeningRuleId: true },
+        take: 50,
+      }),
+    ]);
+    const ruleIds = [
+      ...new Set([
+        ...rules.map((r) => r.id),
+        ...competitors.map((c) => c.listeningRuleId).filter((x): x is string => Boolean(x)),
+      ]),
+    ];
+    if (!ruleIds.length) return [];
+    const hits = await prisma.listeningHit.findMany({
+      where: {
+        tenantId,
+        ruleId: { in: ruleIds },
+        capturedAt: { gte: since },
+        isHidden: false,
+        isExcluded: false,
+      },
+      orderBy: { capturedAt: 'desc' },
+      take: MARKET_TREND_MAX_POSTS,
+      select: {
+        content: true,
+        likeCount: true,
+        commentCount: true,
+        shareCount: true,
+        matchedKeywordsJson: true,
+      },
+    });
+    if (!hits.length) return [];
+    // Brand / competitor names and brand-rule keywords are not market topics.
+    const exclude = [
+      brand?.name ?? '',
+      ...competitors.map((c) => c.name),
+      ...rules.filter((r) => r.kind === 'BRAND').flatMap((r) => parseJsonList(r.keywordsJson)),
+    ].filter(Boolean);
+    return extractTrendTopics(
+      hits.map((h) => ({
+        text: h.content,
+        engagement: h.likeCount + h.commentCount * 2 + h.shareCount * 3,
+        keywords: parseJsonList(h.matchedKeywordsJson),
+      })),
+      { exclude },
+    );
+  } catch {
+    return [];
+  }
+}
+
 async function loadCandidates(tenantId: string, brandId: string): Promise<CandidateRow[]> {
   const scanId = await ensureBrandProductsForLatestScan(tenantId, brandId);
   const products = await getPrisma().brandProduct.findMany({
@@ -151,6 +243,7 @@ async function loadCandidates(tenantId: string, brandId: string): Promise<Candid
       mediaCount: mediaCount.get(s.id) ?? 0,
       lastFeaturedAt: p.lastFeaturedAt,
       firstSeenAt: p.firstSeenAt,
+      storeTrendSignals: storeTrendSignalsFromAttributes(s.attributesJson),
       snapshot: s,
     });
   }
@@ -259,8 +352,11 @@ export class WeeklyPicksService {
     const dismissedIds = rows
       .filter((r) => r.status === 'SWAPPED_OUT')
       .map((r) => r.brandProductId);
-    const searchQueries = await recentSearchQueries(tenantId, brandId);
-    const ranked = rankWeeklyCandidates({ candidates, searchQueries });
+    const [searchQueries, trendTopics] = await Promise.all([
+      recentSearchQueries(tenantId, brandId),
+      recentMarketTrendTopics(tenantId, brandId),
+    ]);
+    const ranked = rankWeeklyCandidates({ candidates, searchQueries, trendTopics });
     const skip = new Set([...activeIds, ...dismissedIds]);
     const alternatives = ranked
       .filter((r) => !skip.has(r.brandProductId))
@@ -300,6 +396,9 @@ export class WeeklyPicksService {
         generated: rows.length > 0,
         candidates_count: candidates.length,
         search_signal: searchQueries.length > 0,
+        market_trend_signal: trendTopics.length > 0,
+        market_trend_topics: discriminativeTrendTopics(trendTopics, candidates).slice(0, 8),
+        store_trend_products: candidates.filter((c) => c.storeTrendSignals?.length).length,
         picks: picks.filter((p) => p.status !== 'SWAPPED_OUT'),
         dismissed: picks.filter((p) => p.status === 'SWAPPED_OUT'),
         alternatives: alternatives.map((alt) => {
@@ -332,10 +431,11 @@ export class WeeklyPicksService {
     await billingService.assertWriteAccess(tenantId);
     const weekStart = this.week(input.week_start);
     const count = clampWeeklyPickCount(input.count ?? undefined);
-    const [candidates, existing, searchQueries] = await Promise.all([
+    const [candidates, existing, searchQueries, trendTopics] = await Promise.all([
       loadCandidates(tenantId, brandId),
       getPrisma().weeklyProductPick.findMany({ where: { tenantId, brandId, weekStart } }),
       recentSearchQueries(tenantId, brandId),
+      recentMarketTrendTopics(tenantId, brandId),
     ]);
     if (!candidates.length) {
       throw new DomainError(
@@ -357,6 +457,7 @@ export class WeeklyPicksService {
       pinnedIds: keptIds,
       excludedIds,
       searchQueries,
+      trendTopics,
     });
     const selectedIds = new Set(selection.map((s) => s.brandProductId));
     const existingById = new Map(existing.map((r) => [r.brandProductId, r]));
@@ -515,14 +616,16 @@ export class WeeklyPicksService {
     pick: { weekStart: Date; brandProductId: string },
     requested?: string | null,
   ) {
-    const [candidates, weekRows, searchQueries] = await Promise.all([
+    const [candidates, weekRows, searchQueries, rawTopics] = await Promise.all([
       loadCandidates(tenantId, brandId),
       getPrisma().weeklyProductPick.findMany({
         where: { tenantId, brandId, weekStart: pick.weekStart },
         select: { brandProductId: true, status: true },
       }),
       recentSearchQueries(tenantId, brandId),
+      recentMarketTrendTopics(tenantId, brandId),
     ]);
+    const trendTopics = discriminativeTrendTopics(rawTopics, candidates);
     const currentIds = weekRows
       .filter((r) => r.status !== 'SWAPPED_OUT')
       .map((r) => r.brandProductId);
@@ -532,12 +635,18 @@ export class WeeklyPicksService {
       if (requested === pick.brandProductId || currentIds.includes(requested)) {
         throw validation('Replacement product is already picked this week');
       }
-      return scoreWeeklyCandidate(target, { now: new Date(), searchQueries });
+      return scoreWeeklyCandidate(target, { now: new Date(), searchQueries, trendTopics });
     }
     const excludedIds = weekRows
       .filter((r) => r.status === 'SWAPPED_OUT')
       .map((r) => r.brandProductId);
-    const alt = nextWeeklyAlternative({ candidates, currentIds, excludedIds, searchQueries });
+    const alt = nextWeeklyAlternative({
+      candidates,
+      currentIds,
+      excludedIds,
+      searchQueries,
+      trendTopics: rawTopics,
+    });
     if (!alt) {
       throw new DomainError(
         'CONFLICT_STATE',

@@ -426,6 +426,20 @@ function isExcluded(el: HTMLElement, stop: HTMLElement | null = null): boolean {
   return false;
 }
 
+/** Short merchandising badge texts in a product section (e.g. "Best seller", "ترند"). */
+function badgeLabels(container: HTMLElement): string[] {
+  const out = new Set<string>();
+  for (const el of container.querySelectorAll(
+    '[class*="badge"], [class*="ribbon"], [class*="label"], [class*="tag"], [class*="flag"], [class*="sticker"]',
+  )) {
+    if (isExcluded(el, container)) continue;
+    const text = (el.text ?? '').replace(/\s+/g, ' ').trim();
+    if (text && text.length <= 40) out.add(text);
+    if (out.size >= 12) break;
+  }
+  return [...out];
+}
+
 function textOf(el: HTMLElement | null | undefined): string {
   return (el?.text ?? '').replace(/\s+/g, ' ').trim();
 }
@@ -973,6 +987,7 @@ export function productFromDetailDom(
     const og = absolute(metaContent(root, 'og:image'), pageUrl);
     if (og) media = curateProductMedia([{ kind: 'IMAGE', url: og }], { base: pageUrl, cap });
   }
+  const badges = badgeLabels(container);
   const categoryLabel =
     subcategory && category && subcategory !== category
       ? `${category} › ${subcategory}`
@@ -994,6 +1009,7 @@ export function productFromDetailDom(
     media,
     sourceUrl: pageUrl,
     attributes: attributes.slice(0, 20),
+    ...(badges.length ? { merchandisingLabels: badges } : {}),
     extractionSource: 'DOM_DETAIL',
     confidence: SOURCE_CONFIDENCE.DOM_DETAIL,
   };
@@ -1068,6 +1084,13 @@ export function mergeProductRecords(
     platformId: pick('platformId'),
     variantCount: pick('variantCount'),
     attributes: attributes.slice(0, 20),
+    ...(hi.merchandisingLabels?.length || lo.merchandisingLabels?.length
+      ? {
+          merchandisingLabels: [
+            ...new Set([...(hi.merchandisingLabels ?? []), ...(lo.merchandisingLabels ?? [])]),
+          ].slice(0, 12),
+        }
+      : {}),
     extractionSource: hi.extractionSource,
     confidence: Math.min(1, Math.max(hi.confidence ?? 0, lo.confidence ?? 0) + 0.02),
   };
