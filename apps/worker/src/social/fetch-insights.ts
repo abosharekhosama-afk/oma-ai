@@ -29,7 +29,20 @@ export async function runInsightsTick(
       externalPostId: { not: null },
       OR: [{ lastInsightsAt: null }, { lastInsightsAt: { lte: staleBefore } }],
     },
-    include: { socialPage: true, contentItem: { select: { brandId: true, publishedAt: true } } },
+    include: {
+      socialPage: true,
+      contentItem: {
+        select: {
+          brandId: true,
+          publishedAt: true,
+          brandProductId: true,
+          discoveredProductId: true,
+          contentType: true,
+          channel: true,
+          pillarKey: true,
+        },
+      },
+    },
     take: BATCH,
     orderBy: { lastInsightsAt: 'asc' },
   });
@@ -68,6 +81,15 @@ export async function runInsightsTick(
           publishedAt: target.publishedAt ?? target.contentItem?.publishedAt,
           insightsJson,
           capturedAt: now,
+          // Phase 3: attribution for product / format / platform / pillar analytics. The
+          // target's own network is the platform (one post can fan out to several).
+          attribution: {
+            brandProductId: target.contentItem?.brandProductId ?? null,
+            discoveredProductId: target.contentItem?.discoveredProductId ?? null,
+            contentType: target.contentItem?.contentType ?? null,
+            channel: fromSocialEnum(page.network) || target.contentItem?.channel || null,
+            pillarKey: target.contentItem?.pillarKey ?? null,
+          },
         });
       }
       if (insights) updated += 1;

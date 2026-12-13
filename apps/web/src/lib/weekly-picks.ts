@@ -31,6 +31,8 @@ export type WeeklyPick = {
   pinned: boolean;
   status: 'ACTIVE' | 'SWAPPED_OUT' | 'USED';
   reasons: WeeklyPickReason[];
+  /** Best-performing format for this product (phase 3), e.g. REEL. */
+  recommended_format?: string | null;
   last_featured_at: string | null;
   product: WeeklyPickProduct;
 };
@@ -39,6 +41,7 @@ export type WeeklyPickAlternative = {
   brand_product_id: string;
   score: number;
   reasons: WeeklyPickReason[];
+  recommended_format?: string | null;
   product: WeeklyPickProduct;
 };
 
@@ -52,6 +55,10 @@ export type WeeklyPicksData = {
   market_trend_topics?: string[];
   /** Products the store marks as bestseller / trending / featured. */
   store_trend_products?: number;
+  /** Recent post performance fed the scoring (phase 3). */
+  performance_signal?: boolean;
+  performance_posts_measured?: number;
+  brand_best_format?: string | null;
   picks: WeeklyPick[];
   dismissed: WeeklyPick[];
   alternatives: WeeklyPickAlternative[];
