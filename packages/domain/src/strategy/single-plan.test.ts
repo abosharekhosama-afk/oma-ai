@@ -3,6 +3,7 @@ import { buildPlanWorkRequestDrafts, pillarSourceKey } from './plan-work-request
 import {
   organicPlanInputSchema,
   organicPlanIssues,
+  cadenceFrequencyText,
   correctLegacyCadence,
   distributePostsPerWeek,
   pillarKeyFromLabel,
@@ -19,6 +20,10 @@ describe('DEC-029 4.1 single organic plan model', () => {
     expect(postsPerWeekFromText('8 per month')).toBe(2);
     expect(postsPerWeekFromText('')).toBeNull();
     expect(postsPerWeekFromText('when possible')).toBeNull();
+    // Arabic-Indic digits in AI frequency text (OMA-006 bypass: these used
+    // to parse as no number, so the weekly fallback returned 1).
+    expect(postsPerWeekFromText('٣ منشورات أسبوعياً')).toBe(3);
+    expect(postsPerWeekFromText('١٢ منشورًا أسبوعيًا')).toBe(12);
   });
 
   it('distributes a total cadence across channels instead of multiplying it (OMA-006)', () => {
@@ -58,9 +63,32 @@ describe('DEC-029 4.1 single organic plan model', () => {
     expect(correctLegacyCadence(seeded(3), null).map((r) => r.posts_per_week)).toEqual([
       1, 1, 1, 0,
     ]);
-    // Genuine AI-proposal cadence with per-channel formats is untouched.
-    const proposal = seeded(3).map((r, i) => ({ ...r, formats: [`format-${i}`] }));
-    expect(correctLegacyCadence(proposal, null)).toEqual(proposal);
+    // Regression (live Lina plan): AI cadence rows carry PER-CHANNEL formats;
+    // requiring identical formats vetoed the correction, so the organic
+    // editor and execution calendar kept showing 12/week for a 3/week total.
+    const perChannelFormats = seeded(3).map((r, i) => ({ ...r, formats: [`format-${i}`] }));
+    expect(correctLegacyCadence(perChannelFormats, null).map((r) => r.posts_per_week)).toEqual([
+      1, 1, 1, 0,
+    ]);
+    expect(
+      correctLegacyCadence(perChannelFormats, '3 posts per week').map((r) => r.posts_per_week),
+    ).toEqual([1, 1, 1, 0]);
+    // Arabic-Indic stored frequency matching the repeated total: legacy.
+    expect(
+      correctLegacyCadence(seeded(3), '٣ منشورات أسبوعياً').map((r) => r.posts_per_week),
+    ).toEqual([1, 1, 1, 0]);
+    // Genuine 12/week with per-channel formats is protected by its stored
+    // frequency total, which every cadence write now stamps.
+    expect(correctLegacyCadence(perChannelFormats, '12 posts per week')).toEqual(
+      perChannelFormats,
+    );
+    expect(correctLegacyCadence(perChannelFormats, '١٢ منشورًا أسبوعيًا')).toEqual(
+      perChannelFormats,
+    );
+    expect(cadenceFrequencyText(perChannelFormats)).toBe('12 posts per week');
+    expect(
+      correctLegacyCadence(perChannelFormats, cadenceFrequencyText(perChannelFormats)),
+    ).toEqual(perChannelFormats);
   });
 
   it('counts exact expanded content for selected plan items (OMA-006)', () => {

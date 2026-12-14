@@ -10,6 +10,7 @@ import {
   Checkbox,
   Drawer as AntDrawer,
   Input,
+  OmaSelect,
   SelectField,
   TextArea,
 } from '@oma/ui/controls';
@@ -75,7 +76,7 @@ export default function TasksPage() {
   const searchParams = useSearchParams();
   const toast = useToast();
   const [rows, setRows] = useState<TaskRow[]>([]);
-  const [brands, setBrands] = useState<Brand[]>([]);
+  const [allBrands, setAllBrands] = useState<Brand[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [view, setView] = useState<ViewMode>('board');
   const [prefsLoaded, setPrefsLoaded] = useState(false);
@@ -114,7 +115,7 @@ export default function TasksPage() {
       } catch {
         setMembers([]);
       }
-      setBrands(ws.brands as Brand[]);
+      setAllBrands(ws.allBrands as Brand[]);
       setCampaigns(ws.campaigns);
       setCreateForm((f) => ({
         ...f,
@@ -1131,26 +1132,27 @@ export default function TasksPage() {
               </label>
               <label>
                 {t('demo.requests.filter.brand')}
-                <SelectField
+                <OmaSelect
                   value={createForm.brandId}
-                  onChange={(e) =>
+                  testId="demo-create-task-brand"
+                  searchPlaceholder={t('brand.list.searchLabel')}
+                  notFoundContent={t('brand.list.noResults')}
+                  onChange={(brandId) =>
                     setCreateForm((f) => ({
                       ...f,
-                      brandId: e.target.value,
+                      brandId,
                       campaignId: campaigns.some(
-                        (c) => c.id === f.campaignId && c.brandId === e.target.value,
+                        (c) => c.id === f.campaignId && c.brandId === brandId,
                       )
                         ? f.campaignId
                         : '',
                     }))
                   }
-                >
-                  {brands.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {pickCopy(b.name, locale)}
-                    </option>
-                  ))}
-                </SelectField>
+                  options={allBrands.map((b) => ({
+                    value: b.id,
+                    label: pickCopy(b.name, locale) || '—',
+                  }))}
+                />
               </label>
               <label>
                 {t('demo.create.campaign')}

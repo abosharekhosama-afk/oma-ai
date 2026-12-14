@@ -20,6 +20,9 @@ import {
   validateOidcDiscovery,
 } from '@oma/domain';
 import { AuditService } from '../audit/audit.service';
+import { assertPublicHttpsUrl, fetchWithTimeout } from './http-guard';
+
+export { assertPublicHttpsUrl, fetchWithTimeout };
 
 export { verifyOidcIdToken, groupsFromClaims, type IdTokenClaims } from './oidc-token';
 
@@ -74,9 +77,9 @@ export function serializeSsoConfig(row: SsoConfigRow | null) {
     saml_entity_id: row.entityId,
     saml_sso_url: row.protocol === 'saml' ? row.idpEntryUrl : null,
     has_certificate: Boolean(row.certificate),
-    // SAML assertion validation requires a vetted XML-signature library that is
-    // not yet bundled; settings/metadata/test are ready, sign-in stays OIDC.
-    saml_assertion_supported: false,
+    // SAML assertion sign-in is live via @node-saml/node-saml (OMA-019/024);
+    // it activates per workspace once the SAML config is complete + verified.
+    saml_assertion_supported: true,
     role_mapping: parseSsoRoleMapping(row.roleMappingJson),
     default_role: row.defaultRole,
     break_glass_user_id: row.breakGlassUserId,
@@ -99,50 +102,6 @@ export async function getDomainSsoConfig(domain: string) {
   return (await getPrisma().ssoDomainConfig.findUnique({
     where: { domain },
   })) as SsoConfigRow | null;
-}
-
-function assertPublicHttpsUrl(raw: string, field: string): URL {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw new DomainError('VALIDATION_FAILED', `Invalid ${field}`, 400, 'errors.sso_invalid_url', [
-      { field },
-    ]);
-  }
-  const host = url.hostname.toLowerCase();
-  const privateHost =
-    host === 'localhost' ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    /^10\./.test(host) ||
-    /^127\./.test(host) ||
-    /^192\.168\./.test(host) ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-    host === '::1';
-  if (
-    (url.protocol !== 'https:' && !(url.protocol === 'http:' && host === 'localhost')) ||
-    privateHost
-  ) {
-    throw new DomainError(
-      'VALIDATION_FAILED',
-      `${field} must be a public HTTPS URL`,
-      400,
-      'errors.sso_invalid_url',
-      [{ field }],
-    );
-  }
-  return url;
-}
-
-async function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6000);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal, redirect: 'follow' });
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 export type SsoDraft = {
@@ -203,9 +162,9 @@ export async function testSsoConnection(draft: SsoDraft) {
     }
     checks.push({
       id: 'saml_assertion',
-      ok: false,
+      ok: true,
       message:
-        'SAML sign-in activates once the server SAML validation library is enabled; OIDC sign-in is fully supported now',
+        'SAML assertion sign-in is supported; members can sign in once this configuration is saved, enabled and the domain is verified',
     });
   } else {
     const issuer = (typeof draft.oidc_issuer === 'string' ? draft.oidc_issuer : '')

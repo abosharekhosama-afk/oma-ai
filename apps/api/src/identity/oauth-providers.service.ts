@@ -1,5 +1,8 @@
 import { getPrisma } from '@oma/db';
 import { DomainError, newId, pkceChallenge, pkceVerifier } from '@oma/domain';
+import { authCallbackRedirectUri } from './auth-urls';
+
+export { authCallbackRedirectUri };
 
 export const CURRENT_TERMS_VERSION = '2026-11';
 const OAUTH_STATE_TTL_MS = 15 * 60_000;
@@ -23,41 +26,6 @@ function sanitizeReturnPath(next?: string | null): string {
     return '/app';
   }
   return trimmed;
-}
-
-function webBaseUrl(env = process.env): string {
-  return (
-    env.AUTH_OAUTH_REDIRECT_BASE ||
-    env.WEB_BASE_URL ||
-    // WEB_ORIGIN (the Vercel origin, set for CORS) before the Render API host, so Google
-    // login does not send redirect_uri=https://<api>.onrender.com/... when WEB_BASE_URL is unset.
-    (env.WEB_ORIGIN ?? '')
-      .split(',')
-      .map((s) => s.trim())
-      .find(Boolean) ||
-    env.API_PUBLIC_URL ||
-    'http://localhost:3000'
-  ).replace(/\/+$/, '');
-}
-
-export function authCallbackRedirectUri(
-  provider: 'google' | 'facebook' | 'sso',
-  env = process.env,
-): string {
-  if (provider === 'google' && env.GOOGLE_AUTH_REDIRECT_URI?.trim()) {
-    return env.GOOGLE_AUTH_REDIRECT_URI.trim();
-  }
-  if (provider === 'facebook' && env.FACEBOOK_AUTH_REDIRECT_URI?.trim()) {
-    return env.FACEBOOK_AUTH_REDIRECT_URI.trim();
-  }
-  if (provider === 'sso' && env.SSO_REDIRECT_URI?.trim()) {
-    return env.SSO_REDIRECT_URI.trim();
-  }
-  const base = webBaseUrl(env);
-  if (provider === 'sso') {
-    return `${base}/api/v1/auth/sso/callback`;
-  }
-  return `${base}/api/v1/auth/oauth/${provider}/callback`;
 }
 
 export function getAuthProvidersStatus(env = process.env) {
@@ -362,12 +330,28 @@ export async function startSsoFlow(
     );
   }
   if (config.protocol === 'saml') {
-    throw new DomainError(
-      'CONFLICT_STATE',
-      'SAML sign-in activates once the server SAML validation library is enabled. Ask your administrator to use OIDC meanwhile.',
-      409,
-      'errors.sso_saml_pending',
-    );
+    const { buildSamlAuthorizeUrl, isSamlConfigured } = await import('./saml');
+    if (!isSamlConfigured(config as never)) {
+      throw new DomainError(
+        'CONFLICT_STATE',
+        'SAML SSO is missing configuration (entity ID, SSO URL and signing certificate or metadata URL). Ask your workspace administrator to complete SSO settings.',
+        409,
+        'errors.sso_not_configured',
+      );
+    }
+    const state = newId();
+    await getPrisma().authOAuthState.create({
+      data: {
+        id: state,
+        provider: `sso:${domain}`,
+        codeVerifier: JSON.stringify({ protocol: 'saml' }),
+        returnPath: sanitizeReturnPath(input.returnPath),
+        termsVersion: input.termsAccepted ? CURRENT_TERMS_VERSION : null,
+        expiresAt: new Date(Date.now() + OAUTH_STATE_TTL_MS),
+      },
+    });
+    const redirectUrl = await buildSamlAuthorizeUrl(config as never, state, env);
+    return { redirectUrl, state };
   }
   const issuer = (config.oidcIssuer || config.idpIssuer || '').replace(/\/+$/, '');
   let authorizationEndpoint = config.authorizationEndpoint || config.idpEntryUrl;

@@ -31,6 +31,7 @@ const SSO_ERROR_CODES = new Set([
   'sso_required',
   'sso_domain_unverified',
   'sso_user_disabled',
+  'sso_assertion_invalid',
   'sso_failed',
 ]);
 

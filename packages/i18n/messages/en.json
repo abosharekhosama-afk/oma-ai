@@ -4635,7 +4635,7 @@
   "settings.sso.saml.certificate": "IdP signing certificate (PEM)",
   "settings.sso.saml.acsUrl": "ACS URL (give this to your identity provider)",
   "settings.sso.saml.spEntityId": "SP entity ID / audience (give this to your identity provider)",
-  "settings.sso.saml.notLiveYet": "Note: you can save and test this SAML configuration now, but SAML assertion sign-in activates once the server-side SAML validation library is enabled. Until then, members keep signing in with their existing method.",
+  "settings.sso.saml.notLiveYet": "SAML assertion sign-in is supported. Save and enable this configuration, verify the domain, then test a real SAML sign-in before enforcing SSO.",
   "settings.sso.enabled.label": "Enable SSO for this domain",
   "settings.sso.enabled.hint": "When on, people with this email domain can sign in through your identity provider from the login page.",
   "settings.sso.jit.label": "Just-in-time provisioning",
@@ -4694,5 +4694,6 @@
   "settings.sso.activity.action": "Event",
   "settings.sso.activity.actor": "Account",
   "settings.sso.activity.detail": "Detail",
-  "settings.sso.activity.empty": "No SSO sign-in activity yet. Attempts will appear here once SSO is enabled."
+  "settings.sso.activity.empty": "No SSO sign-in activity yet. Attempts will appear here once SSO is enabled.",
+  "errors.sso_assertion_invalid": "Your identity provider response could not be verified. Try signing in again, and if it keeps failing ask your workspace administrator to check the SAML configuration (certificate, entity ID and ACS URL)."
 }

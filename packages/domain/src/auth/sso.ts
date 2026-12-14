@@ -434,6 +434,8 @@ export type SamlMetadata = {
   /** SingleSignOnService location (HTTP-Redirect preferred); null when absent or not https. */
   ssoUrl: string | null;
   certificatePresent: boolean;
+  /** Base64 DER signing certificate body (whitespace stripped), null when absent. */
+  certificate: string | null;
   /** Machine-readable error codes, e.g. 'certificate_missing'. */
   errors: string[];
 };
@@ -465,7 +467,13 @@ function xmlAttr(tag: string, name: string): string | null {
 export function parseSamlMetadata(xml: unknown): SamlMetadata {
   const errors: string[] = [];
   if (typeof xml !== 'string' || !xml.trim()) {
-    return { entityId: null, ssoUrl: null, certificatePresent: false, errors: ['metadata_empty'] };
+    return {
+      entityId: null,
+      ssoUrl: null,
+      certificatePresent: false,
+      certificate: null,
+      errors: ['metadata_empty'],
+    };
   }
 
   const entityTag = /<(?:[A-Za-z0-9_.-]+:)?EntityDescriptor\b[^>]*>/.exec(xml)?.[0];
@@ -497,10 +505,17 @@ export function parseSamlMetadata(xml: unknown): SamlMetadata {
     /<(?:[A-Za-z0-9_.-]+:)?X509Certificate\b[^>]*>([\s\S]*?)<\/(?:[A-Za-z0-9_.-]+:)?X509Certificate\s*>/.exec(
       xml,
     )?.[1];
-  const certificatePresent = Boolean(cert && cert.replace(/\s+/g, '').length > 0);
+  const certificate = cert ? cert.replace(/\s+/g, '') : '';
+  const certificatePresent = certificate.length > 0;
   if (!certificatePresent) errors.push('certificate_missing');
 
-  return { entityId, ssoUrl, certificatePresent, errors };
+  return {
+    entityId,
+    ssoUrl,
+    certificatePresent,
+    certificate: certificatePresent ? certificate : null,
+    errors,
+  };
 }
 
 /* ---------------------------------------------------------- connection test */

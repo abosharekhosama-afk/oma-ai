@@ -660,6 +660,18 @@ export type WorkspaceBrandOption = {
   strategyId: null;
 };
 
+function toWorkspaceBrandOption(
+  b: Awaited<ReturnType<typeof listBrandsProduction>>[number],
+): WorkspaceBrandOption {
+  return {
+    id: b.id,
+    name: { en: b.name, ar: b.name },
+    state: b.status === 'ARCHIVED' ? 'draft' : 'healthy',
+    profileStatus: b.status,
+    strategyId: null,
+  };
+}
+
 export async function loadRequestsWorkspace(): Promise<{
   brands: WorkspaceBrandOption[];
   /** Every workspace brand, for create selectors (rows stay scoped to the active brand). */
@@ -674,16 +686,9 @@ export async function loadRequestsWorkspace(): Promise<{
     brandIds.length ? listAllCampaigns(brandIds) : Promise.resolve([]),
     brandIds.length ? listAllRequests(brandIds) : Promise.resolve([]),
   ]);
-  const toOption = (b: (typeof allBrandRows)[number]): WorkspaceBrandOption => ({
-    id: b.id,
-    name: { en: b.name, ar: b.name },
-    state: b.status === 'ARCHIVED' ? 'draft' : 'healthy',
-    profileStatus: b.status,
-    strategyId: null,
-  });
   return {
-    brands: brandRows.map(toOption),
-    allBrands: allBrandRows.map(toOption),
+    brands: brandRows.map(toWorkspaceBrandOption),
+    allBrands: allBrandRows.map(toWorkspaceBrandOption),
     campaigns: campaigns.map((c) => {
       const row = toCampaignRow(c);
       return { id: row.id, brandId: row.brandId, name: row.name };
@@ -693,20 +698,20 @@ export async function loadRequestsWorkspace(): Promise<{
 }
 
 export async function loadTasksWorkspace(): Promise<{
-  brands: {
-    id: string;
-    name: { en: string; ar: string };
-    state: string;
-    profileStatus: string;
-    strategyId: null;
-  }[];
+  brands: WorkspaceBrandOption[];
+  /** Every workspace brand, for the create selector (task rows stay scoped). */
+  allBrands: WorkspaceBrandOption[];
   campaigns: { id: string; brandId: string; name: { en: string; ar: string } }[];
   tasks: TaskRow[];
 }> {
-  const brandRows = await listScopedBrands();
+  const allBrandRows = await listBrandsProduction();
+  const brandRows = scopeBrands(allBrandRows);
   const brandIds = brandRows.map((b) => b.id);
+  const allBrandIds = allBrandRows.map((b) => b.id);
   const [campaigns, taskBatches, deliverableBatches] = await Promise.all([
-    brandIds.length ? listAllCampaigns(brandIds) : Promise.resolve([]),
+    // Campaigns cover every brand so the create form's campaign options follow
+    // whichever brand is picked there; task/deliverable rows stay scoped below.
+    allBrandIds.length ? listAllCampaigns(allBrandIds) : Promise.resolve([]),
     brandIds.length
       ? Promise.all(brandIds.map((id) => listTasks(id)))
       : Promise.resolve([] as ApiWorkTask[][]),
@@ -720,7 +725,7 @@ export async function loadTasksWorkspace(): Promise<{
       return [row.id, row.name] as const;
     }),
   );
-  const brandNames = new Map(brandRows.map((b) => [b.id, b.name] as const));
+  const brandNames = new Map(allBrandRows.map((b) => [b.id, b.name] as const));
   const deliverables = (deliverableBatches as ApiWorkDeliverable[][]).flat();
   const previewsByTask = new Map<string, string>();
   const previewsByContent = new Map<string, string>();
@@ -756,13 +761,8 @@ export async function loadTasksWorkspace(): Promise<{
     };
   });
   return {
-    brands: brandRows.map((b) => ({
-      id: b.id,
-      name: { en: b.name, ar: b.name },
-      state: b.status === 'ARCHIVED' ? 'draft' : 'healthy',
-      profileStatus: b.status,
-      strategyId: null,
-    })),
+    brands: brandRows.map(toWorkspaceBrandOption),
+    allBrands: allBrandRows.map(toWorkspaceBrandOption),
     campaigns: campaigns.map((c) => {
       const row = toCampaignRow(c);
       return { id: row.id, brandId: row.brandId, name: row.name };

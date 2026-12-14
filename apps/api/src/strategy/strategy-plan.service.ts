@@ -9,6 +9,7 @@ import {
   postsPerWeekFromText,
   distributePostsPerWeek,
   correctLegacyCadence,
+  cadenceFrequencyText,
   STRATEGY_PLAN_LIMITS,
   organicPlanInputSchema,
   mergeSeoProposalsIntoOrganicPlan,
@@ -110,6 +111,18 @@ export async function writeOrganicPlan(
   if (plan.cadence !== undefined) {
     await tx.strategyChannelCadence.deleteMany({ where: { strategyVersionId: scope.versionId } });
     if (plan.cadence.length) {
+      // OMA-006 single source: stamp the stored frequency with the cadence
+      // TOTAL on every write (editor save, AI proposal accept, copy), so a
+      // genuine 12/week plan (3/3/3/3) is distinguishable on read from
+      // legacy rows that repeated a 3/week total per channel.
+      await tx.strategyOrganicTrack.updateMany({
+        where: {
+          strategyVersionId: scope.versionId,
+          tenantId: scope.tenantId,
+          brandId: scope.brandId,
+        },
+        data: { frequency: cadenceFrequencyText(plan.cadence) },
+      });
       await tx.strategyChannelCadence.createMany({
         data: plan.cadence.map((c, i) => ({
           ...base,
@@ -330,6 +343,22 @@ export async function applyFoundationOrganicToPlan(
       })),
     });
   }
+  // Persist the frequency text so the total-vs-per-channel semantics stay
+  // recoverable on read (OMA-006 legacy correction relies on it). Stamp it
+  // even when cadence rows already exist: pre-fix plans whose rows repeated
+  // the total per channel need the stored total to be corrected on read.
+  // Null-only, so a stamped genuine total is never overwritten here.
+  if (input.frequency) {
+    await tx.strategyOrganicTrack.updateMany({
+      where: {
+        strategyVersionId: input.versionId,
+        tenantId: input.tenantId,
+        brandId: input.brandId,
+        frequency: null,
+      },
+      data: { frequency: input.frequency },
+    });
+  }
   const seen = new Set<string>();
   const channels = input.channels
     .map((c) => c.trim().slice(0, 40))
@@ -344,14 +373,6 @@ export async function applyFoundationOrganicToPlan(
     // Frequency text is a TOTAL across channels; distributing keeps draft,
     // plan and calendar on one cadence (OMA-006: 3/week, not 3 per channel).
     const distributed = distributePostsPerWeek(perWeek ?? 3, seededChannels.length);
-    // Persist the frequency text so the total-vs-per-channel semantics stay
-    // recoverable on read (OMA-006 legacy correction relies on it).
-    if (input.frequency) {
-      await tx.strategyOrganicTrack.updateMany({
-        where: { strategyVersionId: input.versionId, frequency: null },
-        data: { frequency: input.frequency },
-      });
-    }
     await tx.strategyChannelCadence.createMany({
       data: seededChannels.map((channel, i) => ({
         ...base,

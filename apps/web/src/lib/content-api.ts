@@ -6,11 +6,12 @@ import { mapLimit } from './map-limit';
 import type { ContentRow } from './demo/stage3-campaigns';
 import type { ApiLocale } from './campaign-api';
 import {
-  listScopedBrands,
+  listBrandsProduction,
   listAllCampaigns,
   listCampaignsForBrand,
   toCampaignRow,
 } from './campaign-api';
+import { scopeBrands } from './active-brand';
 import type { CampaignRow } from './demo/stage3-campaigns';
 
 export type ApiContentWorkflow = {
@@ -522,18 +523,23 @@ export async function updateContentPreferences(
   });
 }
 
+type ContentWorkspaceBrand = {
+  id: string;
+  name: { en: string; ar: string };
+  state: string;
+  profileStatus: string;
+  strategyId: null;
+  timezone?: string;
+  logoUrl?: string | null;
+  previewStyle?: string;
+  accentColor?: string | null;
+};
+
 type ContentWorkspacePayload = {
-  brands: {
-    id: string;
-    name: { en: string; ar: string };
-    state: string;
-    profileStatus: string;
-    strategyId: null;
-    timezone?: string;
-    logoUrl?: string | null;
-    previewStyle?: string;
-    accentColor?: string | null;
-  }[];
+  /** Brands in the active-brand scope; content/campaign rows are loaded for these only. */
+  brands: ContentWorkspaceBrand[];
+  /** Every workspace brand, for in-context selectors (calendar filter, copy-to). */
+  allBrands: ContentWorkspaceBrand[];
   campaigns: CampaignRow[];
   content: ContentRow[];
   policy: 'NONE' | 'OPTIONAL' | 'REQUIRED';
@@ -558,7 +564,8 @@ export async function loadContentWorkspace(opts?: {
   if (!full && fastWorkspaceInflight) return fastWorkspaceInflight;
 
   const run = (async (): Promise<ContentWorkspacePayload> => {
-    const brandRows = await listScopedBrands();
+    const allBrandRows = await listBrandsProduction();
+    const brandRows = scopeBrands(allBrandRows);
     const brandIds = brandRows.map((b) => b.id);
     const primary = brandIds[0];
     const rest = brandIds.slice(1);
@@ -590,18 +597,20 @@ export async function loadContentWorkspace(opts?: {
     const policy =
       (prefs?.approval_policy as 'NONE' | 'OPTIONAL' | 'REQUIRED' | undefined) || 'OPTIONAL';
 
+    const toBrand = (b: (typeof allBrandRows)[number]): ContentWorkspaceBrand => ({
+      id: b.id,
+      name: { en: b.name, ar: b.name },
+      state: b.status === 'ARCHIVED' ? 'draft' : 'healthy',
+      profileStatus: b.status,
+      strategyId: null,
+      timezone: b.timezone,
+      logoUrl: b.logo_url ?? null,
+      previewStyle: b.id === primary ? prefs?.preview_style || 'default' : 'default',
+      accentColor: b.id === primary ? (prefs?.accent_color ?? null) : null,
+    });
     return {
-      brands: brandRows.map((b) => ({
-        id: b.id,
-        name: { en: b.name, ar: b.name },
-        state: b.status === 'ARCHIVED' ? 'draft' : 'healthy',
-        profileStatus: b.status,
-        strategyId: null,
-        timezone: b.timezone,
-        logoUrl: b.logo_url ?? null,
-        previewStyle: b.id === primary ? prefs?.preview_style || 'default' : 'default',
-        accentColor: b.id === primary ? (prefs?.accent_color ?? null) : null,
-      })),
+      brands: brandRows.map(toBrand),
+      allBrands: allBrandRows.map(toBrand),
       campaigns: (Array.isArray(campaigns) ? campaigns : []).map((c) => toCampaignRow(c)),
       content: contentItems.map((c) => toContentRow(c)),
       policy,
