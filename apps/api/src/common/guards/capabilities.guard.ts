@@ -478,6 +478,14 @@ const routeRequirements: Record<string, string[]> = {
   // follows analytics reads and the analytics plan feature.
   'GET /api/v1/exports/calendar': ['content.read'],
   'GET /api/v1/exports/analytics': ['analytics.read'],
+  // SSO settings (OMA-019): GET is any active member so the Agency plan gate
+  // answers before capability checks; form data/mutations require tenant.manage
+  // (also enforced per-method in SsoSettingsController).
+  'GET /api/v1/workspace/sso': [],
+  'PUT /api/v1/workspace/sso': ['tenant.manage'],
+  'POST /api/v1/workspace/sso/test': ['tenant.manage'],
+  'POST /api/v1/workspace/sso/domain/verify': ['tenant.manage'],
+  'POST /api/v1/workspace/sso/users/:userId/disable': ['tenant.manage'],
 };
 
 export function matchRequirements(method: string, path: string): string[] | null {
