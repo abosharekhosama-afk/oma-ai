@@ -20,7 +20,7 @@
     max-width: min(48vw, 200px) !important;
     margin: 0 4px !important;
     overflow: hidden !important;
-    color: #111827 !important;
+    color: var(--oma-workspace-ink) !important;
     font-size: 15px !important;
     font-weight: 700 !important;
     line-height: 1.2 !important;

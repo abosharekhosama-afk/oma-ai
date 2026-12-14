@@ -57,8 +57,10 @@ export function isInternalContentLabel(label: string): boolean {
 }
 
 export function displayContentLabels(labels: string[] | undefined): string[] {
-  return (labels ?? []).filter(
-    (l) => Boolean(l?.trim()) && !isRawId(l) && !isInternalContentLabel(l),
+  if (!Array.isArray(labels)) return [];
+  return labels.filter(
+    (l): l is string =>
+      typeof l === 'string' && Boolean(l.trim()) && !isRawId(l) && !isInternalContentLabel(l),
   );
 }
 

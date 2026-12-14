@@ -28,6 +28,7 @@ import { PostPreview } from '../../../../components/content/post-preview';
 import {
   ApprovalButton,
   FeedPost,
+  FeedPostBoundary,
   type FeedApproval,
   type FeedComment,
 } from '../../../../components/content/feed-post';
@@ -2454,7 +2455,16 @@ export default function ContentPage() {
     if (missing.length === 0) return;
     void mapLimit(missing, 2, (id) =>
       getContentDetail(id)
-        .then((d) => [id, { comments: d.comments ?? [], events: d.approval_events ?? [] }] as const)
+        .then(
+          (d) =>
+            [
+              id,
+              {
+                comments: Array.isArray(d.comments) ? d.comments : [],
+                events: Array.isArray(d.approval_events) ? d.approval_events : [],
+              },
+            ] as const,
+        )
         .catch(() => [id, { comments: [], events: [] }] as const),
     ).then((pairs) => {
       if (live) setFeedDetails((prev) => ({ ...prev, ...Object.fromEntries(pairs) }));
@@ -5108,7 +5118,15 @@ export default function ContentPage() {
                   }}
                 />
               </div>
-              {feedPosts.map((item) => renderFeedPost(item))}
+              {feedPosts.map((item) => (
+                <FeedPostBoundary
+                  key={item.id}
+                  testId={`demo-content-card-${item.id}`}
+                  fallbackLabel={t('content.failed_to_load_content')}
+                >
+                  {renderFeedPost(item)}
+                </FeedPostBoundary>
+              ))}
             </div>
           ) : null}
 

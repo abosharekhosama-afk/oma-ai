@@ -697,7 +697,7 @@ main.oma-container:has(.oma-sched-page) {
 }
 .oma-sched-day-label__key {
   font-size: 10px;
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
 }
 
 .oma-sched-day[data-today='true'] {
@@ -873,7 +873,7 @@ main.oma-container:has(.oma-sched-page) {
 .oma-deliv-table td {
   padding: 12px 14px !important;
   white-space: nowrap !important;
-  border-bottom: 1px solid #f0f1f3 !important;
+  border-bottom: 1px solid var(--oma-surface-muted) !important;
   text-align: start !important;
 }
 .oma-deliv-table th {
@@ -930,7 +930,7 @@ main.oma-container:has(.oma-sched-page) {
 .oma-deliv-grid-card strong {
   font-size: 14px !important;
   font-weight: 600 !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
 }
 .oma-deliv-thumb {
   width: 40px !important;
@@ -951,15 +951,15 @@ main.oma-container:has(.oma-sched-page) {
   border: 0 !important;
   border-radius: 8px !important;
   background: transparent !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
 }
 .oma-req-tab[data-active='true'],
 .oma-req-tab[aria-selected='true'] {
-  background: #eef5ff !important;
-  color: #1d4ed8 !important;
+  background: var(--oma-tint-info-bg-soft) !important;
+  color: var(--oma-link-strong) !important;
   font-weight: 600 !important;
 }
 .oma-req-topbar {
@@ -1006,19 +1006,19 @@ main.oma-container:has(.oma-sched-page) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #5e6166;
+  color: var(--oma-muted);
   font-size: 13px;
   text-decoration: none;
   width: fit-content;
 }
 .oma-deliv-detail__back:hover {
-  color: #111;
+  color: var(--oma-ink-heading);
 }
 .oma-deliv-detail__title {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: #111;
+  color: var(--oma-ink-heading);
   line-height: 1.25;
 }
 .oma-deliv-detail__chips {
@@ -1032,8 +1032,8 @@ main.oma-container:has(.oma-sched-page) {
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #f0f1f3;
-  color: #5e6166;
+  background: var(--oma-surface-muted);
+  color: var(--oma-muted);
 }
 .oma-deliv-detail__unresolved {
   font-size: 12px;
@@ -1186,7 +1186,7 @@ main.oma-container:has(.oma-sched-page) {
 }
 .oma-deliv-detail__side-row strong {
   font-size: 13px;
-  color: #111;
+  color: var(--oma-ink-heading);
 }
 .oma-deliv-detail__links {
   display: flex;
@@ -1206,7 +1206,7 @@ main.oma-container:has(.oma-sched-page) {
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #fef3c7;
+  background: var(--oma-tint-warning-strong);
   color: #92400e;
 }
 
@@ -1215,7 +1215,7 @@ main.oma-container:has(.oma-sched-page) {
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - 140px);
-  background: #f0f1f3;
+  background: var(--oma-surface-muted);
 }
 .oma-review-toolbar {
   display: flex;
@@ -1311,7 +1311,7 @@ main.oma-container:has(.oma-sched-page) {
 }
 .oma-review-thread[data-selected='true'] {
   border-color: #3b82f6;
-  background: #eff6ff;
+  background: var(--oma-tint-info-bg);
 }
 .oma-review-thread__head {
   display: flex;
@@ -1385,7 +1385,7 @@ main.oma-container:has(.oma-sched-page) {
   display: inline-flex !important;
   padding: 3px !important;
   margin-bottom: 12px !important;
-  background: #f0f1f3 !important;
+  background: var(--oma-surface-muted) !important;
   border-radius: 8px !important;
   gap: 2px !important;
 }
@@ -1396,13 +1396,13 @@ main.oma-container:has(.oma-sched-page) {
   border-radius: 6px !important;
   font-size: 12px !important;
   font-weight: 500 !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   cursor: pointer !important;
   text-transform: capitalize !important;
 }
 .oma-review-seg__btn[data-active='true'] {
   background: var(--oma-surface) !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   font-weight: 600 !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important;
 }
@@ -1449,7 +1449,7 @@ main.oma-container:has(.oma-sched-page) {
 .oma-brief-field__label {
   font-size: 12px !important;
   font-weight: 600 !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   line-height: 1.3 !important;
 }
 .oma-brief-field textarea {
@@ -1481,7 +1481,7 @@ main.oma-container:has(.oma-sched-page) {
   display: inline-flex !important;
   gap: 2px !important;
   padding: 3px !important;
-  background: #f0f1f3 !important;
+  background: var(--oma-surface-muted) !important;
   border-radius: 10px !important;
 }
 .oma-reviews-tabs__btn {
@@ -1491,12 +1491,12 @@ main.oma-container:has(.oma-sched-page) {
   border-radius: 8px !important;
   font-size: 13px !important;
   font-weight: 500 !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   cursor: pointer !important;
 }
 .oma-reviews-tabs__btn[data-active='true'] {
   background: var(--oma-surface) !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   font-weight: 600 !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important;
 }
@@ -1512,7 +1512,7 @@ main.oma-container:has(.oma-sched-page) {
     width 0.15s ease !important;
 }
 .oma-reviews-search[data-expanded='true'] {
-  background: #f5f6f7 !important;
+  background: var(--oma-canvas) !important;
   padding: 0 8px 0 4px !important;
   border: 1px solid var(--oma-workspace-border-card) !important;
 }
@@ -1525,7 +1525,7 @@ main.oma-container:has(.oma-sched-page) {
   border: 0 !important;
   border-radius: 8px !important;
   background: transparent !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   cursor: pointer !important;
   font-size: 15px !important;
 }
@@ -1556,7 +1556,7 @@ main.oma-container:has(.oma-sched-page) {
   display: inline-flex !important;
   gap: 2px !important;
   padding: 3px !important;
-  background: #f0f1f3 !important;
+  background: var(--oma-surface-muted) !important;
   border-radius: 10px !important;
 }
 .oma-sched-tabs__btn {
@@ -1566,12 +1566,12 @@ main.oma-container:has(.oma-sched-page) {
   border-radius: 8px !important;
   font-size: 13px !important;
   font-weight: 500 !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   cursor: pointer !important;
 }
 .oma-sched-tabs__btn[data-active='true'] {
   background: var(--oma-surface) !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   font-weight: 600 !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important;
 }
@@ -1595,14 +1595,14 @@ main.oma-container:has(.oma-sched-page) {
   border: 1px solid var(--oma-workspace-border-card) !important;
   border-radius: 8px !important;
   background: var(--oma-surface) !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   font-size: 13px !important;
   cursor: pointer !important;
 }
 .oma-sched-filter-btn[data-active='true'] {
   border-color: #3b82f6 !important;
-  background: #eef5ff !important;
-  color: #1d4ed8 !important;
+  background: var(--oma-tint-info-bg-soft) !important;
+  color: var(--oma-link-strong) !important;
 }
 .oma-sched-filter-btn__count {
   display: inline-flex !important;
@@ -1756,7 +1756,7 @@ main.oma-container:has(.oma-sched-page) {
   font-variant-numeric: tabular-nums;
 }
 .oma-reviews-page .oma-reviews-tabs__btn[data-active='true'] .oma-reviews-tabs__count {
-  background: color-mix(in srgb, var(--oma-primary) 10%, white);
+  background: color-mix(in srgb, var(--oma-primary) 10%, var(--oma-surface));
   color: var(--oma-primary);
 }
 .oma-reviews-page .oma-reviews-search {
@@ -1775,7 +1775,7 @@ main.oma-container:has(.oma-sched-page) {
     box-shadow 140ms ease;
 }
 .oma-reviews-page .oma-reviews-search:focus-within {
-  border-color: color-mix(in srgb, var(--oma-primary) 55%, white);
+  border-color: color-mix(in srgb, var(--oma-primary) 55%, var(--oma-surface));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--oma-primary) 10%, transparent);
 }
 .oma-reviews-page .oma-reviews-search input {
@@ -1908,10 +1908,10 @@ main.oma-container:has(.oma-sched-page) {
 }
 .oma-reviews-page .oma-review-queue-card:hover .oma-review-queue-card__action {
   border-color: #cbd2dd;
-  background: #f9fafb;
+  background: var(--oma-home-day-bg);
 }
 .oma-reviews-page .oma-review-queue-card[data-overdue='true'] {
-  background: color-mix(in srgb, var(--status-danger) 3%, white);
+  background: color-mix(in srgb, var(--status-danger) 3%, var(--oma-surface));
 }
 @media (max-width: 760px) {
   .oma-reviews-page .oma-reviews-controls {
@@ -2038,13 +2038,13 @@ main.oma-container:has(.oma-sched-page) {
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #eceef1;
+  background: var(--oma-divider);
   color: #6c7480;
   font-size: 10px;
   font-weight: 600;
 }
 .oma-reviews-page .oma-reviews-tabs__btn[data-active='true'] .oma-reviews-tabs__count {
-  background: #f0f1f3;
+  background: var(--oma-surface-muted);
   color: #505864;
 }
 .oma-reviews-page .oma-reviews-search {
@@ -2240,7 +2240,7 @@ main.oma-container:has(.oma-sched-page) {
   .oma-ws-tab[data-active='true']
   .oma-reviews-tabs__count {
   background: var(--oma-workspace-tab-active-bg);
-  color: #1677ff;
+  color: var(--oma-primary);
 }
 .oma-reviews-page .oma-ws-tabs.oma-req-tabs.oma-reviews-tabs .oma-reviews-search-tab {
   margin-inline-start: auto !important;
@@ -2381,16 +2381,16 @@ main.oma-container:has(.oma-sched-page) {
   gap: 8px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: #f4f5f7;
-  border: 1px solid #e6e8eb;
+  background: var(--oma-surface-soft);
+  border: 1px solid var(--oma-home-border);
   font-size: 12px;
-  color: #5e6166;
+  color: var(--oma-muted);
 }
 .oma-plx-tz__label {
   opacity: 0.8;
 }
 .oma-plx-tz strong {
-  color: #1f2328;
+  color: var(--oma-home-ink);
   font-weight: 600;
 }
 .oma-plx-tz--sm {
@@ -2408,7 +2408,7 @@ main.oma-container:has(.oma-sched-page) {
   text-align: start !important;
   padding: 8px 10px !important;
   border-radius: 10px !important;
-  border: 1px solid #e8eaed !important;
+  border: 1px solid var(--oma-border-soft) !important;
   background: var(--oma-surface) !important;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
@@ -2467,7 +2467,7 @@ main.oma-container:has(.oma-sched-page) {
 .oma-plx-agenda-channels {
   margin: 0;
   font-size: 12px;
-  color: #4b5563;
+  color: var(--oma-ink-3);
 }
 
 .oma-plx-sched-drawer__head {
@@ -2480,12 +2480,12 @@ main.oma-container:has(.oma-sched-page) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid #e2e3e5;
+  border: 1px solid var(--oma-border);
   background: var(--oma-surface);
   border-radius: 10px;
   padding: 8px 12px;
   font-size: 13px;
-  color: #1f2328;
+  color: var(--oma-home-ink);
   cursor: pointer;
 }
 .oma-plx-datetime-trigger:hover {
@@ -2528,7 +2528,7 @@ main.oma-container:has(.oma-sched-page) {
 .oma-plx-datetime__label {
   font-size: 12px;
   font-weight: 600;
-  color: #5e6166;
+  color: var(--oma-muted);
 }
 .oma-plx-req h3 {
   margin: 0 0 6px;
@@ -2547,7 +2547,7 @@ main.oma-container:has(.oma-sched-page) {
   gap: 0;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--oma-home-control-border);
 }
 .oma-plx-split .ant-btn,
 .oma-plx-split button {
@@ -2556,7 +2556,7 @@ main.oma-container:has(.oma-sched-page) {
 }
 .oma-plx-split .ant-btn + .ant-btn,
 .oma-plx-split button + button {
-  border-inline-start: 1px solid #d0d5dd !important;
+  border-inline-start: 1px solid var(--oma-home-control-border) !important;
 }
 
 /* Schedule layout: full-height filter rail + header icon controls */
@@ -2683,14 +2683,14 @@ main.oma-container:has(.oma-sched-page) {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #5e6166;
+  color: var(--oma-muted);
   font-size: 18px;
   cursor: pointer;
   transition: color 120ms ease;
 }
 .oma-sched-icon-btn:hover,
 .oma-sched-icon-btn[data-active='true'] {
-  color: var(--oma-primary, #1677ff);
+  color: var(--oma-primary, var(--oma-primary));
   background: transparent;
 }
 .oma-sched-header-icons .oma-sched-filter-btn__count {
@@ -2721,7 +2721,7 @@ main.oma-container:has(.oma-sched-page) {
   min-width: 180px;
   padding: 6px;
   border-radius: 12px;
-  border: 1px solid #e6e8eb;
+  border: 1px solid var(--oma-home-border);
   background: var(--oma-surface);
   box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
   display: grid;
@@ -2736,14 +2736,14 @@ main.oma-container:has(.oma-sched-page) {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #1f2328;
+  color: var(--oma-home-ink);
   font-size: 13px;
   cursor: pointer;
   text-align: start;
 }
 .oma-sched-view-popover__item:hover,
 .oma-sched-view-popover__item[data-selected='true'] {
-  background: #f4f5f7;
+  background: var(--oma-surface-soft);
 }
 .oma-sched-week-nav--bar {
   display: flex;
@@ -2877,7 +2877,7 @@ main.oma-container:has(.oma-sched-page) {
 }
 .oma-sched-main[data-view='agenda'] .oma-sched-card {
   min-width: 0;
-  border-inline-start: 3px solid color-mix(in srgb, var(--oma-primary) 64%, white);
+  border-inline-start: 3px solid color-mix(in srgb, var(--oma-primary) 64%, var(--oma-surface));
   padding-inline-start: 14px;
 }
 .oma-sched-main[data-view='queue'] > .oma-sched-queue {

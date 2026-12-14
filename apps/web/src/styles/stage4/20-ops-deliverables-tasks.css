@@ -12,7 +12,7 @@
   border: 1px solid var(--oma-workspace-border-card) !important;
   border-radius: 8px !important;
   background: var(--oma-surface) !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   font-size: 13px !important;
   cursor: pointer !important;
 }
@@ -44,17 +44,17 @@
   border: 0 !important;
   border-radius: 6px !important;
   background: transparent !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   font-size: 13px !important;
   cursor: pointer !important;
   text-align: start !important;
 }
 .oma-view-path__menu button:hover {
-  background: #f5f6f7 !important;
+  background: var(--oma-canvas) !important;
 }
 .oma-view-path__menu button[data-active='true'] {
-  background: #eef5ff !important;
-  color: #1d4ed8 !important;
+  background: var(--oma-tint-info-bg-soft) !important;
+  color: var(--oma-link-strong) !important;
 }
 
 /* Tasks page */
@@ -91,7 +91,7 @@
 .oma-kanban-col {
   flex: 0 0 260px !important;
   width: 260px !important;
-  background: #f0f1f3 !important;
+  background: var(--oma-surface-muted) !important;
   border-radius: 12px !important;
   padding: 10px !important;
   min-height: 360px !important;
@@ -99,7 +99,7 @@
 }
 .oma-kanban-col.is-over {
   background: #e8f0fe !important;
-  border-color: #93c5fd !important;
+  border-color: var(--oma-border-info) !important;
 }
 .oma-kanban-col h3 {
   display: flex !important;
@@ -109,7 +109,7 @@
   padding: 2px 4px !important;
   font-size: 12px !important;
   font-weight: 700 !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   text-transform: uppercase !important;
   letter-spacing: 0.02em !important;
 }
@@ -172,7 +172,7 @@
 .oma-prod-stat strong {
   font-size: 18px !important;
   font-weight: 700 !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
 }
 .oma-prod-stat span {
   font-size: 11px !important;
@@ -203,7 +203,7 @@
   max-height: min(70vh, 720px) !important;
   padding: 10px !important;
   gap: 8px !important;
-  background: #f0f1f3 !important;
+  background: var(--oma-surface-muted) !important;
   border: 1px solid var(--oma-workspace-border-card) !important;
   border-radius: 12px !important;
   box-sizing: border-box !important;
@@ -257,7 +257,7 @@
 .oma-kanban-card-main strong {
   font-size: 13px !important;
   font-weight: 600 !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   line-height: 1.35 !important;
   word-break: break-word !important;
 }
@@ -304,11 +304,11 @@
 .oma-task-title-text {
   font-size: 13px !important;
   font-weight: 600 !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   line-height: 1.35 !important;
 }
 .oma-task-title-btn:hover .oma-task-title-text {
-  color: #1d4ed8 !important;
+  color: var(--oma-link-strong) !important;
 }
 .oma-task-title-meta {
   font-size: 11px !important;
@@ -332,11 +332,11 @@
   background: transparent !important;
   height: auto !important;
   padding: 2px 6px !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   font-weight: 600 !important;
 }
 .oma-view-path__btn--ghost:hover {
-  background: #f0f1f3 !important;
+  background: var(--oma-surface-muted) !important;
   border-radius: 6px !important;
 }
 .oma-breadcrumb-view {
@@ -378,7 +378,7 @@
   border: 1px solid transparent !important;
   border-radius: 8px !important;
   background: transparent !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   cursor: pointer !important;
@@ -386,7 +386,7 @@
 }
 .oma-view-path__btn--ghost:hover,
 .oma-view-path__btn--ghost[aria-expanded='true'] {
-  background: #f0f1f3 !important;
+  background: var(--oma-surface-muted) !important;
   border-color: var(--oma-workspace-border-card) !important;
 }
 .oma-view-path__caret {
@@ -416,18 +416,18 @@
   border: 0 !important;
   border-radius: 8px !important;
   background: transparent !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
   text-align: start !important;
 }
 .oma-view-path__menu button:hover {
-  background: #f5f6f7 !important;
+  background: var(--oma-canvas) !important;
 }
 .oma-view-path__menu button[data-active='true'] {
-  background: #eef5ff !important;
-  color: #1d4ed8 !important;
+  background: var(--oma-tint-info-bg-soft) !important;
+  color: var(--oma-link-strong) !important;
   font-weight: 600 !important;
 }
 .oma-breadcrumb--planable {
@@ -512,7 +512,7 @@
   max-height: 420px !important;
   display: flex !important;
   flex-direction: column !important;
-  background: #f3f4f6 !important;
+  background: var(--oma-surface-hover) !important;
   border: 1px solid var(--oma-workspace-border-card) !important;
   border-radius: 12px !important;
   padding: 10px !important;
@@ -580,7 +580,7 @@
 .oma-prod-stat__value {
   font-size: 22px !important;
   font-weight: 700 !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   line-height: 1.1 !important;
 }
 .oma-prod-stat[data-tone='wip'] {
@@ -588,21 +588,21 @@
   border-color: #d6e8ff !important;
 }
 .oma-prod-stat[data-tone='wip'] .oma-prod-stat__value {
-  color: #1d4ed8 !important;
+  color: var(--oma-link-strong) !important;
 }
 .oma-prod-stat[data-tone='soon'] {
   background: #fff8eb !important;
   border-color: #fde7c3 !important;
 }
 .oma-prod-stat[data-tone='soon'] .oma-prod-stat__value {
-  color: #b45309 !important;
+  color: var(--oma-warning-ink) !important;
 }
 .oma-prod-stat[data-tone='blocked'] {
   background: #fff1f1 !important;
   border-color: #fdd6d6 !important;
 }
 .oma-prod-stat[data-tone='blocked'] .oma-prod-stat__value {
-  color: #b91c1c !important;
+  color: var(--oma-danger-ink) !important;
 }
 .oma-prod-stat[data-tone='review'] {
   background: #f3faf3 !important;
@@ -620,12 +620,12 @@
 /* View path in header — match Content trail weight/color */
 .oma-context-trail--content .oma-breadcrumb-view,
 .oma-breadcrumb-view {
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   font-size: 13px !important;
   font-weight: 600 !important;
 }
 .oma-view-path__btn--ghost {
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   height: 26px !important;
@@ -642,7 +642,7 @@
 }
 .oma-view-path__btn--ghost .anticon {
   font-size: 13px !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
 }
 .oma-view-path__caret {
   font-size: 9px !important;
@@ -651,11 +651,11 @@
 .oma-breadcrumb--planable a,
 .oma-breadcrumb--planable span {
   font-size: 13px !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
 }
 .oma-breadcrumb-view,
 .oma-breadcrumb-view .oma-view-path__btn--ghost span {
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
 }
 
 /* Tasks filter panel — content-like accordion density */
@@ -677,7 +677,7 @@
   padding: 0 8px !important;
   border: 0 !important;
   background: transparent !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   font-size: 13px !important;
   text-align: start !important;
   cursor: pointer !important;
@@ -687,14 +687,14 @@
 .oma-tasks-page .oma-filter-accordion__row[data-open='true'],
 .oma-tasks-workspace .oma-filter-accordion__row:hover,
 .oma-tasks-workspace .oma-filter-accordion__row[data-open='true'] {
-  background: #f5f6f7 !important;
+  background: var(--oma-canvas) !important;
 }
 .oma-tasks-page .oma-filter-accordion__ico,
 .oma-tasks-workspace .oma-filter-accordion__ico {
   width: 18px !important;
   display: inline-flex !important;
   justify-content: center !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   opacity: 0.85 !important;
   font-size: 14px !important;
 }
@@ -718,7 +718,7 @@
   gap: 8px !important;
   min-height: 32px !important;
   font-size: 13px !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   cursor: pointer !important;
 }
 .oma-tasks-page .oma-req-filter-panel__head,
@@ -764,13 +764,13 @@
 .oma-prod-stat__value {
   font-size: 22px !important;
   font-weight: 700 !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
 }
 .oma-prod-stat[data-tone='wip'] .oma-prod-stat__value,
 .oma-prod-stat[data-tone='soon'] .oma-prod-stat__value,
 .oma-prod-stat[data-tone='blocked'] .oma-prod-stat__value,
 .oma-prod-stat[data-tone='review'] .oma-prod-stat__value {
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
 }
 
 /* View path: plain text in breadcrumb */
@@ -788,7 +788,7 @@
   border: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   line-height: 1.2 !important;
@@ -797,7 +797,7 @@
 }
 .oma-view-path__text:hover {
   background: transparent !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   text-decoration: underline !important;
   text-underline-offset: 3px !important;
 }
@@ -865,7 +865,7 @@
   padding: 0 !important;
   background: transparent !important;
   width: 100% !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
 }
 .oma-task-detail__title-input:focus {
   outline: none !important;
@@ -912,7 +912,7 @@
   gap: 6px !important;
   font-size: 12px !important;
   font-weight: 600 !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
 }
 .oma-task-detail__links {
   display: flex !important;
@@ -941,7 +941,7 @@
 }
 .oma-task-detail__checklist li {
   padding: 6px 0 !important;
-  border-bottom: 1px solid #f0f1f3 !important;
+  border-bottom: 1px solid var(--oma-surface-muted) !important;
 }
 .oma-task-detail__checklist label {
   display: flex !important;
@@ -982,7 +982,7 @@
 .oma-task-detail__feed p {
   margin: 0 !important;
   font-size: 13px !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   line-height: 1.4 !important;
 }
 .oma-task-detail__feed time {
@@ -1005,7 +1005,7 @@
   padding: 0 !important;
   margin: 0 !important;
   box-shadow: none !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   cursor: pointer !important;
@@ -1041,28 +1041,28 @@
   border: 0 !important;
   border-radius: 8px !important;
   background: transparent !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   font-size: 13px !important;
   cursor: pointer !important;
   text-align: start !important;
 }
 .oma-view-menu__item:hover {
-  background: #f5f6f7 !important;
+  background: var(--oma-canvas) !important;
 }
 .oma-view-menu__item[data-selected='true'] {
-  background: #eef5ff !important;
-  color: #1d4ed8 !important;
+  background: var(--oma-tint-info-bg-soft) !important;
+  color: var(--oma-link-strong) !important;
   font-weight: 600 !important;
 }
 .oma-view-menu__item-icon {
   width: 18px !important;
   display: inline-flex !important;
   justify-content: center !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
 }
 .oma-view-menu__check {
   margin-inline-start: auto !important;
-  color: #1d4ed8 !important;
+  color: var(--oma-link-strong) !important;
   font-size: 12px !important;
 }
 
@@ -1109,7 +1109,7 @@
   border-radius: 8px !important;
   background: var(--oma-surface) !important;
   font-size: 13px !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   box-sizing: border-box !important;
 }
 .oma-task-detail__fields input {
@@ -1141,7 +1141,7 @@
   border: 1px solid #d9dce1 !important;
   border-radius: 8px !important;
   background: var(--oma-surface) !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   font-size: 13px !important;
   text-align: start !important;
   cursor: pointer !important;
@@ -1195,22 +1195,22 @@
   border: 0 !important;
   border-radius: 8px !important;
   background: transparent !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   font-size: 13px !important;
   text-align: start !important;
   cursor: pointer !important;
 }
 .oma-choice-select__option:hover {
-  background: #f5f6f7 !important;
+  background: var(--oma-canvas) !important;
 }
 .oma-choice-select__option[data-selected='true'] {
-  background: #eef5ff !important;
-  color: #1d4ed8 !important;
+  background: var(--oma-tint-info-bg-soft) !important;
+  color: var(--oma-link-strong) !important;
   font-weight: 600 !important;
 }
 .oma-choice-select__check {
   margin-inline-start: auto !important;
-  color: #1d4ed8 !important;
+  color: var(--oma-link-strong) !important;
   font-size: 12px !important;
 }
 .oma-choice-select__native {
@@ -1232,7 +1232,7 @@
   z-index: 5 !important;
   margin: 0 0 8px !important;
   padding: 8px 6px !important;
-  background: #f3f4f6 !important;
+  background: var(--oma-surface-hover) !important;
   border-bottom: 1px solid var(--oma-workspace-border-card) !important;
 }
 .oma-kanban-cards {
@@ -1253,7 +1253,7 @@
   line-height: inherit !important;
   font-size: 13px !important;
   font-weight: 600 !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   position: relative !important;
   top: 0 !important;
 }
@@ -1317,7 +1317,7 @@
 .oma-brief-field__label {
   font-size: 12px !important;
   font-weight: 600 !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
 }
 @media (max-width: 767px) {
   .oma-req-detail__top {
@@ -1343,7 +1343,7 @@
   border-radius: 8px;
   border: 1px solid var(--oma-workspace-border-strong);
   background: var(--oma-surface);
-  color: #374151;
+  color: var(--oma-ink-2);
   cursor: pointer;
   font-size: 13px;
   line-height: 1;
@@ -1352,8 +1352,8 @@
   justify-content: center;
 }
 .oma-req-row-action:hover:not(:disabled) {
-  background: #f3f4f6;
-  border-color: #d1d5db;
+  background: var(--oma-surface-hover);
+  border-color: var(--oma-border-input);
 }
 .oma-req-row-action:disabled {
   opacity: 0.35;
@@ -1362,7 +1362,7 @@
 .oma-req-row-action--danger:hover:not(:disabled) {
   background: #fef2f2;
   border-color: #fecaca;
-  color: #b91c1c;
+  color: var(--oma-danger-ink);
 }
 
 .oma-req-row-actions {
@@ -1378,11 +1378,11 @@
   padding: 2px 8px;
   font-size: 12px;
   font-weight: 600;
-  color: #1d4ed8;
+  color: var(--oma-link-strong);
   cursor: pointer;
 }
 .oma-req-row-convert:hover {
-  background: #eff6ff;
+  background: var(--oma-tint-info-bg);
 }
 
 /* Requests tabs — match Team & clients (oma-ws-tabs) */
@@ -1409,14 +1409,14 @@
   line-height: 1.2 !important;
 }
 .oma-req-page .oma-ws-tab:hover {
-  background: #f3f4f6 !important;
+  background: var(--oma-surface-hover) !important;
   color: var(--oma-workspace-ink) !important;
 }
 .oma-req-page .oma-ws-tab.is-active,
 .oma-req-page .oma-ws-tab[data-active='true'],
 .oma-req-page .oma-ws-tab[aria-selected='true'] {
   background: var(--oma-workspace-tab-active-bg) !important;
-  color: #1677ff !important;
+  color: var(--oma-primary) !important;
   font-weight: 600 !important;
 }
 .oma-req-title-cell .oma-muted {

@@ -140,8 +140,11 @@ export const homeLinks = {
  * channels its content is planned for (no account connected yet).
  */
 export function brandNetworks(b: Pick<HomeBrandSummary, 'channels' | 'social_pages'>): string[] {
-  const connected = (b.social_pages ?? [])
-    .filter((p) => p.status !== 'DISCONNECTED')
+  const connected = (Array.isArray(b.social_pages) ? b.social_pages : [])
+    .filter((p) => p && p.status !== 'DISCONNECTED' && typeof p.network === 'string')
     .map((p) => p.network);
-  return connected.length ? [...new Set(connected)].sort() : b.channels;
+  const channels = Array.isArray(b.channels)
+    ? b.channels.filter((c): c is string => typeof c === 'string')
+    : [];
+  return connected.length ? [...new Set(connected)].sort() : channels;
 }

@@ -44,7 +44,7 @@
 .oma-brief-field__label {
   font-size: 12px !important;
   font-weight: 600 !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
 }
 @media (max-width: 767px) {
   .oma-req-detail__top {
@@ -70,7 +70,7 @@
   border-radius: 8px;
   border: 1px solid var(--oma-workspace-border-strong);
   background: var(--oma-surface);
-  color: #374151;
+  color: var(--oma-ink-2);
   cursor: pointer;
   font-size: 13px;
   line-height: 1;
@@ -79,8 +79,8 @@
   justify-content: center;
 }
 .oma-req-row-action:hover:not(:disabled) {
-  background: #f3f4f6;
-  border-color: #d1d5db;
+  background: var(--oma-surface-hover);
+  border-color: var(--oma-border-input);
 }
 .oma-req-row-action:disabled {
   opacity: 0.35;
@@ -89,7 +89,7 @@
 .oma-req-row-action--danger:hover:not(:disabled) {
   background: #fef2f2;
   border-color: #fecaca;
-  color: #b91c1c;
+  color: var(--oma-danger-ink);
 }
 
 .oma-req-row-actions {
@@ -105,11 +105,11 @@
   padding: 2px 8px;
   font-size: 12px;
   font-weight: 600;
-  color: #1d4ed8;
+  color: var(--oma-link-strong);
   cursor: pointer;
 }
 .oma-req-row-convert:hover {
-  background: #eff6ff;
+  background: var(--oma-tint-info-bg);
 }
 
 /* Requests tabs — match Team & clients (oma-ws-tabs) */
@@ -228,7 +228,7 @@ button.oma-breadcrumb-workspace {
   border-radius: 8px !important;
   background: transparent !important;
   box-shadow: none !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   line-height: 1.2 !important;
@@ -237,7 +237,7 @@ button.oma-breadcrumb-workspace {
 }
 .oma-breadcrumb-workspace:hover,
 button.oma-breadcrumb-workspace:hover {
-  background: #f3f4f6 !important;
+  background: var(--oma-surface-hover) !important;
 }
 .oma-breadcrumb-workspace-mark {
   width: 18px !important;
@@ -251,7 +251,7 @@ button.oma-breadcrumb-workspace:hover {
 .oma-breadcrumb-workspace-label {
   font-size: 13px !important;
   font-weight: 500 !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   max-width: 140px !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
@@ -289,7 +289,7 @@ button.oma-breadcrumb-workspace:hover {
   padding: 0 !important;
   margin: 0 !important;
   box-shadow: none !important;
-  color: #111 !important;
+  color: var(--oma-ink-heading) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   height: auto !important;
@@ -368,8 +368,8 @@ button.oma-breadcrumb-workspace:hover {
   gap: 12px !important;
 }
 .oma-kb-col {
-  background: #f3f4f6 !important;
-  border: 1px solid #e8eaed !important;
+  background: var(--oma-surface-hover) !important;
+  border: 1px solid var(--oma-border-soft) !important;
   border-radius: 12px !important;
   border-inline-start-width: 0 !important;
   padding: 10px !important;
@@ -377,7 +377,7 @@ button.oma-breadcrumb-workspace:hover {
   min-height: 260px !important;
 }
 .oma-kb-col.is-over {
-  background: #eef2ff !important;
+  background: var(--oma-tint-indigo-bg) !important;
   border-color: #c7d2fe !important;
 }
 .oma-kb-col__head {
@@ -390,7 +390,7 @@ button.oma-breadcrumb-workspace:hover {
 .oma-kb-col__title {
   font-size: 13px !important;
   font-weight: 600 !important;
-  color: #374151 !important;
+  color: var(--oma-ink-2) !important;
   margin: 0 !important;
 }
 .oma-kb-col__count {
@@ -400,7 +400,7 @@ button.oma-breadcrumb-workspace:hover {
   padding: 0 6px !important;
   border-radius: 999px !important;
   background: var(--oma-workspace-border-strong) !important;
-  color: #4b5563 !important;
+  color: var(--oma-ink-3) !important;
   font-size: 11px !important;
   font-weight: 600 !important;
   display: inline-flex !important;
@@ -869,7 +869,7 @@ button.oma-breadcrumb-workspace:hover {
 .oma-compose-field-label {
   font-size: 12px;
   font-weight: 600;
-  color: #5e6166;
+  color: var(--oma-muted);
 }
 .oma-channel-choice {
   display: grid;
@@ -905,7 +905,7 @@ button.oma-breadcrumb-workspace:hover {
 }
 .oma-channel-choice__card[data-selected='true'] {
   border-color: var(--oma-primary, #5367f2);
-  background: color-mix(in srgb, var(--oma-primary, #5367f2) 7%, white);
+  background: color-mix(in srgb, var(--oma-primary, #5367f2) 7%, var(--oma-surface));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--oma-primary, #5367f2) 12%, transparent);
 }
 .oma-channel-choice__icon {
@@ -1156,7 +1156,7 @@ button.oma-breadcrumb-workspace:hover {
 .oma-channel-strip__item[data-selected='true'][data-connected='false'] .oma-channel-strip__avatar {
   border-color: #f79009;
   border-style: dashed;
-  box-shadow: 0 0 0 2px #fffaeb;
+  box-shadow: 0 0 0 2px var(--oma-tint-warning-bg);
 }
 .oma-channel-strip__avatar img {
   inline-size: 100%;
@@ -1167,7 +1167,7 @@ button.oma-breadcrumb-workspace:hover {
 .oma-channel-strip__initial {
   font-size: 14px;
   font-weight: 700;
-  color: #344054;
+  color: var(--oma-home-ink-2);
 }
 .oma-channel-strip__badge {
   position: absolute;
@@ -1179,7 +1179,7 @@ button.oma-breadcrumb-workspace:hover {
   block-size: 16px;
   border-radius: 4px;
   background: var(--oma-surface);
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--oma-border-cool);
   box-shadow: 0 1px 2px rgb(16 24 40 / 8%);
 }
 .oma-channel-strip__add {
@@ -1189,7 +1189,7 @@ button.oma-breadcrumb-workspace:hover {
   block-size: 36px;
   border-radius: 10px;
   border: 1px dashed #cfd4dc;
-  color: #667085;
+  color: var(--oma-home-muted);
   text-decoration: none;
   font-size: 18px;
   line-height: 1;
@@ -1197,7 +1197,7 @@ button.oma-breadcrumb-workspace:hover {
 }
 .oma-channel-strip__add:hover {
   border-color: #98a2b3;
-  color: #344054;
+  color: var(--oma-home-ink-2);
 }
 
 .oma-compose-type-tabs {
@@ -1213,13 +1213,13 @@ button.oma-breadcrumb-workspace:hover {
   padding: 8px 2px 10px;
   font-size: 13px;
   font-weight: 600;
-  color: #98a2b3;
+  color: var(--oma-home-subtle);
   cursor: pointer;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
 }
 .oma-compose-type-tabs button[data-active='true'] {
-  color: #175cd3;
+  color: var(--oma-link);
   border-bottom-color: #175cd3;
 }
 .oma-compose-story-hint {
@@ -1228,11 +1228,11 @@ button.oma-breadcrumb-workspace:hover {
   gap: 8px;
   margin: 0 0 10px;
   padding: 8px 10px;
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--oma-border-cool);
   border-radius: 8px;
   background: var(--oma-workspace-bg-subtle);
   font-size: 12px;
-  color: #475467;
+  color: var(--oma-home-ink-3);
 }
 .oma-compose-story-drop {
   display: grid;
@@ -1240,10 +1240,10 @@ button.oma-breadcrumb-workspace:hover {
   gap: 8px;
   min-block-size: 160px;
   margin: 0 0 12px;
-  border: 1.5px dashed #d0d5dd;
+  border: 1.5px dashed var(--oma-home-control-border);
   border-radius: 12px;
   background: #fcfcfd;
-  color: #667085;
+  color: var(--oma-home-muted);
   font-size: 13px;
   text-align: center;
   padding: 16px;
@@ -1267,13 +1267,13 @@ button.oma-breadcrumb-workspace:hover {
   gap: 4px;
   font-size: 10px;
   font-weight: 700;
-  color: #667085;
+  color: var(--oma-home-muted);
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
 .oma-plan-post__rail-sync button {
   appearance: none;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--oma-home-control-border);
   background: var(--oma-surface);
   border-radius: 999px;
   inline-size: 34px;
@@ -1338,7 +1338,7 @@ button.oma-breadcrumb-workspace:hover {
   block-size: 14px;
   border-radius: 3px;
   background: var(--oma-surface);
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--oma-border-cool);
 }
 .oma-plan-post__rail-add {
   appearance: none;
@@ -1348,7 +1348,7 @@ button.oma-breadcrumb-workspace:hover {
   block-size: 32px;
   border-radius: 8px;
   cursor: pointer;
-  color: #667085;
+  color: var(--oma-home-muted);
   font-size: 16px;
 }
 .oma-plan-post__rail-actions {
@@ -1360,7 +1360,7 @@ button.oma-breadcrumb-workspace:hover {
   gap: 4px;
   padding: 6px;
   background: var(--oma-surface);
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--oma-border-cool);
   border-radius: 10px;
   box-shadow: 0 8px 24px rgb(16 24 40 / 12%);
   z-index: 5;
@@ -1377,10 +1377,10 @@ button.oma-breadcrumb-workspace:hover {
   block-size: 28px;
   border-radius: 6px;
   cursor: pointer;
-  color: #475467;
+  color: var(--oma-home-ink-3);
 }
 .oma-plan-post__rail-actions button:hover {
-  background: #f2f4f7;
+  background: var(--oma-home-thumb-bg);
 }
 .oma-plan-post__add-pop {
   position: absolute;
@@ -1390,7 +1390,7 @@ button.oma-breadcrumb-workspace:hover {
   max-block-size: 320px;
   overflow: auto;
   background: var(--oma-surface);
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--oma-border-cool);
   border-radius: 12px;
   box-shadow: 0 12px 32px rgb(16 24 40 / 14%);
   z-index: 8;
@@ -1399,7 +1399,7 @@ button.oma-breadcrumb-workspace:hover {
 .oma-plan-post__add-pop input {
   inline-size: 100%;
   margin-bottom: 8px;
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--oma-border-cool);
   border-radius: 8px;
   padding: 8px 10px;
   font-size: 13px;
@@ -1418,7 +1418,7 @@ button.oma-breadcrumb-workspace:hover {
   text-align: start;
 }
 .oma-plan-post__add-row:hover {
-  background: #f2f4f7;
+  background: var(--oma-home-thumb-bg);
 }
 .oma-plan-post__add-row[data-on='true'] {
   background: #eff8ff;
@@ -1428,7 +1428,7 @@ button.oma-breadcrumb-workspace:hover {
   padding: 10px 12px;
   border: 1px solid #fec84b;
   border-radius: 10px;
-  background: #fffaeb;
+  background: var(--oma-tint-warning-bg);
   color: #93370d;
   font-size: 13px;
 }
@@ -1445,7 +1445,7 @@ button.oma-breadcrumb-workspace:hover {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #98a2b3;
+  color: var(--oma-home-subtle);
 }
 
 /* Media library Planable-ish folder chips + grid */
@@ -1460,15 +1460,15 @@ button.oma-breadcrumb-workspace:hover {
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--oma-border-cool);
   border-radius: 10px;
   background: var(--oma-surface);
   cursor: pointer;
   font-size: 12px;
-  color: #344054;
+  color: var(--oma-home-ink-2);
 }
 .oma-mp-folder-chip:hover {
-  border-color: #d0d5dd;
+  border-color: var(--oma-home-control-border);
   background: var(--oma-workspace-bg-subtle);
 }
 .oma-mp-folder-chip__ico {
@@ -1477,8 +1477,8 @@ button.oma-breadcrumb-workspace:hover {
   inline-size: 28px;
   block-size: 28px;
   border-radius: 6px;
-  background: #f2f4f7;
-  color: #667085;
+  background: var(--oma-home-thumb-bg);
+  color: var(--oma-home-muted);
 }
 .oma-mp-trail {
   display: flex;
@@ -1486,20 +1486,20 @@ button.oma-breadcrumb-workspace:hover {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #667085;
+  color: var(--oma-home-muted);
   margin-bottom: 8px;
 }
 .oma-mp-trail button {
   appearance: none;
   border: 0;
   background: transparent;
-  color: #175cd3;
+  color: var(--oma-link);
   cursor: pointer;
   padding: 0;
   font-size: inherit;
 }
 .oma-mp-trail strong {
-  color: #344054;
+  color: var(--oma-home-ink-2);
 }
 .oma-mp-files {
   display: grid;
@@ -1511,7 +1511,7 @@ button.oma-breadcrumb-workspace:hover {
   flex-direction: column;
   gap: 6px;
   appearance: none;
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--oma-border-cool);
   border-radius: 10px;
   background: var(--oma-surface);
   padding: 6px;
@@ -1520,7 +1520,7 @@ button.oma-breadcrumb-workspace:hover {
   min-inline-size: 0;
 }
 .oma-mp-file:hover {
-  border-color: #d0d5dd;
+  border-color: var(--oma-home-control-border);
   box-shadow: 0 2px 8px rgb(16 24 40 / 8%);
 }
 .oma-mp-file__thumb {
@@ -1529,7 +1529,7 @@ button.oma-breadcrumb-workspace:hover {
   place-items: center;
   aspect-ratio: 1;
   border-radius: 8px;
-  background: #f2f4f7;
+  background: var(--oma-home-thumb-bg);
   overflow: hidden;
   font-size: 20px;
 }
@@ -1546,7 +1546,7 @@ button.oma-breadcrumb-workspace:hover {
 }
 .oma-mp-file__name {
   font-size: 12px;
-  color: #344054;
+  color: var(--oma-home-ink-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1578,13 +1578,13 @@ button.oma-breadcrumb-workspace:hover {
   border-radius: 6px;
   cursor: pointer;
   font-size: 12px;
-  color: #344054;
+  color: var(--oma-home-ink-2);
   text-align: start;
 }
 .oma-mp-tree__row:hover,
 .oma-mp-tree__row[data-active='true'] {
   background: #eff8ff;
-  color: #175cd3;
+  color: var(--oma-link);
 }
 
 .oma-channel-accounts {
@@ -1622,7 +1622,7 @@ button.oma-breadcrumb-workspace:hover {
   overflow: visible;
   flex-shrink: 0;
   font-weight: 700;
-  color: #344054;
+  color: var(--oma-home-ink-2);
 }
 .oma-channel-accounts__av img {
   inline-size: 100%;
@@ -1640,7 +1640,7 @@ button.oma-breadcrumb-workspace:hover {
   block-size: 14px;
   border-radius: 3px;
   background: var(--oma-surface);
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--oma-border-cool);
 }
 .oma-channel-accounts__meta {
   display: flex;
@@ -1658,21 +1658,21 @@ button.oma-breadcrumb-workspace:hover {
 }
 .oma-channel-accounts__meta span {
   font-size: 12px;
-  color: #667085;
+  color: var(--oma-home-muted);
 }
 .oma-channel-accounts__check {
   inline-size: 20px;
-  color: #175cd3;
+  color: var(--oma-link);
   font-weight: 700;
 }
 .oma-channel-accounts__empty,
 .oma-channel-accounts__manage {
   font-size: 12px;
-  color: #667085;
+  color: var(--oma-home-muted);
   padding: 8px;
 }
 .oma-channel-accounts__manage {
-  color: #175cd3;
+  color: var(--oma-link);
   text-decoration: none;
 }
 .oma-fb-composer {
@@ -1694,7 +1694,7 @@ button.oma-breadcrumb-workspace:hover {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #475467;
+  color: var(--oma-home-ink-3);
 }
 .oma-fb-tool {
   display: inline-flex;
@@ -1708,13 +1708,13 @@ button.oma-breadcrumb-workspace:hover {
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
-  color: #667085;
+  color: var(--oma-home-muted);
   cursor: pointer;
 }
 .oma-fb-tool:hover:not(:disabled),
 .oma-fb-tool:focus-visible {
-  background: #f2f4f7;
-  color: #344054;
+  background: var(--oma-home-thumb-bg);
+  color: var(--oma-home-ink-2);
 }
 .oma-fb-tool:disabled {
   opacity: 0.4;
@@ -1730,7 +1730,7 @@ button.oma-breadcrumb-workspace:hover {
   border-radius: 8px;
 }
 .oma-fb-comment[data-internal='true'] {
-  background: #fffaeb;
+  background: var(--oma-tint-warning-bg);
 }
 .oma-fb-comment[data-resolved='true'] {
   opacity: 0.65;
@@ -1747,12 +1747,12 @@ button.oma-breadcrumb-workspace:hover {
 .oma-fb-comment__actions button {
   appearance: none;
   border: 0;
-  background: #f2f4f7;
+  background: var(--oma-home-thumb-bg);
   border-radius: 6px;
   padding: 4px 8px;
   font-size: 11px;
   cursor: pointer;
-  color: #344054;
+  color: var(--oma-home-ink-2);
 }
 .oma-fb-reactions {
   display: inline-flex;
@@ -1805,7 +1805,7 @@ button.oma-breadcrumb-workspace:hover {
   overflow: hidden;
   border: 1px solid var(--oma-workspace-border-strong);
   display: block;
-  background: #f3f4f6;
+  background: var(--oma-surface-hover);
 }
 .oma-fb-attach__thumb img {
   width: 100%;
@@ -1827,7 +1827,7 @@ button.oma-breadcrumb-workspace:hover {
   width: min(420px, 100%);
   background: var(--oma-surface);
   border-radius: 14px;
-  border: 1px solid #e6e8eb;
+  border: 1px solid var(--oma-home-border);
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
   padding: 14px;
 }
@@ -1851,11 +1851,11 @@ button.oma-breadcrumb-workspace:hover {
   gap: 6px;
   margin-bottom: 10px;
   font-size: 12px;
-  color: #5e6166;
+  color: var(--oma-muted);
 }
 .oma-plx-popover__field select,
 .oma-plx-popover__field input {
-  border: 1px solid #e2e3e5;
+  border: 1px solid var(--oma-border);
   border-radius: 10px;
   padding: 8px 10px;
   font: inherit;
@@ -1883,7 +1883,7 @@ button.oma-breadcrumb-workspace:hover {
 .oma-plx-popover__row:hover,
 .oma-plx-popover__row[data-active='true'] {
   border-color: #c7d2fe;
-  background: #eef2ff;
+  background: var(--oma-tint-indigo-bg);
 }
 .oma-plx-popover__foot {
   display: flex;
@@ -1891,7 +1891,7 @@ button.oma-breadcrumb-workspace:hover {
   gap: 8px;
 }
 .oma-plx-popover__foot button {
-  border: 1px solid #e2e3e5;
+  border: 1px solid var(--oma-border);
   background: var(--oma-surface);
   border-radius: 10px;
   padding: 8px 12px;
@@ -1914,15 +1914,15 @@ button.oma-breadcrumb-workspace:hover {
   margin-block: 6px !important;
 }
 .oma-fb-comment[data-internal='true'] {
-  background: #fffaeb !important;
+  background: var(--oma-tint-warning-bg) !important;
   border-color: #f3e2a7 !important;
 }
 .oma-fb-comment .oma-plan-post__avatar {
   width: 36px !important;
   height: 36px !important;
   border-radius: 50% !important;
-  background: #e8eaed !important;
-  color: #344054 !important;
+  background: var(--oma-border-soft) !important;
+  color: var(--oma-home-ink-2) !important;
   font-size: 12px !important;
   font-weight: 700 !important;
   display: inline-flex !important;
@@ -1942,13 +1942,13 @@ button.oma-breadcrumb-workspace:hover {
 }
 .oma-fb-comment .oma-comment-meta > span {
   font-size: 12px !important;
-  color: #667085 !important;
+  color: var(--oma-home-muted) !important;
 }
 .oma-fb-comment .oma-comment-body {
   margin: 0 !important;
   font-size: 13px !important;
   line-height: 1.45 !important;
-  color: #1f2328 !important;
+  color: var(--oma-home-ink) !important;
   white-space: pre-wrap !important;
 }
 .oma-fb-comment[data-parent='true'],
@@ -1958,7 +1958,7 @@ button.oma-breadcrumb-workspace:hover {
 .oma-fb-composer textarea,
 .oma-plan-post__comment-box textarea {
   border-radius: 12px !important;
-  border: 1px solid #e4e7ec !important;
+  border: 1px solid var(--oma-border-cool) !important;
   background: var(--oma-surface) !important;
   min-height: 72px !important;
 }

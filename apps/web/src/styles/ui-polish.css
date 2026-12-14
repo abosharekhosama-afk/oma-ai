@@ -67,7 +67,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background: rgb(255 255 255);
+  background: var(--oma-surface);
 }
 /* Calendar: the week grid fills the panel; each day column scrolls its posts
    and the dedicated grid scrollport owns horizontal movement on narrow screens.

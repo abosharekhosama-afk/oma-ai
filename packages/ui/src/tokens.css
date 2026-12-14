@@ -212,6 +212,49 @@
 }
 
 /*
+  Feature-surface neutrals (dark-contrast sweep, 2026-12-14): exact light
+  values previously hard-coded across feature CSS, tokenized so dark mode
+  flips them. Light rendering is unchanged by construction; dark values are
+  in the html[data-theme='dark'] block below.
+*/
+:root {
+  --oma-ink-heading: #111111;
+  --oma-ink-2: #374151;
+  --oma-ink-3: #4b5563;
+  --oma-ink-slate: #526273;
+  --oma-ink-navy: #24303d;
+  --oma-ink-warm: #232426;
+  --oma-muted-2: #5c5f66;
+  --oma-ink-faint: #9ca3af;
+  --oma-link: #175cd3;
+  --oma-link-strong: #1d4ed8;
+  --oma-danger-ink: #b91c1c;
+  --oma-danger-bright: #dc2626;
+  --oma-success-ink: #067647;
+  --oma-success-bright: #16a34a;
+  --oma-warning-ink: #b45309;
+  --oma-surface-hover: #f3f4f6;
+  --oma-surface-muted: #f0f1f3;
+  --oma-surface-soft: #f4f5f7;
+  --oma-surface-raised-soft: #fafafa;
+  --oma-surface-slate: #f8fafc;
+  --oma-divider: #eceef1;
+  --oma-border-soft: #e8eaed;
+  --oma-border-cool: #e4e7ec;
+  --oma-border-slate: #e2e8f0;
+  --oma-border-input: #d1d5db;
+  --oma-border-info: #93c5fd;
+  --oma-tint-info-bg: #eff6ff;
+  --oma-tint-info-bg-soft: #eef5ff;
+  --oma-tint-info-strong: #dbeafe;
+  --oma-tint-indigo-bg: #eef2ff;
+  --oma-tint-purple-bg: #f5f3ff;
+  --oma-tint-success-bg: #ecfdf3;
+  --oma-tint-warning-bg: #fffaeb;
+  --oma-tint-warning-strong: #fef3c7;
+}
+
+/*
   Dark theme (OMA-026): token overrides only. Surfaces that already consume
   --oma-* variables flip automatically; shell-level hard-coded surfaces are
   handled in apps/web/src/styles/theme-dark.css. Brand/status hues stay,
@@ -291,4 +334,39 @@ html[data-theme='dark'] {
   --oma-home-track: #23272f;
   --oma-home-day-bg: #14171c;
   --oma-home-today-bg: #16233a;
+  /* Feature-surface neutrals (see light block above) */
+  --oma-ink-heading: #e6e8eb;
+  --oma-ink-2: #c9ced6;
+  --oma-ink-3: #aab1bc;
+  --oma-ink-slate: #a7b3c2;
+  --oma-ink-navy: #c3cedb;
+  --oma-ink-warm: #d6d9de;
+  --oma-muted-2: #9aa1ab;
+  --oma-ink-faint: #8b929d;
+  --oma-link: #6ea8fe;
+  --oma-link-strong: #6ea8fe;
+  --oma-danger-ink: #f08a96;
+  --oma-danger-bright: #f87171;
+  --oma-success-ink: #3fb27f;
+  --oma-success-bright: #4ade80;
+  --oma-warning-ink: #e0a63c;
+  --oma-surface-hover: #1f232b;
+  --oma-surface-muted: #1b1f26;
+  --oma-surface-soft: #14171c;
+  --oma-surface-raised-soft: #1a1e24;
+  --oma-surface-slate: #141a21;
+  --oma-divider: #23272f;
+  --oma-border-soft: #262b33;
+  --oma-border-cool: #2a2f37;
+  --oma-border-slate: #2c333d;
+  --oma-border-input: #3a404a;
+  --oma-border-info: #33507e;
+  --oma-tint-info-bg: #1c2b45;
+  --oma-tint-info-bg-soft: #1a2942;
+  --oma-tint-info-strong: #24365c;
+  --oma-tint-indigo-bg: #232a4d;
+  --oma-tint-purple-bg: #2a2145;
+  --oma-tint-success-bg: #173327;
+  --oma-tint-warning-bg: #3a2d14;
+  --oma-tint-warning-strong: #453613;
 }

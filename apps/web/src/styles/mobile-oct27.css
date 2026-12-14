@@ -748,7 +748,7 @@ html body [data-testid='activity-page-planable'] > .oma-act-feed > .oma-ws-empty
   top: 0;
   z-index: 2;
   flex: 0 0 auto;
-  background: #f3f4f6;
+  background: var(--oma-surface-hover);
 }
 .oma-tasks-page .oma-kb-col__cards {
   flex: 1 1 0% !important;
@@ -777,7 +777,7 @@ html body [data-testid='activity-page-planable'] > .oma-act-feed > .oma-ws-empty
   flex: 0 0 112px;
   overflow: hidden;
   border-radius: 7px;
-  background: #f3f4f6;
+  background: var(--oma-surface-hover);
 }
 .oma-kb-card__media img,
 .oma-kb-card__media video {
@@ -785,17 +785,17 @@ html body [data-testid='activity-page-planable'] > .oma-act-feed > .oma-ws-empty
   width: 100%;
   height: 100%;
   object-fit: cover;
-  background: #f3f4f6;
+  background: var(--oma-surface-hover);
 }
 .oma-kb-card__media[data-kind='empty'] {
-  background: linear-gradient(135deg, #f4f5f7, #e9edf3);
+  background: linear-gradient(135deg, var(--oma-surface-soft), #e9edf3);
 }
 .oma-kb-card__media-placeholder {
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
   border: 1px solid rgba(148, 163, 184, 0.35);
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.72);
@@ -845,7 +845,7 @@ html body [data-testid='activity-page-planable'] > .oma-act-feed > .oma-ws-empty
   max-width: 100%;
   margin: 0 !important;
   overflow: hidden;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   font-size: 11px;
   line-height: 1.4;
   text-overflow: ellipsis;

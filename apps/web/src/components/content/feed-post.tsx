@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../lib/use-locale';
 import { NetworkIcon } from './network-icon';
 import { PostPreview, type PostPreviewProps, type PreviewApprovalState } from './post-preview';
@@ -442,4 +442,33 @@ export function FeedPost(props: FeedPostProps) {
       />
     </section>
   );
+}
+
+/**
+ * One malformed post must never take the whole Feed (and page) down with it: render an
+ * honest inline error card for that row and keep every other post usable.
+ */
+export class FeedPostBoundary extends Component<
+  { children: ReactNode; fallbackLabel: string; testId?: string },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error('Feed post failed to render', error);
+  }
+  render() {
+    if (this.state.failed) {
+      return (
+        <section className="oma-fp" data-testid={this.props.testId}>
+          <p className="oma-plx-error" role="alert">
+            {this.props.fallbackLabel}
+          </p>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
 }

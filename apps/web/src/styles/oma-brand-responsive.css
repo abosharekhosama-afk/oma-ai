@@ -662,7 +662,7 @@ html body .oma-plx-brand .oma-profile-section.oma-plx-listening-panel > h3 {
     line-height: 1.25 !important;
     margin-bottom: 2px !important;
     font-weight: 600 !important;
-    color: var(--oma-muted, #6b7280) !important;
+    color: var(--oma-muted, var(--oma-workspace-muted)) !important;
   }
 
   html body .oma-plx-brand .oma-filter-bar--discovery .oma-filter-bar__search input,
@@ -710,7 +710,7 @@ html body .oma-plx-brand .oma-profile-section.oma-plx-listening-panel > h3 {
     min-height: 14px !important;
     margin-top: 1px !important;
     flex-shrink: 0 !important;
-    accent-color: var(--oma-primary, #1677ff);
+    accent-color: var(--oma-primary, var(--oma-primary));
   }
 
   html body .oma-plx-brand .oma-filter-chips .oma-filter-chip,
@@ -790,7 +790,7 @@ html body .oma-plx-brand .oma-plx-brand-hub-card.oma-plx-listening-card:hover,
 html body .oma-plx-brand .oma-plx-brand-hub-card.oma-plx-listening-card:focus-visible {
   border: none !important;
   box-shadow: none !important;
-  background: color-mix(in srgb, var(--oma-primary-soft, #eff6ff) 65%, transparent) !important;
+  background: color-mix(in srgb, var(--oma-primary-soft, var(--oma-tint-info-bg)) 65%, transparent) !important;
 }
 
 /* ── Overview: pipeline v2, coverage, scan history in bounds ─────────────── */

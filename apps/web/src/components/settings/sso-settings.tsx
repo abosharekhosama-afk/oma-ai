@@ -2,7 +2,7 @@
 
 import { Button, Input, Modal, Switch } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../lib/api';
+import { api, isPlanGateError } from '../../lib/api';
 import { getApiError } from '../../lib/brand-api';
 import { SelectField, TextArea } from '@oma/ui/controls';
 
@@ -282,6 +282,7 @@ export function SsoSettings({
 
   const load = useCallback(() => {
     if (!canManage) return;
+    setLoadError(null);
     api<{ data: SsoPayload }>('/api/v1/workspace/sso')
       .then((r) => {
         setPayload(r.data);
@@ -290,10 +291,10 @@ export function SsoSettings({
         setLoadError(null);
       })
       .catch((e) => {
-        const err = getApiError(e);
         // Defensive: a plan-gated workspace may answer 402 instead of plan_sso_enabled:false.
-        if (err.status === 402) setPlanGated(true);
-        else setLoadError(err.message);
+        // Any other failure keeps its localized server reason with a retry.
+        if (isPlanGateError(e)) setPlanGated(true);
+        else setLoadError(getApiError(e).message);
       });
   }, [canManage]);
   useEffect(load, [load]);
@@ -325,7 +326,8 @@ export function SsoSettings({
       setDraft(draftFromConfig(r.data.config));
       setNotice({ kind: 'success', text: t('settings.sso.saved') });
     } catch (e) {
-      setNotice({ kind: 'error', text: getApiError(e).message });
+      if (isPlanGateError(e)) setPlanGated(true);
+      else setNotice({ kind: 'error', text: getApiError(e).message });
     } finally {
       setBusy(null);
     }
@@ -353,7 +355,8 @@ export function SsoSettings({
         text: r.data.ok ? t('settings.sso.test.ok') : t('settings.sso.test.failed'),
       });
     } catch (e) {
-      setNotice({ kind: 'error', text: getApiError(e).message });
+      if (isPlanGateError(e)) setPlanGated(true);
+      else setNotice({ kind: 'error', text: getApiError(e).message });
     } finally {
       setBusy(null);
     }
@@ -390,7 +393,8 @@ export function SsoSettings({
           : r.data.message || t('settings.sso.domain.notVerifiedYet'),
       );
     } catch (e) {
-      setVerifyMsg(getApiError(e).message);
+      if (isPlanGateError(e)) setPlanGated(true);
+      else setVerifyMsg(getApiError(e).message);
     } finally {
       setBusy(null);
     }
@@ -414,7 +418,8 @@ export function SsoSettings({
       });
       setDisableTarget(null);
     } catch (e) {
-      setNotice({ kind: 'error', text: getApiError(e).message });
+      if (isPlanGateError(e)) setPlanGated(true);
+      else setNotice({ kind: 'error', text: getApiError(e).message });
     } finally {
       setDisableBusy(false);
     }

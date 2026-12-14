@@ -44,7 +44,7 @@
   min-height: 0 !important;
   max-height: none !important;
   overflow: hidden !important;
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
   border: 0 !important;
   box-shadow: none !important;
 }
@@ -55,7 +55,7 @@
   min-height: 64px !important;
   padding: 0 20px !important;
   border-bottom: 1px solid #e8ebef !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
 }
 
 .oma-tasks-filter-drawer .oma-req-filter-panel__head strong,
@@ -112,7 +112,7 @@
 
 .oma-tasks-filter-drawer .oma-filter-accordion__row:hover,
 .oma-filter-sidepanel .oma-filter-accordion__row:hover {
-  background: #f5f6f7 !important;
+  background: var(--oma-canvas) !important;
 }
 
 .oma-tasks-filter-drawer .oma-filter-accordion__ico,
@@ -130,7 +130,7 @@
   margin-inline: 8px;
   padding: 4px 8px 12px 30px !important;
   border-radius: 8px;
-  background: #f7f8f9;
+  background: var(--oma-workspace-bg);
 }
 
 .oma-tasks-filter-drawer .oma-req-filter-panel__foot,
@@ -138,7 +138,7 @@
   flex: 0 0 auto !important;
   padding: 14px 20px !important;
   border-top: 1px solid #e8ebef !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
 }
 
 /* Task detail uses the same full-height side panel as the tasks filter. */
@@ -155,7 +155,7 @@
   display: flex !important;
   flex-direction: column !important;
   height: 100% !important;
-  background: #f7f8f9 !important;
+  background: var(--oma-workspace-bg) !important;
 }
 .oma-task-detail-drawer .ant-drawer-header {
   display: none !important;
@@ -168,7 +168,7 @@
   height: 100% !important;
   padding: 0 !important;
   overflow: hidden !important;
-  background: #f7f8f9 !important;
+  background: var(--oma-workspace-bg) !important;
 }
 .oma-task-detail-drawer .oma-task-detail {
   flex: 1 1 auto !important;
@@ -181,7 +181,7 @@
   align-items: center !important;
   min-height: 64px !important;
   padding: 16px 20px !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
   border-bottom: 1px solid #e8ebef !important;
 }
 .oma-task-detail-drawer .oma-task-detail__head-main {
@@ -354,7 +354,7 @@ main.oma-container:has(.oma-notifications-page) {
   padding: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
   box-shadow: none !important;
 }
 
@@ -404,7 +404,7 @@ main.oma-container:has(.oma-notifications-page) {
   display: flex !important;
   min-height: 100% !important;
   flex-direction: column !important;
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 .oma-drawer.oma-drawer--nav .ant-drawer-body {
@@ -431,7 +431,7 @@ main.oma-container:has(.oma-notifications-page) {
 }
 
 .oma-schedule-detail-drawer .ant-drawer-content {
-  background: #f4f5f7 !important;
+  background: var(--oma-surface-soft) !important;
 }
 
 .oma-schedule-detail-drawer .ant-drawer-header {
@@ -484,12 +484,12 @@ main.oma-container:has(.oma-notifications-page) {
 .oma-schedule-detail-drawer .oma-stack > [data-testid='demo-schedule-publish-status'] {
   padding: 14px;
   border: 1px solid #e7eaee;
-  background: #fff;
+  background: var(--oma-surface);
 }
 
 .oma-schedule-detail-drawer .oma-plx-sched-drawer > p {
   margin: 0;
-  color: #4b5563;
+  color: var(--oma-ink-3);
   line-height: 1.55;
 }
 
@@ -612,7 +612,7 @@ main.oma-container:has(.oma-notifications-page) {
   margin-block-start: auto !important;
   padding: 10px 0 2px !important;
   border-top: 1px solid var(--oma-border, #e6e7e9) !important;
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
   box-shadow: none !important;
   transform: none !important;
 }
@@ -670,7 +670,7 @@ main.oma-container:has(.oma-notifications-page),
 .oma-notifications-page--planable .oma-notifications-page__head {
   align-items: center;
   padding: 16px 28px 8px;
-  background: #fff;
+  background: var(--oma-surface);
 }
 .oma-notifications-page--planable .oma-page-title {
   margin: 0;
@@ -683,7 +683,7 @@ main.oma-container:has(.oma-notifications-page),
 .oma-notifications-page--planable .oma-notifications-page__tabs {
   margin: 0;
   padding: 0 20px;
-  background: #fff;
+  background: var(--oma-surface);
   border-bottom: 1px solid #e6e9ed;
 }
 .oma-notifications-page--planable .oma-notifications-page__toolbar {
@@ -695,7 +695,7 @@ main.oma-container:has(.oma-notifications-page),
   padding: 3px;
   border: 1px solid #e4e7eb;
   border-radius: 10px;
-  background: #fff;
+  background: var(--oma-surface);
 }
 .oma-notifications-page__filter button {
   border: 0;
@@ -709,8 +709,8 @@ main.oma-container:has(.oma-notifications-page),
   cursor: pointer;
 }
 .oma-notifications-page__filter button.is-active {
-  background: #eef5ff;
-  color: #1d4ed8;
+  background: var(--oma-tint-info-bg-soft);
+  color: var(--oma-link-strong);
 }
 .oma-notifications-page--planable .oma-notifications-page__list {
   display: flex !important;
@@ -721,14 +721,14 @@ main.oma-container:has(.oma-notifications-page),
   padding: 0 28px 28px !important;
   border: 1px solid #e6e9ed !important;
   border-radius: 12px !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
   overflow: hidden;
 }
 .oma-notifications-page--planable .oma-notifications-page__state {
   margin: 8px 28px 28px;
   min-height: 220px;
   justify-content: center;
-  background: #fff;
+  background: var(--oma-surface);
 }
 .oma-notifications-page--planable .oma-notifications-page__skeleton {
   height: 132px;
@@ -745,7 +745,7 @@ main.oma-container:has(.oma-notifications-page),
   border: 0 !important;
   border-bottom: 1px solid #f0f2f4 !important;
   border-radius: 0 !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
 }
 .oma-notifications-page--planable
   .oma-notifications-page__list
@@ -756,14 +756,14 @@ main.oma-container:has(.oma-notifications-page),
   background: #fbfcfd !important;
 }
 .oma-notifications-page--planable .oma-notifications-page__list > .oma-notification-card:hover {
-  background: #f9fafb !important;
+  background: var(--oma-home-day-bg) !important;
 }
 .oma-notifications-drawer .oma-notifications-panel__list {
   display: flex !important;
   flex-direction: column;
   gap: 0;
   padding: 0 !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
 }
 .oma-notifications-drawer .oma-notification-card {
   display: grid !important;
@@ -774,14 +774,14 @@ main.oma-container:has(.oma-notifications-page),
   border: 0 !important;
   border-bottom: 1px solid #f0f2f4 !important;
   border-radius: 0 !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
   box-shadow: none !important;
 }
 .oma-notifications-drawer .oma-notification-card.is-unread {
   background: #fbfcfd !important;
 }
 .oma-notifications-drawer .oma-notification-card:hover {
-  background: #f9fafb !important;
+  background: var(--oma-home-day-bg) !important;
 }
 .oma-notifications-drawer .oma-notification-card__preview-image,
 .oma-notifications-drawer .oma-notification-card__preview-image img,
@@ -819,8 +819,8 @@ main.oma-container:has(.oma-notifications-page),
   gap: 10px;
   margin: 0;
   padding: 10px 14px;
-  border-bottom: 1px solid #eef0f2;
-  background: #f9fafb;
+  border-bottom: 1px solid var(--oma-workspace-border);
+  background: var(--oma-home-day-bg);
 }
 .oma-notifications-panel__slack-copy {
   display: flex;
@@ -835,8 +835,8 @@ main.oma-container:has(.oma-notifications-page),
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--oma-surface);
+  border: 1px solid var(--oma-workspace-border-strong);
   color: #611f69;
   font-weight: 800;
   font-size: 15px;
@@ -845,7 +845,7 @@ main.oma-container:has(.oma-notifications-page),
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-  color: #374151;
+  color: var(--oma-ink-2);
 }
 .oma-notifications-panel__slack-actions {
   display: inline-flex;
@@ -856,7 +856,7 @@ main.oma-container:has(.oma-notifications-page),
 .oma-notifications-panel__slack-actions button {
   border: 0;
   background: transparent;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -864,10 +864,10 @@ main.oma-container:has(.oma-notifications-page),
 }
 .oma-notifications-panel__slack-actions button.is-primary {
   padding: 5px 10px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--oma-border-input);
   border-radius: 8px;
-  background: #fff;
-  color: #111827;
+  background: var(--oma-surface);
+  color: var(--oma-workspace-ink);
 }
 .oma-notifications-panel__unreads {
   display: inline-flex;
@@ -875,7 +875,7 @@ main.oma-container:has(.oma-notifications-page),
   gap: 8px;
   font-size: 13px;
   font-weight: 600;
-  color: #374151;
+  color: var(--oma-ink-2);
   cursor: pointer;
 }
 .oma-notifications-panel__unreads input {
@@ -884,7 +884,7 @@ main.oma-container:has(.oma-notifications-page),
   height: 20px;
   margin: 0;
   border-radius: 999px;
-  background: #d1d5db;
+  background: var(--oma-border-input);
   position: relative;
   cursor: pointer;
   transition: background 0.15s ease;
@@ -897,7 +897,7 @@ main.oma-container:has(.oma-notifications-page),
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--oma-surface);
   box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
   transition: transform 0.15s ease;
 }
@@ -922,12 +922,12 @@ main.oma-container:has(.oma-notifications-page),
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   cursor: pointer;
 }
 .oma-notifications-panel__menu:hover {
-  background: #f3f4f6;
-  color: #111827;
+  background: var(--oma-surface-hover);
+  color: var(--oma-workspace-ink);
 }
 .oma-notifications-panel__menu-pop {
   position: absolute;
@@ -936,9 +936,9 @@ main.oma-container:has(.oma-notifications-page),
   z-index: 2;
   min-width: 140px;
   padding: 4px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--oma-workspace-border-strong);
   border-radius: 10px;
-  background: #fff;
+  background: var(--oma-surface);
   box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
 }
 .oma-notifications-panel__menu-pop button {
@@ -951,11 +951,11 @@ main.oma-container:has(.oma-notifications-page),
   text-align: start;
   font-size: 13px;
   font-weight: 600;
-  color: #2563eb;
+  color: var(--oma-action-fg);
   cursor: pointer;
 }
 .oma-notifications-panel__menu-pop button:hover:not(:disabled) {
-  background: #eff6ff;
+  background: var(--oma-tint-info-bg);
 }
 .oma-notifications-panel__menu-pop button:disabled {
   opacity: 0.45;
@@ -974,11 +974,11 @@ main.oma-container:has(.oma-notifications-page),
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: linear-gradient(145deg, #dbeafe, #eff6ff);
-  color: #1d4ed8;
+  background: linear-gradient(145deg, var(--oma-tint-info-strong), var(--oma-tint-info-bg));
+  color: var(--oma-link-strong);
   font-size: 14px;
   font-weight: 700;
-  border: 2px solid #fff;
+  border: 2px solid var(--oma-surface);
   box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
 }
 .oma-notification-card__avatar-badge {
@@ -991,7 +991,7 @@ main.oma-container:has(.oma-notifications-page),
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid #fff;
+  border: 2px solid var(--oma-surface);
   color: #fff;
 }
 .oma-notification-card__avatar-badge.is-approvals {
@@ -1023,7 +1023,7 @@ main.oma-container:has(.oma-notifications-page),
 }
 .oma-notification-card__message-body {
   font-weight: 450;
-  color: #4b5563;
+  color: var(--oma-ink-3);
 }
 .oma-notification-card__headline {
   display: flex;
@@ -1037,8 +1037,8 @@ main.oma-container:has(.oma-notifications-page),
   max-width: 88px;
   padding: 3px 8px;
   border-radius: 999px;
-  background: #f3f4f6;
-  color: #374151;
+  background: var(--oma-surface-hover);
+  color: var(--oma-ink-2);
   font-size: 11px;
   font-weight: 600;
   overflow: hidden;
@@ -1058,15 +1058,15 @@ main.oma-container:has(.oma-notifications-page),
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #f3f4f6;
-  color: #4b5563;
+  background: var(--oma-surface-hover);
+  color: var(--oma-ink-3);
 }
 .oma-notification-card__platform svg {
   width: 11px;
   height: 11px;
 }
 .oma-notifications-drawer .ant-drawer-content {
-  background: #fff !important;
+  background: var(--oma-surface) !important;
 }
 .oma-notifications-panel--drawer .oma-notifications-panel__tabs button.is-active b {
   background: #2d7de9;
@@ -1078,6 +1078,6 @@ main.oma-container:has(.oma-notifications-page),
   display: block;
   margin-top: 4px;
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
   font-weight: 500;
 }

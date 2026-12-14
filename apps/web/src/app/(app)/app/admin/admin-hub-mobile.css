@@ -26,8 +26,8 @@
     top: 0;
     z-index: 50;
     padding: 0.45rem 0.55rem;
-    background: var(--oma-surface-1, #fff);
-    border-bottom: 1px solid var(--oma-border-subtle, #e2e8f0);
+    background: var(--oma-surface-1, var(--oma-surface));
+    border-bottom: 1px solid var(--oma-border-subtle, var(--oma-border-slate));
     box-shadow: 0 1px 0 rgb(15 23 42 / 4%);
   }
 
@@ -100,7 +100,7 @@
     max-width: 100%;
     margin: 0;
     padding: 0.75rem 0.55rem;
-    border-inline-end: 1px solid var(--oma-border-subtle, #e2e8f0);
+    border-inline-end: 1px solid var(--oma-border-subtle, var(--oma-border-slate));
     border-bottom: none;
     box-shadow: 4px 0 24px rgb(15 23 42 / 12%);
     transform: translateX(-105%);

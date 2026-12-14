@@ -128,7 +128,7 @@
   height: 20px;
   padding: 0 7px;
   border-radius: 999px;
-  background: #f3f4f6;
+  background: var(--oma-surface-hover);
   color: var(--oma-workspace-muted);
   font-size: 11px;
   font-weight: 600;
@@ -141,7 +141,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
@@ -153,7 +153,7 @@
     color 0.12s ease;
 }
 .oma-kb-col__add:hover {
-  background: #f3f4f6;
+  background: var(--oma-surface-hover);
   color: var(--oma-workspace-ink);
 }
 
@@ -176,10 +176,10 @@
   border-radius: 10px;
   padding: 20px 12px;
   text-align: center;
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
   font-size: 12px;
   font-weight: 500;
-  background: #fafafa;
+  background: var(--oma-surface-raised-soft);
   transition:
     border-color 0.15s ease,
     background 0.15s ease,
@@ -188,7 +188,7 @@
 }
 .oma-kb-col.is-over .oma-kb-col__empty {
   border-color: #a5b4fc;
-  background: #f5f3ff;
+  background: var(--oma-tint-purple-bg);
   color: #6366f1;
 }
 

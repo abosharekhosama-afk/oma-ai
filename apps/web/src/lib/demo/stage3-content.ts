@@ -73,7 +73,7 @@ export function filterContent(
       if (filters.dateTo && day > filters.dateTo) return false;
     }
     if (q) {
-      const title = locale.toLowerCase().startsWith('ar') ? item.title.ar : item.title.en;
+      const title = locale.toLowerCase().startsWith('ar') ? item.title?.ar : item.title?.en;
       const hay = `${title} ${item.channel} ${item.assignee} ${item.status}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
@@ -253,8 +253,8 @@ export function sortContent(
     let av = '';
     let bv = '';
     if (key === 'title') {
-      av = ar ? a.title.ar : a.title.en;
-      bv = ar ? b.title.ar : b.title.en;
+      av = (ar ? a.title?.ar : a.title?.en) ?? '';
+      bv = (ar ? b.title?.ar : b.title?.en) ?? '';
     } else if (key === 'channel') {
       av = a.channel;
       bv = b.channel;
@@ -271,7 +271,7 @@ export function sortContent(
       av = a.scheduledAt ?? '';
       bv = b.scheduledAt ?? '';
     }
-    return av.localeCompare(bv) * mul;
+    return String(av ?? '').localeCompare(String(bv ?? '')) * mul;
   });
 }
 
