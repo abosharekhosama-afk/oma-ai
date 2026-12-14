@@ -146,13 +146,16 @@ export function ApprovalWorkflowPanel({
       key: 'media',
       label: t('approvalFlow.check.media'),
       state: codes.has('MEDIA_REQUIRED') || codes.has('MEDIA_POLICY') ? 'blocked' : 'ok',
-      hint: codes.has('MEDIA_REQUIRED')
-        ? t('approvalFlow.check.media_required')
-        : codes.has('MEDIA_POLICY')
-          ? t('approvalFlow.check.media_policy')
-          : mediaBlocker?.network
-            ? `${mediaBlocker.network}: ${mediaBlocker.issue_code ?? ''}`.trim()
-            : undefined,
+      hint:
+        mediaBlocker?.issue_code === 'youtube_requires_video'
+          ? t('approvalFlow.check.youtube_requires_video')
+          : codes.has('MEDIA_REQUIRED')
+            ? t('approvalFlow.check.media_required')
+            : codes.has('MEDIA_POLICY')
+              ? t('approvalFlow.check.media_policy')
+              : mediaBlocker?.network
+                ? `${mediaBlocker.network}: ${mediaBlocker.issue_code ?? ''}`.trim()
+                : undefined,
     },
   ];
   if (row.ai?.assisted) {

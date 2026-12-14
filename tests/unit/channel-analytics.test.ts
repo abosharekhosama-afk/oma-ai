@@ -123,11 +123,11 @@ describe('channel analytics builder', () => {
     expect(view.organic_engagement.likes).toBe(2);
   });
 
-  it('marks WhatsApp and YouTube as unsupported after publish', () => {
+  it('marks WhatsApp as unsupported after publish; YouTube now has live insights', () => {
     expect(base({ channel: 'whatsapp', isPublished: true, platformConnected: true }).status).toBe(
       'unsupported',
     );
-    expect(base({ channel: 'youtube', isPublished: true }).status).toBe('unsupported');
+    expect(base({ channel: 'youtube', isPublished: true }).status).not.toBe('unsupported');
   });
 
   it('resolves connection and missing-id states', () => {

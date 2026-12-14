@@ -17,6 +17,7 @@ const NETWORK_ORDER = [
   'instagram',
   'facebook',
   'tiktok',
+  'youtube',
   'linkedin',
   'reddit',
   'whatsapp',

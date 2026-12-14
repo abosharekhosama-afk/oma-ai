@@ -29,6 +29,12 @@ function webBaseUrl(env = process.env): string {
   return (
     env.AUTH_OAUTH_REDIRECT_BASE ||
     env.WEB_BASE_URL ||
+    // WEB_ORIGIN (the Vercel origin, set for CORS) before the Render API host, so Google
+    // login does not send redirect_uri=https://<api>.onrender.com/... when WEB_BASE_URL is unset.
+    (env.WEB_ORIGIN ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .find(Boolean) ||
     env.API_PUBLIC_URL ||
     'http://localhost:3000'
   ).replace(/\/+$/, '');

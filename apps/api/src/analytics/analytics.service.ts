@@ -34,6 +34,7 @@ const SOCIAL_NETWORK_ENUMS = new Set([
   'TIKTOK',
   'X',
   'WHATSAPP',
+  'YOUTUBE',
   'REDDIT',
 ]);
 /** Look back before `from` so approvals decided in range can be matched to their earlier request. */

@@ -4,7 +4,7 @@
  */
 
 export type SocialNetworkKey =
-  'tiktok' | 'instagram' | 'facebook' | 'linkedin' | 'x' | 'whatsapp' | 'reddit';
+  'tiktok' | 'instagram' | 'facebook' | 'linkedin' | 'x' | 'whatsapp' | 'youtube' | 'reddit';
 
 export type MediaConstraint = {
   network: SocialNetworkKey;
@@ -96,6 +96,22 @@ export const NETWORK_MEDIA_CONSTRAINTS: Record<SocialNetworkKey, MediaConstraint
       ar: 'منصة X تسمح حتى 4 صور أو فيديو MP4 واحد.',
     },
   },
+  youtube: {
+    network: 'youtube',
+    // Photos are only used as the custom thumbnail (JPEG/PNG, ≤2 MB).
+    photoMimes: ['image/jpeg', 'image/png'],
+    videoMimes: ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-msvideo', 'video/mpeg'],
+    maxPhotoBytes: 2 * 1024 * 1024,
+    maxVideoBytes: 4 * 1024 * 1024 * 1024,
+    maxPhotoEdgePx: 1280,
+    maxPhotosPerPost: 1,
+    maxVideosPerPost: 1,
+    allowMixPhotoVideo: true,
+    notes: {
+      en: 'YouTube needs one video (MP4/MOV/WebM). An optional JPEG/PNG image becomes the thumbnail. Vertical videos ≤60s publish as Shorts.',
+      ar: 'يوتيوب يحتاج فيديو واحد (MP4/MOV/WebM). صورة JPEG/PNG اختيارية تصبح الصورة المصغّرة. الفيديو العمودي حتى 60 ثانية يُنشر كـ Shorts.',
+    },
+  },
   whatsapp: {
     network: 'whatsapp',
     photoMimes: ['image/jpeg', 'image/png', 'image/webp'],
@@ -158,6 +174,17 @@ export function validateMediaForNetwork(
   // Reddit text and link posts need no media.
   if (!assets.length && key === 'reddit') return [];
   if (!assets.length) {
+    if (key === 'youtube') {
+      issues.push({
+        code: 'youtube_requires_video',
+        severity: 'error',
+        message: {
+          en: 'YouTube requires a video file (MP4/MOV/WebM). Attach a video to publish to YouTube.',
+          ar: 'يوتيوب يتطلب ملف فيديو (MP4/MOV/WebM). أرفق فيديو للنشر على يوتيوب.',
+        },
+      });
+      return issues;
+    }
     issues.push({
       code: 'media_missing',
       severity: 'error',
@@ -182,6 +209,16 @@ export function validateMediaForNetwork(
       message: {
         en: 'TikTok Reels require a video file. Images cannot be published as a Reel.',
         ar: 'ريلز TikTok يتطلب ملف فيديو. لا يمكن نشر صورة كريلز.',
+      },
+    });
+  }
+  if (key === 'youtube' && videos.length === 0) {
+    issues.push({
+      code: 'youtube_requires_video',
+      severity: 'error',
+      message: {
+        en: 'YouTube requires a video file (MP4/MOV/WebM). Attach a video to publish to YouTube.',
+        ar: 'يوتيوب يتطلب ملف فيديو (MP4/MOV/WebM). أرفق فيديو للنشر على يوتيوب.',
       },
     });
   }

@@ -151,6 +151,10 @@ export class AuthController {
     const webBase = (
       process.env.WEB_BASE_URL ||
       process.env.AUTH_OAUTH_REDIRECT_BASE ||
+      (process.env.WEB_ORIGIN ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .find(Boolean) ||
       ''
     ).replace(/\/+$/, '');
     const loginErrorUrl = (code: string) =>
@@ -218,6 +222,10 @@ export class AuthController {
     const webBase = (
       process.env.WEB_BASE_URL ||
       process.env.AUTH_OAUTH_REDIRECT_BASE ||
+      (process.env.WEB_ORIGIN ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .find(Boolean) ||
       ''
     ).replace(/\/+$/, '');
     const loginErrorUrl = (code: string) =>

@@ -32,7 +32,7 @@ const RULES: Array<{ code: PublishErrorCode; test: (s: string) => boolean }> = [
   {
     code: 'NO_MEDIA',
     test: (s) =>
-      /image is required|media was removed|an image is required|no media|reel_requires_video|media_missing/i.test(
+      /image is required|media was removed|an image is required|no media|reel_requires_video|media_missing|video_required/i.test(
         s,
       ),
   },
@@ -64,7 +64,7 @@ const RULES: Array<{ code: PublishErrorCode; test: (s: string) => boolean }> = [
   {
     code: 'PROVIDER_REJECTED',
     test: (s) =>
-      /tiktok\s*(?::|\[)|facebook\s*(?::|\[)|instagram\s*(?::|\[)|linkedin\s*(?::|\[)|reddit\s*(?::|\[)|x\s*(?::|\[)|provider|rejected|http_status=\d{3}/i.test(
+      /tiktok\s*(?::|\[)|youtube\s*(?::|\[)|reddit\s*(?::|\[)|facebook\s*(?::|\[)|instagram\s*(?::|\[)|linkedin\s*(?::|\[)|x\s*(?::|\[)|provider|rejected|http_status=\d{3}/i.test(
         s,
       ),
   },
@@ -191,13 +191,65 @@ const TIKTOK_FAILURE_COPY: Record<string, { en: string; ar: string }> = {
   },
 };
 
+const YOUTUBE_FAILURE_COPY: Record<string, { en: string; ar: string }> = {
+  video_required: {
+    en: 'YouTube needs a video file (MP4, MOV or WebM). Attach a video to this post.',
+    ar: 'يوتيوب يتطلب ملف فيديو (MP4 أو MOV أو WebM). أرفق فيديو بهذا المنشور.',
+  },
+  quotaExceeded: {
+    en: 'The YouTube API daily quota is used up (one upload costs about 1,600 of 10,000 daily units). It resets at midnight Pacific time; retry later or request more quota in Google Cloud.',
+    ar: 'انتهت حصة YouTube API اليومية (الرفع الواحد يستهلك حوالي 1600 من 10000 وحدة يومياً). تتجدد عند منتصف الليل بتوقيت المحيط الهادئ؛ أعد المحاولة لاحقاً أو اطلب زيادة الحصة من Google Cloud.',
+  },
+  dailyLimitExceeded: {
+    en: 'The YouTube API daily limit was reached. Try again tomorrow.',
+    ar: 'تم بلوغ الحد اليومي لـ YouTube API. أعد المحاولة غداً.',
+  },
+  uploadLimitExceeded: {
+    en: 'This YouTube channel reached its upload limit. Try again in 24 hours.',
+    ar: 'وصلت قناة يوتيوب إلى حد الرفع. أعد المحاولة بعد 24 ساعة.',
+  },
+  scope_missing: {
+    en: 'The YouTube upload permission was not granted. Reconnect the channel and tick every permission on the Google screen.',
+    ar: 'لم تُمنح صلاحية الرفع على يوتيوب. أعد ربط القناة ووافق على كل الصلاحيات في شاشة جوجل.',
+  },
+  no_channel: {
+    en: 'This Google account has no YouTube channel. Create one on youtube.com, then connect again.',
+    ar: 'حساب جوجل هذا لا يملك قناة يوتيوب. أنشئ قناة على youtube.com ثم أعد الربط.',
+  },
+  youtubeSignupRequired: {
+    en: 'This Google account has no YouTube channel. Create one on youtube.com, then connect again.',
+    ar: 'حساب جوجل هذا لا يملك قناة يوتيوب. أنشئ قناة على youtube.com ثم أعد الربط.',
+  },
+  video_pull_failed: {
+    en: 'The video file could not be downloaded from media storage. Check the file and retry.',
+    ar: 'تعذر تنزيل ملف الفيديو من التخزين. تحقق من الملف وأعد المحاولة.',
+  },
+  file_format_check_failed: {
+    en: 'YouTube does not accept this video format. Use MP4, MOV or WebM.',
+    ar: 'يوتيوب لا يقبل صيغة الفيديو هذه. استخدم MP4 أو MOV أو WebM.',
+  },
+  video_count_exceeded: {
+    en: 'YouTube accepts one video per post.',
+    ar: 'يقبل يوتيوب فيديو واحداً لكل منشور.',
+  },
+  invalid_grant: {
+    en: 'YouTube access was revoked or expired. Reconnect the channel.',
+    ar: 'تم سحب صلاحية يوتيوب أو انتهت. أعد ربط القناة.',
+  },
+};
+
 export function humanizePublishError(
   raw: string | null | undefined,
   locale: 'en' | 'ar' = 'en',
 ): string {
   const code = classifyPublishError(raw);
   const tikTokReason = /tiktok\s*\[([a-z0-9_]+)\]/i.exec(raw ?? '')?.[1]?.toLowerCase();
-  const specific = tikTokReason ? TIKTOK_FAILURE_COPY[tikTokReason] : undefined;
+  const youTubeReason = /youtube\s*\[([a-zA-Z0-9_]+)\]/i.exec(raw ?? '')?.[1];
+  const specific = tikTokReason
+    ? TIKTOK_FAILURE_COPY[tikTokReason]
+    : youTubeReason
+      ? YOUTUBE_FAILURE_COPY[youTubeReason]
+      : undefined;
   const reddit = redditPublishErrorCopy(raw, locale);
   const base = reddit ?? (specific ? specific[locale] : locale === 'ar' ? AR[code] : EN[code]);
   const detail = providerDetail(raw);

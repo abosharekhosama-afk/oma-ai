@@ -19,6 +19,9 @@ export type ParsedInsights = {
   comments?: number;
   shares?: number;
   views?: number;
+  /** YouTube Analytics: minutes watched and average view duration (seconds). */
+  watchTimeMinutes?: number;
+  avgViewDurationSec?: number;
   fetchedAt?: string;
 };
 
@@ -33,6 +36,8 @@ export function parseInsights(raw: string | null | undefined): ParsedInsights | 
     return {
       impressions: num('impressions'),
       reach: num('reach'),
+      watchTimeMinutes: num('watchTimeMinutes'),
+      avgViewDurationSec: num('avgViewDurationSec'),
       likes: num('likes'),
       comments: num('comments'),
       shares: num('shares'),
@@ -68,7 +73,7 @@ function num(n: number | undefined, fallback = 0) {
 /** Channels we do not (or cannot) fetch per-post insights for. */
 export function channelInsightsUnsupported(channel: string): boolean {
   const c = channel.trim().toLowerCase();
-  return c === 'whatsapp' || c.includes('youtube') || c === 'yt';
+  return c === 'whatsapp';
 }
 
 export function resolveChannelAnalyticsStatus(input: {
@@ -178,7 +183,8 @@ export function buildChannelAnalyticsView(input: {
   let profileClicks = 0;
   let plays3s = 0;
   let plays1m = 0;
-  let avgPlay = 0;
+  let avgPlay = num(input.live?.avgViewDurationSec);
+  const measuredWatchMin = input.live?.watchTimeMinutes;
   const rx = { ...input.omaReactions };
 
   if (useDemo) {
@@ -231,7 +237,12 @@ export function buildChannelAnalyticsView(input: {
       reach,
       impressions,
       avg_view_duration_s: avgPlay,
-      watch_time_m: views && avgPlay ? Number(((views * avgPlay) / 3600).toFixed(2)) : 0,
+      watch_time_m:
+        typeof measuredWatchMin === 'number'
+          ? Number(measuredWatchMin.toFixed(2))
+          : views && avgPlay
+            ? Number(((views * avgPlay) / 3600).toFixed(2))
+            : 0,
     },
     organic_engagement: {
       likes,

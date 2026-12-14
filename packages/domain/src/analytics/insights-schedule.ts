@@ -181,6 +181,14 @@ const PERMISSION_CODES = new Set([
 
 export type InsightsErrorKind = 'reauth' | 'rate_limited' | 'permission' | 'failed';
 
+/** YouTube Data / Analytics API quota and rate-limit reasons (403 with these reasons). */
+const YOUTUBE_QUOTA_CODES = new Set([
+  'quotaExceeded',
+  'dailyLimitExceeded',
+  'rateLimitExceeded',
+  'userRateLimitExceeded',
+]);
+
 export function classifyInsightsError(error: unknown): {
   kind: InsightsErrorKind;
   message: string;
@@ -192,7 +200,11 @@ export function classifyInsightsError(error: unknown): {
   if (!(error instanceof SocialProviderError)) return { kind: 'failed', message };
   const code = error.opts.providerCode ? String(error.opts.providerCode) : '';
   if (error.opts.reauth) return { kind: 'reauth', message };
-  if (error.opts.status === 429 || META_RATE_LIMIT_CODES.has(code)) {
+  if (
+    error.opts.status === 429 ||
+    META_RATE_LIMIT_CODES.has(code) ||
+    YOUTUBE_QUOTA_CODES.has(code)
+  ) {
     return { kind: 'rate_limited', message };
   }
   if (error.opts.status === 403 || PERMISSION_CODES.has(code))
