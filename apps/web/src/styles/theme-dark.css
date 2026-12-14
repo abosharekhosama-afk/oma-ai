@@ -1,0 +1,140 @@
+/*
+  Dark theme shell surfaces (OMA-026). Imported last from the root layout.
+  Token overrides live in packages/ui/src/tokens.css; this file only fixes
+  the worst hard-coded light backgrounds in shell-level components (rail,
+  menus, cards, inputs, dialogs) so they follow the variables. It is not a
+  sweep of feature CSS — feature surfaces that consume --oma-* variables
+  already flip, and remaining hard-coded feature colors are follow-up work.
+*/
+
+/* Theme toggle (account menu) — both themes, logical properties for RTL. */
+.oma-theme-toggle {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+}
+.oma-theme-toggle__label {
+  font-size: var(--text-label);
+  color: var(--oma-muted);
+}
+.oma-theme-toggle__group {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--oma-border);
+  border-radius: var(--radius-pill);
+  background: var(--oma-canvas);
+}
+.oma-theme-toggle__option {
+  flex: 1;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--oma-muted);
+  font: inherit;
+  font-size: var(--text-meta);
+  padding-block: 4px;
+  padding-inline: 8px;
+  cursor: pointer;
+}
+.oma-theme-toggle__option[data-active='true'] {
+  background: var(--oma-surface-raised);
+  color: var(--oma-ink);
+  box-shadow: var(--elev-1);
+}
+
+html[data-theme='dark'] body {
+  background: var(--oma-canvas);
+  color: var(--oma-ink);
+}
+
+/* Shell chrome */
+html[data-theme='dark'] .oma-shell,
+html[data-theme='dark'] .oma-shell-column,
+html[data-theme='dark'] .oma-main {
+  background: var(--oma-canvas);
+  color: var(--oma-ink);
+}
+html[data-theme='dark'] .oma-rail,
+html[data-theme='dark'] .oma-drawer--nav,
+html[data-theme='dark'] .oma-mobile-drawer-header {
+  background: var(--oma-surface) !important;
+  color: var(--oma-ink);
+  border-color: var(--oma-border);
+}
+html[data-theme='dark'] .oma-nav-link,
+html[data-theme='dark'] .oma-ws-name,
+html[data-theme='dark'] .oma-breadcrumb-workspace,
+html[data-theme='dark'] .oma-breadcrumb-brand {
+  color: var(--oma-ink);
+}
+html[data-theme='dark'] .oma-nav-link:hover,
+html[data-theme='dark'] .oma-nav-link.is-active,
+html[data-theme='dark'] .oma-nav-link[aria-current='page'] {
+  background: var(--oma-workspace-bg-hover);
+}
+
+/* Menus, popovers, dialogs, drawers */
+html[data-theme='dark'] .oma-menu,
+html[data-theme='dark'] .oma-ws-menu,
+html[data-theme='dark'] .oma-path-ws-menu,
+html[data-theme='dark'] .oma-breadcrumb-ws-menu,
+html[data-theme='dark'] .oma-combobox-list,
+html[data-theme='dark'] .oma-dialog,
+html[data-theme='dark'] .oma-drawer,
+html[data-theme='dark'] .oma-notifications-panel,
+html[data-theme='dark'] .oma-notifications-drawer,
+html[data-theme='dark'] .oma-plx-account-card,
+html[data-theme='dark'] .oma-command-results {
+  background: var(--oma-surface-raised) !important;
+  color: var(--oma-ink);
+  border-color: var(--oma-border);
+}
+html[data-theme='dark'] .oma-menu-item,
+html[data-theme='dark'] .oma-ws-menu-item,
+html[data-theme='dark'] .oma-combobox-option,
+html[data-theme='dark'] .oma-plx-account-card__item {
+  color: var(--oma-ink);
+}
+html[data-theme='dark'] .oma-menu-item:hover,
+html[data-theme='dark'] .oma-ws-menu-item:hover,
+html[data-theme='dark'] .oma-ws-menu-item[data-active='true'],
+html[data-theme='dark'] .oma-combobox-option.is-active,
+html[data-theme='dark'] .oma-plx-account-card__item:hover {
+  background: var(--oma-workspace-bg-hover);
+}
+
+/* Cards and panels */
+html[data-theme='dark'] .oma-card,
+html[data-theme='dark'] .oma-notification-card,
+html[data-theme='dark'] .oma-language-card,
+html[data-theme='dark'] .oma-invite-card,
+html[data-theme='dark'] .oma-onboarding-card,
+html[data-theme='dark'] .oma-activity-card {
+  background: var(--oma-surface) !important;
+  color: var(--oma-ink);
+  border-color: var(--oma-border);
+}
+
+/* Inputs */
+html[data-theme='dark'] .oma-input,
+html[data-theme='dark'] input,
+html[data-theme='dark'] select,
+html[data-theme='dark'] textarea {
+  background-color: var(--oma-surface);
+  color: var(--oma-ink);
+  border-color: var(--oma-border-strong);
+}
+html[data-theme='dark'] input::placeholder,
+html[data-theme='dark'] textarea::placeholder {
+  color: var(--oma-muted);
+}
+
+/* Tables (shell-level lists) */
+html[data-theme='dark'] table {
+  color: var(--oma-ink);
+}
+html[data-theme='dark'] th,
+html[data-theme='dark'] td {
+  border-color: var(--oma-border);
+}

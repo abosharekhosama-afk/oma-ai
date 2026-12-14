@@ -70,6 +70,8 @@ export class BillingController {
         status: view.data.status,
         features: view.data.plan.features,
         limits: view.data.plan.limits,
+        usage: view.data.usage,
+        usage_warnings: view.data.usage_warnings,
         x_api_addon: view.data.x_api_addon,
         payment_configured: view.data.payment_configured,
         cancel_at_period_end: view.data.cancel_at_period_end,

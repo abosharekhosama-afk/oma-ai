@@ -271,6 +271,8 @@ model Tenant {
   supportImpersonations SupportImpersonationSession[]
   supportCases          SupportCase[]
   usageOverrides        WorkspaceUsageOverride[]
+  automationRules       AutomationRule[]
+  automationRuns        AutomationRun[]
 }
 
 /// Per-tenant override for a plan limit key (null JSON = unlimited).
@@ -3866,4 +3868,48 @@ model CompetitorPost {
 
   @@unique([competitorAccountId, platformPostId])
   @@index([competitorAccountId, publishedAt])
+}
+
+/// Automation rule (OMA-027): tenant-scoped event → action. Disabled by
+/// default; trigger/action values are the @oma/domain automation catalog.
+model AutomationRule {
+  id          String          @id
+  tenantId    String
+  name        String
+  /// post_approved | post_scheduled | request_created | task_completed
+  trigger     String
+  /// notify_workspace | create_task | move_task_status
+  action      String
+  /// JSON AutomationRuleConfig: { brandId?, taskTitle?, taskStatus? }
+  configJson  String          @default("{}")
+  enabled     Boolean         @default(false)
+  createdBy   String
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  runs        AutomationRun[]
+
+  @@index([tenantId, trigger, enabled])
+  @@index([tenantId, createdAt])
+}
+
+/// One execution of an automation rule (success or failure), for the run log.
+model AutomationRun {
+  id         String         @id
+  tenantId   String
+  ruleId     String
+  trigger    String
+  action     String
+  entityType String
+  entityId   String
+  /// SUCCEEDED | FAILED
+  status     String
+  /// Short human-readable outcome (created task id, notified count, error code).
+  detail     String?
+  createdAt  DateTime       @default(now())
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  rule       AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([ruleId, createdAt])
 }

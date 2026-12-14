@@ -49,6 +49,16 @@ export type InvoiceDto = {
   paid_at: string | null;
 };
 
+export type PlanUsageWarning = {
+  key: string;
+  used: number;
+  limit: number;
+  pct: number;
+  threshold: 80 | 90 | 100;
+  severity: 'approaching' | 'near' | 'reached';
+  remaining: number;
+};
+
 export type SubscriptionView = {
   tenant_id: string;
   plan_code: string;
@@ -79,6 +89,9 @@ export type SubscriptionView = {
     unlimited: boolean;
     pct: number;
   }>;
+  /** Proactive 80/90/100% plan-limit warnings (OMA-030), most severe first. */
+  usage_warnings?: PlanUsageWarning[];
+  effective_limits?: Record<string, number | null>;
   storage_summary?: {
     used_bytes: number;
     limit_bytes: number | null;

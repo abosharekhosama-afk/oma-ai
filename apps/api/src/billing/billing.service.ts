@@ -16,6 +16,7 @@ function manualBankTransferCopy(
 import { getPrisma } from '@oma/db';
 import {
   hydratePlan,
+  listTenantUsageOverrides,
   loadBillingSettings,
   periodStartOf,
   snapshotUsage,
@@ -44,6 +45,7 @@ import {
   RECEIPT_ALLOWED_MIME,
   limitsExceededByUsage,
   newId,
+  planUsageWarnings,
   normalizePlanCode,
   planPriceUsdCents,
   verifyLahzaSignature,
@@ -300,6 +302,14 @@ export class BillingService {
     const plan = await hydratePlan(planCode);
     const usage = await snapshotUsage(tenantId, periodStartOf(sub));
     const settings = await loadBillingSettings();
+    // Effective limits = plan limits with per-workspace overrides applied, the
+    // same limits assertWithinLimit enforces. Usage bars and proactive
+    // warnings (OMA-030) must agree with enforcement, not the raw catalog.
+    const overrides = await listTenantUsageOverrides(tenantId);
+    const effectiveLimits: Record<string, number | null> = { ...plan.limits };
+    for (const [key, value] of Object.entries(overrides)) {
+      effectiveLimits[canonicalLimitKey(key)] = value;
+    }
     const hidden = new Set(['approval_level', 'posts_total']);
     const usageBars = (Object.keys(plan.limits) as PlanLimitKey[])
       .filter(
@@ -308,7 +318,7 @@ export class BillingService {
           !['social_channels', 'posts_per_month', 'ai_runs_per_month'].includes(key),
       )
       .map((key) => {
-        const limit = plan.limits[key];
+        const limit = effectiveLimits[key] ?? null;
         const used = (usage as Record<string, number>)[key] ?? 0;
         return {
           key,
@@ -326,9 +336,11 @@ export class BillingService {
     const storageLimit =
       (await (
         await import('@oma/db')
-      ).resolveAdminStorageLimitBytes(tenantId, plan.limits.storage_bytes ?? null)) ??
-      plan.limits.storage_bytes ??
+      ).resolveAdminStorageLimitBytes(tenantId, effectiveLimits.storage_bytes ?? null)) ??
+      effectiveLimits.storage_bytes ??
       null;
+    effectiveLimits.storage_bytes = storageLimit;
+    const usageWarnings = planUsageWarnings(usage, effectiveLimits);
     const storageUsed = usage.storage_bytes ?? 0;
     const storageBarIdx = usageBars.findIndex((b) => b.key === 'storage_bytes');
     const storageBar = {
@@ -404,6 +416,9 @@ export class BillingService {
         },
         usage,
         usage_bars: usageBars,
+        // Proactive 80/90/100% plan-limit warnings (OMA-030), most severe first.
+        usage_warnings: usageWarnings,
+        effective_limits: effectiveLimits,
         storage_summary: {
           used_bytes: usage.storage_bytes ?? 0,
           limit_bytes: storageLimit,

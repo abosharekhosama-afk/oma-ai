@@ -11,6 +11,7 @@ import { usePlatformOperator } from '../../lib/use-platform-operator';
 import { ConfirmActionDialog } from '../ui/confirm-action-dialog';
 import { ShellIcon } from './shell-icons';
 import { ShellPopover } from './shell-popover';
+import { ThemeToggle } from './theme-toggle';
 
 export function UserMenu({
   variant = 'rail',
@@ -212,6 +213,8 @@ export function UserMenu({
             </span>
           </Link>
         ) : null}
+
+        <ThemeToggle />
 
         <button
           type="button"

@@ -1,7 +1,7 @@
 'use client';
 import { Button, Input, SelectField } from '@oma/ui/controls';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { PageSkeleton } from '../ui/page-skeleton';
 import { ErrorState, errorKindOf, type ErrorKind } from '../ui/error-state';
 import {
@@ -24,85 +24,14 @@ import { useLocale, useT } from '../../lib/use-locale';
 import { ShellIcon } from '../shell/shell-icons';
 import type { NavIconId } from '../shell/nav-config';
 import { StorageSettings } from './storage-settings';
-import { AiUsageSettings } from './ai-usage-settings';
 import { SsoSettings } from './sso-settings';
+import { AutomationSettings } from './automation-settings';
+import { ThemeToggle } from '../shell/theme-toggle';
 import { useCapabilities } from '../../lib/use-capabilities';
-import {
-  CONNECTABLE_SOCIAL_NETWORKS,
-  timezoneOptions,
-  type SocialNetwork,
-} from '../../lib/brand-settings-api';
+import { timezoneOptions } from '../../lib/brand-settings-api';
 
 type DemoPreferences = UserPreferences;
-type Copy = { en: string; ar: string };
-type Integration = { id: string; name: Copy; category: string; purpose: Copy };
 import type { SettingsSectionId as Section } from './settings-sections';
-
-const pickCopy = (c: Copy, locale: string) =>
-  locale.toLowerCase().startsWith('ar') ? c.ar || c.en : c.en;
-
-/**
- * Honest catalog: nothing is connected yet — no demo endpoint, no fake statuses.
- * Social entries derive from the same CONNECTABLE_SOCIAL_NETWORKS list brand
- * settings renders (OMA-018), so LinkedIn and every other channel appear in
- * both places; connecting happens per brand in brand settings.
- */
-const SOCIAL_INTEGRATION_COPY: Record<SocialNetwork, { name: Copy; purpose: Copy }> = {
-  instagram: {
-    name: { en: 'Instagram', ar: 'إنستغرام' },
-    purpose: { en: 'Publish posts and reels', ar: 'نشر المنشورات والريلز' },
-  },
-  facebook: {
-    name: { en: 'Facebook', ar: 'فيسبوك' },
-    purpose: { en: 'Publish page posts', ar: 'نشر منشورات الصفحة' },
-  },
-  linkedin: {
-    name: { en: 'LinkedIn', ar: 'لينكدإن' },
-    purpose: { en: 'Publish company updates', ar: 'نشر تحديثات الشركة' },
-  },
-  tiktok: {
-    name: { en: 'TikTok', ar: 'تيك توك' },
-    purpose: { en: 'Publish short videos', ar: 'نشر الفيديوهات القصيرة' },
-  },
-  x: {
-    name: { en: 'X', ar: 'إكس' },
-    purpose: { en: 'Publish posts', ar: 'نشر المنشورات' },
-  },
-  whatsapp: {
-    name: { en: 'WhatsApp', ar: 'واتساب' },
-    purpose: { en: 'Inbox messages', ar: 'رسائل البريد الوارد' },
-  },
-  youtube: {
-    name: { en: 'YouTube', ar: 'يوتيوب' },
-    purpose: {
-      en: 'Upload videos and Shorts, read views and watch time',
-      ar: 'رفع الفيديوهات والشورتس وقراءة المشاهدات ووقت المشاهدة',
-    },
-  },
-  reddit: {
-    name: { en: 'Reddit', ar: 'ريديت' },
-    purpose: {
-      en: 'Post to subreddits and your profile',
-      ar: 'النشر في المجتمعات (subreddits) وملفك الشخصي',
-    },
-  },
-};
-
-const INTEGRATIONS: Integration[] = [
-  ...CONNECTABLE_SOCIAL_NETWORKS.map((id) => ({
-    id,
-    category: 'social',
-    name: SOCIAL_INTEGRATION_COPY[id].name,
-    purpose: SOCIAL_INTEGRATION_COPY[id].purpose,
-  })),
-  {
-    id: 'slack',
-    category: 'messaging',
-    name: { en: 'Slack', ar: 'سلاك' },
-    purpose: { en: 'Approval notifications', ar: 'إشعارات الموافقات' },
-  },
-];
-
 export type SettingsSection = Section;
 
 const NAV: Array<{ id: Section; icon: NavIconId; group: 'account' | 'workspace' }> = [
@@ -111,9 +40,8 @@ const NAV: Array<{ id: Section; icon: NavIconId; group: 'account' | 'workspace' 
   { id: 'approvals', icon: 'reviews', group: 'workspace' },
   { id: 'workspace', icon: 'company', group: 'workspace' },
   { id: 'storage', icon: 'deliverables', group: 'workspace' },
-  { id: 'integrations', icon: 'campaigns', group: 'workspace' },
-  { id: 'ai', icon: 'analytics', group: 'workspace' },
   { id: 'sso', icon: 'settings', group: 'workspace' },
+  { id: 'automation', icon: 'tasks', group: 'workspace' },
 ];
 
 /**
@@ -153,9 +81,6 @@ export function SettingsPanel({
   const [approvalsMsg, setApprovalsMsg] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<DemoPreferences | null>(null);
   const [draft, setDraft] = useState<DemoPreferences | null>(null);
-  const rows = INTEGRATIONS;
-  const [intQ, setIntQ] = useState('');
-  const [intCategory, setIntCategory] = useState('all');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ErrorKind | null>(null);
@@ -237,18 +162,6 @@ export function SettingsPanel({
   }
 
   const dirty = Boolean(prefs && draft && JSON.stringify(prefs) !== JSON.stringify(draft));
-  const categories = useMemo(() => [...new Set(rows.map((r) => r.category))], [rows]);
-  const filteredIntegrations = useMemo(() => {
-    const q = intQ.trim().toLowerCase();
-    return rows.filter((i) => {
-      if (intCategory !== 'all' && i.category !== intCategory) return false;
-      if (!q) return true;
-      const name = pickCopy(i.name, locale).toLowerCase();
-      const purpose = pickCopy(i.purpose, locale).toLowerCase();
-      return name.includes(q) || purpose.includes(q) || i.category.toLowerCase().includes(q);
-    });
-  }, [rows, intQ, intCategory, locale]);
-
   return (
     <div className="oma-ws-overlay" role="presentation" onClick={onClose}>
       <div
@@ -442,6 +355,11 @@ export function SettingsPanel({
                       </SelectField>
                     </div>
                   ) : null}
+                  {section === 'localization' ? (
+                    <div className="oma-ws-field" data-testid="settings-theme">
+                      <ThemeToggle />
+                    </div>
+                  ) : null}
                   {section === 'workflow' ? (
                     <div className="oma-ws-field">
                       <label className="oma-ws-label">
@@ -512,14 +430,6 @@ export function SettingsPanel({
                 />
               )}
 
-              {section === 'ai' && !capabilities.loading && (
-                <AiUsageSettings
-                  t={t}
-                  locale={locale}
-                  canView={capabilities.capabilities.includes('ai.configure')}
-                />
-              )}
-
               {section === 'sso' && !capabilities.loading && (
                 <SsoSettings
                   t={t}
@@ -528,56 +438,12 @@ export function SettingsPanel({
                 />
               )}
 
-              {section === 'integrations' && (
-                <div className="oma-ws-section" data-testid="demo-settings-integrations">
-                  <h2 className="oma-ws-section-title">
-                    {t('demo.settings.section.integrations')}
-                  </h2>
-                  <p className="oma-ws-empty-desc" data-testid="settings-integrations-honest">
-                    {t('settings.integrations.body')}
-                  </p>
-                  <div className="oma-ws-action-row">
-                    <Button type="primary" onClick={() => (window.location.href = '/app/brands')}>
-                      {t('settings.integrations.manageSocial')}
-                    </Button>
-                  </div>
-                  <div
-                    className="oma-planable-toolbar"
-                    style={{ display: 'flex', gap: 8, maxWidth: '100%' }}
-                  >
-                    <Input
-                      value={intQ}
-                      placeholder={t('settingsPage.search_integrations')}
-                      onChange={(e) => setIntQ(e.target.value)}
-                    />
-                    <SelectField
-                      value={intCategory}
-                      onChange={(e) => setIntCategory(e.target.value)}
-                    >
-                      <option value="all">{t('settings.option.allCategories')}</option>
-                      {categories.map((c) => (
-                        <option key={c} value={c}>
-                          {t(`settings.integrations.category.${c}`)}
-                        </option>
-                      ))}
-                    </SelectField>
-                  </div>
-                  <div className="oma-integrations-grid">
-                    {filteredIntegrations.map((i) => (
-                      <div
-                        key={i.id}
-                        className="oma-integration-card"
-                        data-testid="integration-card"
-                      >
-                        <strong>{pickCopy(i.name, locale)}</strong>
-                        <span className="oma-ws-badge oma-ws-badge--ghost">
-                          {t('settings.integrations.notConnected')}
-                        </span>
-                        <p>{pickCopy(i.purpose, locale)}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+              {section === 'automation' && !capabilities.loading && (
+                <AutomationSettings
+                  t={t}
+                  locale={locale}
+                  canManage={capabilities.capabilities.includes('tenant.manage')}
+                />
               )}
             </>
           ) : null}

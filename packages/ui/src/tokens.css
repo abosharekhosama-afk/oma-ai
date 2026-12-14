@@ -210,3 +210,85 @@
   --oma-home-today-bg: #f3f8ff;
   --oma-home-undo-link: #69b1ff;
 }
+
+/*
+  Dark theme (OMA-026): token overrides only. Surfaces that already consume
+  --oma-* variables flip automatically; shell-level hard-coded surfaces are
+  handled in apps/web/src/styles/theme-dark.css. Brand/status hues stay,
+  lightened where needed for contrast on dark.
+*/
+:root {
+  color-scheme: light;
+}
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --oma-canvas: #101216;
+  --oma-surface: #171a1f;
+  --oma-surface-raised: #1d2128;
+  --oma-ink: #e6e8eb;
+  --oma-ink-strong: rgba(255, 255, 255, 0.92);
+  --oma-ink-subtle: rgba(230, 232, 235, 0.72);
+  --oma-muted: #9aa1ab;
+  --oma-border: #2a2f37;
+  --oma-border-strong: #3a404a;
+  --oma-primary: #4c9aff;
+  --oma-primary-soft: color-mix(in srgb, var(--oma-primary) 22%, #171a1f);
+  --status-info: #6ea8fe;
+  --status-success: #3fb27f;
+  --status-warning: #e0a63c;
+  --status-danger: #e56b7a;
+  --status-neutral: rgba(255, 255, 255, 0.45);
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --elev-2: 0 6px 16px rgba(0, 0, 0, 0.5);
+  --elev-dialog: 0 12px 40px rgba(0, 0, 0, 0.6);
+  --elev-menu: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --oma-overlay-scrim: rgba(0, 0, 0, 0.65);
+  --oma-review-canvas: #14171c;
+  --oma-skeleton-mid: #23272f;
+  --oma-badge-info-bg: #1c2b45;
+  --oma-badge-success-bg: #173327;
+  --oma-badge-warning-bg: #3a2d14;
+  --oma-badge-danger-bg: #3d1d23;
+  --focus-ring: 2px solid rgb(230 232 235 / 55%);
+  --oma-action-bg: #1d2128;
+  --oma-action-fg: #6ea8fe;
+  --oma-action-border: #2a2f37;
+  --oma-action-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+  --oma-action-hover-bg: #22304a;
+  --oma-action-hover-border: #4c9aff;
+  --oma-workspace-bg: #12141a;
+  --oma-workspace-bg-subtle: #15181e;
+  --oma-workspace-bg-hover: #1b1f26;
+  --oma-workspace-border: #23272f;
+  --oma-workspace-border-card: #262b33;
+  --oma-workspace-border-strong: #2a2f37;
+  --oma-workspace-muted: #9aa1ab;
+  --oma-workspace-ink: #e6e8eb;
+  --oma-workspace-ink-soft: #8b929d;
+  --oma-workspace-tab-active-bg: #1c2b45;
+  --oma-workspace-primary-border: #4c9aff;
+  --oma-kb-board-bg: #12141a;
+  --oma-kb-board-border: #23272f;
+  --oma-kb-lane-drop-bg: #1e1a33;
+  --oma-home-primary: #4c9aff;
+  --oma-home-primary-hover: #6ea8fe;
+  --oma-home-border: #2a2f37;
+  --oma-home-muted: #9aa1ab;
+  --oma-home-ink: #e6e8eb;
+  --oma-home-control-border: #3a404a;
+  --oma-home-surface: #171a1f;
+  --oma-home-hover: #1d2128;
+  --oma-home-ink-2: #c9ced6;
+  --oma-home-danger-border: #5c2b33;
+  --oma-home-danger-bg: #2b171b;
+  --oma-home-danger: #f08a96;
+  --oma-home-border-hover: #46505e;
+  --oma-home-primary-soft: #1c2b45;
+  --oma-home-ink-3: #aab1bc;
+  --oma-home-divider: #23272f;
+  --oma-home-thumb-bg: #1d2128;
+  --oma-home-subtle: #7d8590;
+  --oma-home-track: #23272f;
+  --oma-home-day-bg: #14171c;
+  --oma-home-today-bg: #16233a;
+}

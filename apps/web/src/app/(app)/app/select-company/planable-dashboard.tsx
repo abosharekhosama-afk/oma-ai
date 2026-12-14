@@ -184,6 +184,9 @@ export function PlanableDashboard() {
   );
   const createdBrandId = useRef<string | null>(null);
   const createdTenantRef = useRef<string | null>(null);
+  // OMA-029: true when the create flow must make a NEW tenant (additional
+  // client workspace) instead of adding a brand to the active workspace.
+  const createNewTenantRef = useRef(false);
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -303,7 +306,8 @@ export function PlanableDashboard() {
       membership.tenant_name.toLowerCase().includes(normalizedWorkspaceQuery),
     );
   }, [others, normalizedWorkspaceQuery]);
-  const canCreateWorkspace = memberships.length === 0;
+  // OMA-029: accounts may own multiple workspaces (one per client).
+  const canCreateWorkspace = true;
   /** Signed in, but no workspace yet: billing, settings, team and invites have nothing to act on. */
   const noWorkspace = hasNoWorkspace(me);
 
@@ -326,6 +330,9 @@ export function PlanableDashboard() {
     if (!me || !canCreateWorkspace) return;
     if (new URLSearchParams(window.location.search).get('create') !== '1') return;
     window.history.replaceState(null, '', window.location.pathname);
+    createNewTenantRef.current = (me.memberships?.length ?? 0) > 0;
+    createdTenantRef.current = null;
+    createdBrandId.current = null;
     setCreateOpen(true);
     setCreateStep(1);
   }, [me]);
@@ -379,13 +386,12 @@ export function PlanableDashboard() {
   }
 
   function openCreate() {
-    if (!canCreateWorkspace) {
-      setActionError(
-        t('errors.workspace_limit_reached') ||
-          'Each account can have only one workspace. Manage brands inside your current workspace.',
-      );
-      return;
-    }
+    // With an existing workspace this creates an additional tenant; without
+    // one it is the first-workspace onboarding. Either way a new tenant is
+    // created and activated, keeping client data separated.
+    createNewTenantRef.current = memberships.length > 0;
+    createdTenantRef.current = null;
+    createdBrandId.current = null;
     // /app/workspaces/new sits behind the membership gate, which bounces a user without a
     // workspace straight back to this page, so the click used to do nothing. Open the create
     // flow right here instead.
@@ -427,7 +433,9 @@ export function PlanableDashboard() {
   async function ensureBrand(): Promise<string> {
     if (createdBrandId.current) return createdBrandId.current;
     if (!wsName.trim()) throw new Error(t('companies.name_required'));
-    let tenantId = me?.active_tenant_id ?? createdTenantRef.current;
+    let tenantId = createNewTenantRef.current
+      ? createdTenantRef.current
+      : (me?.active_tenant_id ?? createdTenantRef.current);
     if (!tenantId) {
       // The API answers `{ tenant: { id } }`. Reading `data.id` here left tenantId empty, and
       // a retry after a failed brand step then asked for a second workspace.

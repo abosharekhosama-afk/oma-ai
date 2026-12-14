@@ -9,6 +9,8 @@ export default async function Page({
 }) {
   const { section } = await searchParams;
   if (section === 'notifications') redirect('/app/team?tab=notifications');
+  // Removed tabs (AI usage / Integrations): old links land on Workspace;
+  // social connection lives in brand settings (/app/brands).
   const target =
     !section || section === 'general' || section === 'workspace'
       ? 'workspace'

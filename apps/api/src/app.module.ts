@@ -61,7 +61,10 @@ import { WebhooksController } from './webhooks/webhooks.controller';
 import { PlatformAdminController } from './platform/platform-admin.controller';
 import { PlatformHealthController } from './platform/platform-health.controller';
 import { HelpdeskController } from './helpdesk/helpdesk.controller';
+import { AutomationController } from './automation/automation.controller';
 import { SupportController } from './platform/support.controller';
+import { SearchController } from './search/search.controller';
+import { ExportController } from './export/export.controller';
 
 @Module({
   controllers: [
@@ -121,6 +124,9 @@ import { SupportController } from './platform/support.controller';
     PlatformHealthController,
     SupportController,
     HelpdeskController,
+    AutomationController,
+    SearchController,
+    ExportController,
   ],
   providers: [
     { provide: APP_FILTER, useClass: DomainExceptionFilter },

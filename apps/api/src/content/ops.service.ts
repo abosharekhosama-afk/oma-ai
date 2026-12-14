@@ -15,6 +15,7 @@ import {
 import { AuditService } from '../audit/audit.service';
 import { mediaPlaybackUrl } from '../media/media.service';
 import { handoffApprovedDeliverableToContent } from './deliverable-content-handoff.service';
+import { runAutomationRules } from '../automation/automation-executor';
 
 type LocaleInput = { en: string; ar?: string } | string;
 
@@ -433,6 +434,17 @@ export class OpsService {
       targetId: row.id,
       correlationId,
     });
+    await runAutomationRules({
+      tenantId,
+      actorUserId,
+      event: {
+        trigger: 'request_created',
+        entityType: 'WorkRequest',
+        entityId: row.id,
+        brandId: row.brandId,
+        title: row.titleEn || row.titleAr || row.id,
+      },
+    });
     return { data: mapRequest(row) };
   }
 
@@ -650,6 +662,26 @@ export class OpsService {
     });
     if (row.assigneeUserId && row.assigneeUserId !== current.assigneeUserId) {
       await notifyTask(tenantId, actorUserId, taskId, 'task.assigned');
+    }
+    // Automation (OMA-027): fire only on the transition into DONE, not on
+    // later edits of an already-completed task.
+    if (current.status !== 'DONE' && row.status === 'DONE') {
+      await runAutomationRules({
+        tenantId,
+        actorUserId,
+        event: {
+          trigger: 'task_completed',
+          entityType: 'WorkTask',
+          entityId: row.id,
+          brandId: row.brandId,
+          title: row.titleEn || row.titleAr || row.id,
+        },
+      });
+      // A move_task_status rule may have moved the task out of DONE (e.g. QA).
+      const refreshed = await getPrisma().workTask.findFirst({
+        where: tenantWhere(tenantId, { id: taskId }),
+      });
+      if (refreshed) return { data: mapTask(refreshed) };
     }
     return { data: mapTask(row) };
   }
