@@ -130,7 +130,11 @@ export function DiscoveryCatalogMergeBar({
                     <span>
                       {product.name}{' '}
                       <span className="oma-badge oma-badge-muted">
-                        {statusLabel(t, product.kind)}
+                        {product.quality?.classification === 'STORE_LOCATION'
+                          ? t('brand.discovery.storeLocation')
+                          : product.quality && !product.quality.complete
+                            ? `${statusLabel(t, product.kind)} · ${t('brand.discovery.incompleteProduct')}`
+                            : statusLabel(t, product.kind)}
                       </span>
                     </span>
                   </label>

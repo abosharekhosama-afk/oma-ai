@@ -117,6 +117,8 @@ export function OmaSelect({
   testId,
   status,
   id,
+  searchPlaceholder,
+  notFoundContent,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -125,19 +127,28 @@ export function OmaSelect({
   testId?: string;
   status?: SelectProps['status'];
   id?: string;
+  /** Enables type-to-search over option labels (never over raw values/ids). */
+  searchPlaceholder?: string;
+  notFoundContent?: ReactNode;
 }) {
+  // A value with no matching option makes antd paint the raw value (e.g. a brand id).
+  // Render the placeholder instead; callers must still supply the full option list.
+  const known = options.some((option) => option.value === value);
   return (
     <Select
       id={id}
-      value={value}
+      value={known ? value : undefined}
+      placeholder={searchPlaceholder}
       disabled={disabled}
       status={status}
       data-testid={testId}
       popupMatchSelectWidth={false}
+      showSearch={searchPlaceholder ? { optionFilterProp: 'label' } : false}
+      notFoundContent={notFoundContent}
       options={options.map((option) => ({
         value: option.value,
         label: option.label,
-        title: option.value,
+        title: option.label,
       }))}
       onChange={(next) => onChange(String(next))}
     />

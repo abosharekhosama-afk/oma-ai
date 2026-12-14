@@ -16,6 +16,8 @@ import {
   filterTasks,
   groupTasksByBoard,
   taskIsOverdue,
+  taskStatusForApi,
+  taskStatusFromApi,
   EMPTY_TASK_FILTERS,
 } from '../../../apps/web/src/lib/demo/stage4-tasks';
 
@@ -127,5 +129,23 @@ describe('stage4 request→task conversion idempotency', () => {
     const req = provider.getRequest(created.id)!;
     expect(req.conversionTaskIds).toEqual(first.map((t) => t.id));
     expect(req.status).toBe('IN_PRODUCTION');
+  });
+});
+
+describe('task status persistence (OMA-010)', () => {
+  it('round-trips every board column through the API status verbatim', () => {
+    for (const col of BOARD_COLUMNS) {
+      expect(taskStatusFromApi(taskStatusForApi(col.id))).toBe(col.id);
+    }
+    // Regression: READY used to be written as TODO and read back as BACKLOG.
+    expect(taskStatusForApi('READY')).toBe('READY');
+    expect(taskStatusFromApi('READY')).toBe('READY');
+  });
+
+  it('reads legacy TODO rows as BACKLOG and unknown values safely', () => {
+    expect(taskStatusFromApi('TODO')).toBe('BACKLOG');
+    expect(taskStatusFromApi('CANCELLED')).toBe('DONE');
+    expect(taskStatusFromApi(null)).toBe('BACKLOG');
+    expect(taskStatusFromApi('nonsense')).toBe('BACKLOG');
   });
 });

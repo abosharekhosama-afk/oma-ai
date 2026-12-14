@@ -274,7 +274,7 @@ export async function listContentForBrand(
   return res.data ?? [];
 }
 
-const BRAND_FETCH_CONCURRENCY = 2;
+const BRAND_FETCH_CONCURRENCY = 4;
 
 export async function listAllContent(brandIds: string[]): Promise<ApiContent[]> {
   const batches = await mapLimit(brandIds, BRAND_FETCH_CONCURRENCY, (id) =>
@@ -563,14 +563,15 @@ export async function loadContentWorkspace(opts?: {
     const primary = brandIds[0];
     const rest = brandIds.slice(1);
 
-    // Critical path: content list first, then campaigns; prefs must not block paint.
-    const contentItems = primary
-      ? opts?.full
-        ? await listAllContent(brandIds)
-        : await listContentForBrand(primary).catch(() => [] as ApiContent[])
-      : ([] as ApiContent[]);
-
-    const [campaigns, prefs] = await Promise.all([
+    // Content, campaigns and prefs depend only on the brand ids: fetch them in
+    // parallel instead of content first, then campaigns+prefs (a full extra
+    // round-trip of skeleton time on the main content page).
+    const [contentItems, campaigns, prefs] = await Promise.all([
+      primary
+        ? opts?.full
+          ? listAllContent(brandIds)
+          : listContentForBrand(primary).catch(() => [] as ApiContent[])
+        : Promise.resolve([] as ApiContent[]),
       primary
         ? opts?.full
           ? listAllCampaigns(brandIds).catch(
@@ -1056,10 +1057,11 @@ export async function setPreferredAudience(contentId: string, audience: string |
   return res.data;
 }
 
-export async function requestContentChanges(contentId: string, note?: ApiLocale | string) {
+/** Request changes with a mandatory reason; returns content to draft (OMA-009). */
+export async function requestContentChanges(contentId: string, note: ApiLocale | string) {
   const res = await api<{ data: ApiContent }>(`/api/v1/content/${contentId}/request-changes`, {
     method: 'POST',
-    body: JSON.stringify({ note: note ?? { en: 'Changes requested', ar: 'تم طلب تعديلات' } }),
+    body: JSON.stringify({ note }),
   });
   return res.data;
 }

@@ -103,12 +103,18 @@ export function DiscoveryProductCard({
             {product.name}
           </h3>
           <StatusChip status={product.kind} label={statusLabel(t, product.kind)} />
-          {product.quality && !product.quality.complete ? (
+          {product.quality?.classification === 'STORE_LOCATION' ? (
+            <StatusChip tone="warning" label={t('brand.discovery.storeLocation')} />
+          ) : product.quality && !product.quality.complete ? (
             <StatusChip
               tone="warning"
-              label={`${t('brand.discovery.incompleteProduct')}: ${product.quality.missing_fields
-                .map((f) => t(`brand.discovery.missing.${f}`))
-                .join('، ')}`}
+              label={`${t('brand.discovery.incompleteProduct')}${
+                product.quality.missing_fields.length
+                  ? `: ${product.quality.missing_fields
+                      .map((f) => t(`brand.discovery.missing.${f}`))
+                      .join('، ')}`
+                  : ''
+              }`}
             />
           ) : null}
         </header>

@@ -60,6 +60,29 @@ const ACCEPT: Record<MediaKind, string> = {
     'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm,application/pdf',
 };
 
+const MIME_LABEL: Record<string, string> = {
+  'image/png': 'PNG',
+  'image/jpeg': 'JPG',
+  'image/webp': 'WEBP',
+  'image/gif': 'GIF',
+  'video/mp4': 'MP4',
+  'video/quicktime': 'MOV',
+  'video/webm': 'WEBM',
+  'application/pdf': 'PDF',
+};
+
+/** Human list of accepted types for a kind, shown before upload and on rejection. */
+export function acceptedTypeLabel(kind: MediaKind): string {
+  return ACCEPT[kind]
+    .split(',')
+    .map((mime) => MIME_LABEL[mime] ?? mime)
+    .join(', ');
+}
+
+export function isAcceptedMediaFile(kind: MediaKind, file: { type: string }): boolean {
+  return ACCEPT[kind].split(',').includes(file.type.toLowerCase());
+}
+
 const CANVA_HIDE_KEY = 'oma-ml-hide-canva';
 const BROWSE_FILE_LIMIT = 48;
 const GRID_RENDER_STEP = 36;
@@ -741,20 +764,29 @@ export function MediaPickerDialog({
   const currentFolderId = trail.length ? trail[trail.length - 1]!.id : null;
   const uploadToFolderId = currentFolderId;
 
-  const upload = async (file: File) => {
-    if (!brandId || !lib) return;
+  const uploadOne = async (file: File): Promise<MediaAsset | null> => {
+    if (!brandId || !lib) return null;
+    // Drag-drop and "all files" pickers bypass the accept attribute: name the
+    // accepted types instead of letting the server reject with a bare message.
+    if (!isAcceptedMediaFile(kind, file)) {
+      setError(
+        t('media.unsupportedType')
+          .replace('{name}', file.name)
+          .replace('{types}', acceptedTypeLabel(kind)),
+      );
+      return null;
+    }
     const max =
       (file.type.startsWith('video/') ? lib.workdrive.max_video_mb : lib.workdrive.max_image_mb) *
       1048576;
     if (file.size > max) {
       setError(t('media.tooLarge').replace('{max}', formatBytes(max, locale)));
-      return;
+      return null;
     }
-    setError(null);
     abort.current = new AbortController();
     setProgress({ name: file.name, value: 0 });
     try {
-      const a = await mediaApi.upload(
+      return await mediaApi.upload(
         brandId,
         kind,
         file,
@@ -763,14 +795,27 @@ export function MediaPickerDialog({
         uploadToFolderId,
         storageSource ?? undefined,
       );
-      onPick(a);
-      if (variant === 'drawer') onClose();
-      else await refreshView();
     } catch (e) {
       if ((e as { code?: string }).code !== 'ABORTED') setError(getApiError(e).message);
+      return null;
     } finally {
       setProgress(null);
     }
+  };
+
+  /** Upload every selected/dropped file in order; one rejection never blocks the rest. */
+  const uploadFiles = async (files: File[]) => {
+    if (!files.length) return;
+    setError(null);
+    let last: MediaAsset | null = null;
+    for (const file of files) {
+      const asset = await uploadOne(file);
+      if (asset) last = asset;
+    }
+    if (!last) return;
+    onPick(last);
+    if (variant === 'drawer') onClose();
+    else await refreshView();
   };
 
   const pickFile = async (item: GridItem) => {
@@ -1026,14 +1071,19 @@ export function MediaPickerDialog({
       <div className="oma-ml-toolbar">
         <button
           type="button"
-          className="oma-ml-btn"
+          className="oma-ml-btn oma-ml-btn--primary"
           data-testid="media-dropzone"
           disabled={Boolean(progress) || Boolean(sourceBlocked)}
+          title={sourceBlocked ?? (progress ? t('media.uploading') : undefined)}
+          aria-describedby="media-accepted-types"
           onClick={() => fileInput.current?.click()}
         >
           <UploadOutlined />
-          {t('media.upload')}
+          {progress ? t('media.uploading') : t('media.upload')}
         </button>
+        <span className="oma-ml-accepted-types" id="media-accepted-types">
+          {t('media.acceptedTypes').replace('{types}', acceptedTypeLabel(kind))}
+        </span>
         <div className="oma-ml-newfolder">
           <button
             type="button"
@@ -1207,12 +1257,13 @@ export function MediaPickerDialog({
           ref={fileInput}
           type="file"
           hidden
+          multiple
           accept={ACCEPT[kind]}
           data-testid="media-file-input"
           onChange={(e) => {
-            const f = e.target.files?.[0];
+            const files = [...(e.target.files ?? [])];
             e.target.value = '';
-            if (f) void upload(f);
+            void uploadFiles(files);
           }}
         />
       </div>
@@ -1310,8 +1361,8 @@ export function MediaPickerDialog({
       }}
       onDrop={(e) => {
         e.preventDefault();
-        const f = e.dataTransfer.files?.[0];
-        if (f && !progress && storageReady) void upload(f);
+        const files = [...(e.dataTransfer.files ?? [])];
+        if (files.length && !progress && storageReady) void uploadFiles(files);
       }}
     >
       <header className="oma-ml-head">

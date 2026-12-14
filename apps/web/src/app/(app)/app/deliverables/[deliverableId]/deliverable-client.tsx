@@ -571,8 +571,9 @@ export default function DeliverableDetailClient() {
                 data-testid="demo-add-revision"
                 className="oma-deliv-detail__act oma-deliv-detail__act--icon"
                 aria-label={t('deliverables.upload.newVersion')}
-                data-tooltip={t('deliverables.upload.newVersion')}
+                data-tooltip={saving ? t('common.saving') : t('deliverables.upload.newVersion')}
                 disabled={saving}
+                loading={saving}
                 onClick={() => setPicker('new-version')}
               >
                 <UploadOutlined />{' '}
@@ -841,6 +842,8 @@ export default function DeliverableDetailClient() {
                         type="primary"
                         data-testid="deliverable-upload-file-review"
                         disabled={saving}
+                        loading={saving}
+                        title={saving ? t('common.saving') : undefined}
                         onClick={() => setPicker('attach')}
                       >
                         <UploadOutlined /> {t('deliverables.upload.file')}
@@ -1044,6 +1047,8 @@ export default function DeliverableDetailClient() {
                         type="primary"
                         data-testid="deliverable-upload-file"
                         disabled={saving}
+                        loading={saving}
+                        title={saving ? t('common.saving') : undefined}
                         onClick={() => setPicker('attach')}
                       >
                         <UploadOutlined /> {t('deliverables.upload.file')}

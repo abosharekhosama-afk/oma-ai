@@ -234,7 +234,11 @@ import {
   canArchive,
   lifecycleHint,
   approvalPolicyOf,
+  publishAccountBlocker as findPublishAccountBlocker,
+  publishBlockerMessageKey,
+  approvalDisplay,
 } from '../../../../lib/content-workflow-ui';
+import { openSettings } from '../../../../lib/settings-dialog';
 import { setActiveBrandId, useActiveBrandId } from '../../../../lib/active-brand';
 import { brandScheduleTimezone } from '../../../../lib/brand-schedule-timezone';
 import { paintBreadcrumbViewSlot } from '../../../../lib/breadcrumb-view-slot';
@@ -1270,7 +1274,8 @@ type CardMenuAction =
   | 'unschedule'
   | 'campaign'
   | 'copylink'
-  | 'mark-as-published';
+  | 'mark-as-published'
+  | 'connect-account';
 
 function CardFloatingMenu({
   open,
@@ -1296,6 +1301,7 @@ function CardFloatingMenu({
     campaignId?: string | null;
     status?: string;
     publishedAt?: string | null;
+    scheduleReadiness?: { blockers?: Array<{ code: string }> } | null;
   } | null;
   policy?: 'NONE' | 'OPTIONAL' | 'REQUIRED';
   locale: string;
@@ -1349,6 +1355,12 @@ function CardFloatingMenu({
   if (!open || !realPos || !itemId) return null;
 
   const src = item || {};
+  // Same readiness gating as the post panel (OMA-002): no connected
+  // account → publish disabled with the specific reason + connect action.
+  const accountBlocker = findPublishAccountBlocker(src.scheduleReadiness);
+  const accountBlockerHint = accountBlocker
+    ? `${t('approvalFlow.check.accounts')} — ${t(publishBlockerMessageKey(accountBlocker.code))}`
+    : undefined;
   /* Planable calendar hover menu order (month + week). Extra actions live in the preview modal. */
   const items: Array<{
     action: CardMenuAction | '__sep__';
@@ -1356,6 +1368,7 @@ function CardFloatingMenu({
     icon: ReactNode;
     danger?: boolean;
     disabled?: boolean;
+    hint?: string;
   }> = [
     {
       action: 'request',
@@ -1380,8 +1393,18 @@ function CardFloatingMenu({
       action: 'published',
       label: t('content.publish_post_now'),
       icon: <SendOutlined />,
-      disabled: !canMarkPublished(src, policy),
+      disabled: !canMarkPublished(src, policy) || Boolean(accountBlocker),
+      hint: accountBlockerHint,
     },
+    ...(accountBlocker
+      ? [
+          {
+            action: 'connect-account' as const,
+            label: t('approvalFlow.connect_account'),
+            icon: <SendOutlined />,
+          },
+        ]
+      : []),
     {
       action: 'mark-as-published',
       label: isAr ? 'تعليمليم كمنشور' : 'Mark as published',
@@ -1443,9 +1466,9 @@ function CardFloatingMenu({
         top: realPos.top,
         left: realPos.left,
         zIndex: 12000,
-        width: 'min(200px, calc(100vw - 16px))',
+        width: 'min(220px, calc(100vw - 16px))',
         maxHeight: 'calc(100vh - 16px)',
-        overflowY: 'visible',
+        overflowY: 'auto',
       }}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
@@ -1494,6 +1517,8 @@ function CardFloatingMenu({
               it.danger ? 'oma-card-menu__item oma-card-menu__item--danger' : 'oma-card-menu__item'
             }
             disabled={it.disabled}
+            title={it.hint}
+            data-testid={it.action === 'published' ? 'card-menu-publish-now' : undefined}
             data-disabled={it.disabled ? 'true' : undefined}
             onClick={() => {
               if (it.disabled) return;
@@ -1505,7 +1530,17 @@ function CardFloatingMenu({
             }}
           >
             <span className="oma-card-menu__item-ico">{it.icon}</span>
-            <span>{it.label}</span>
+            <span>
+              {it.label}
+              {it.hint ? (
+                <small
+                  data-testid="card-menu-publish-blocked-reason"
+                  style={{ display: 'block', fontSize: 11, opacity: 0.75, lineHeight: 1.35 }}
+                >
+                  {it.hint}
+                </small>
+              ) : null}
+            </span>
           </button>
         ),
       )}
@@ -2454,19 +2489,9 @@ export default function ContentPage() {
   const publishAccountBlocker =
     selected == null
       ? null
-      : (((selected as ContentRowExtra).scheduleReadiness?.blockers ?? []).find((b) =>
-          ['NO_CONNECTED_ACCOUNT', 'ACCOUNT_NOT_CONNECTED', 'CHANNEL_NOT_CONNECTED'].includes(
-            b.code,
-          ),
-        ) ?? null);
+      : findPublishAccountBlocker((selected as ContentRowExtra).scheduleReadiness);
   const publishBlockedTitle = publishAccountBlocker
-    ? t(
-        publishAccountBlocker.code === 'NO_CONNECTED_ACCOUNT'
-          ? 'approvalFlow.check.no_account'
-          : publishAccountBlocker.code === 'ACCOUNT_NOT_CONNECTED'
-            ? 'approvalFlow.check.account_disconnected'
-            : 'approvalFlow.check.channel_not_connected',
-      )
+    ? t(publishBlockerMessageKey(publishAccountBlocker.code))
     : null;
   const clientVisibilityMenuLabel = selectedClientVisible
     ? t('content.hide_from_clients')
@@ -3054,7 +3079,13 @@ export default function ContentPage() {
       } else if (command === 'approve') {
         apiRow = await approveContent(id);
       } else if (command === 'request-changes') {
-        apiRow = await requestContentChanges(id);
+        // Mandatory reason (OMA-009); cancelling or an empty reason aborts.
+        const reason = window.prompt(t('approvals.request_changes_hint'))?.trim();
+        if (!reason) {
+          toast.push(t('approvals.request_changes_reason_required'), 'danger');
+          return;
+        }
+        apiRow = await requestContentChanges(id, { en: reason, ar: reason });
       } else if (command === 'reject') {
         apiRow = await rejectContent(id);
       } else if (command === 'mark-published') {
@@ -3445,9 +3476,18 @@ export default function ContentPage() {
         .catch(() => toast.push(t('views.menu.campaign_failed'), 'danger'));
       return;
     }
-    if (action === 'request') void runLifecycle('request-approval', id);
+    if (action === 'connect-account') openSettings('integrations');
+    else if (action === 'request') void runLifecycle('request-approval', id);
     else if (action === 'approve') void runLifecycle('approve', id);
     else if (action === 'published') {
+      const rowBlocker = findPublishAccountBlocker(
+        (rows.find((r) => r.id === id) as ContentRowExtra | undefined)?.scheduleReadiness,
+      );
+      if (rowBlocker) {
+        toast.push(t(publishBlockerMessageKey(rowBlocker.code)), 'danger');
+        openSettings('integrations');
+        return;
+      }
       void publishContentNow(id)
         .then((res) => {
           setRows((prev) => prev.map((r) => (r.id === id ? toContentRow(res.data) : r)));
@@ -3514,7 +3554,7 @@ export default function ContentPage() {
     if (!keepVariant) setMenuVariant('full');
     const rect = target.getBoundingClientRect();
     const pad = 8;
-    const menuW = Math.min(200, Math.max(168, window.innerWidth - pad * 2));
+    const menuW = Math.min(220, Math.max(168, window.innerWidth - pad * 2));
     const menuH = Math.min(320, window.innerHeight - pad * 2);
     const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
     let left = rtl ? rect.left - menuW - pad : rect.right + pad;
@@ -4435,6 +4475,12 @@ export default function ContentPage() {
                       <strong className="oma-cal-month-label">
                         {monthLabel(cursor.year, cursor.monthIndex, locale)}
                       </strong>
+                      <span
+                        className="oma-muted oma-cal-timezone"
+                        data-testid="content-calendar-timezone"
+                      >
+                        {t('content.calendar_timezone').replace('{zone}', calendarTz)}
+                      </span>
                       {calSpan === 'week' ? (
                         <span className="oma-pv-week-chip oma-ltr" data-testid="content-week-chip">
                           {t('views.week_short').replace(
@@ -6092,12 +6138,14 @@ export default function ContentPage() {
                           <div className="oma-pv-modal-approval oma-pv-modal-status-stack">
                             <div className="oma-pv-modal-status-row">
                               <span className="oma-pv-modal-approval__label">
-                                {modalApproverNames().length > 0
+                                {approvalDisplay(selected, modalApproverNames()) === 'approved-by'
                                   ? t('views.approved_by').replace(
                                       '{name}',
                                       modalApproverNames().join(', '),
                                     )
-                                  : t('content.not_approved_yet')}
+                                  : approvalDisplay(selected, modalApproverNames()) === 'approved'
+                                    ? t('demo.content.approval.approved')
+                                    : t('content.not_approved_yet')}
                               </span>
                               {modalApproval ? (
                                 <ApprovalButton a={modalApproval} />
@@ -6140,7 +6188,7 @@ export default function ContentPage() {
                           </div>
                         );
                       })()}
-                      {modalApproverNames().length === 0 ||
+                      {selected.approvalState !== 'APPROVED' ||
                       !(selected as ContentRowExtra).previewAsset ? (
                         <div className="oma-pv-req" role="status">
                           <strong>
@@ -6149,7 +6197,7 @@ export default function ContentPage() {
                               : 'Complete the following actions to publish or schedule this group'}
                           </strong>
                           <ul>
-                            {modalApproverNames().length === 0 ? (
+                            {selected.approvalState !== 'APPROVED' ? (
                               <li>
                                 {isAr
                                   ? 'الموافقة مطلوبة قبل النشر'
@@ -6197,12 +6245,14 @@ export default function ContentPage() {
                         <div className="oma-plan-post__status-item">
                           {modalApproval ? <ApprovalButton a={modalApproval} /> : null}
                           <span className="oma-plan-post__status-label">
-                            {modalApproverNames().length > 0
+                            {approvalDisplay(selected, modalApproverNames()) === 'approved-by'
                               ? t('views.approved_by').replace(
                                   '{name}',
                                   modalApproverNames().join(', '),
                                 )
-                              : t('content.not_approved_yet')}
+                              : approvalDisplay(selected, modalApproverNames()) === 'approved'
+                                ? t('demo.content.approval.approved')
+                                : t('content.not_approved_yet')}
                           </span>
                         </div>
                         <div className="oma-plan-post__status-item">
@@ -7001,12 +7051,8 @@ export default function ContentPage() {
                                           }}
                                         >
                                           {c.resolved_at
-                                            ? isAr
-                                              ? 'إعادة فتح'
-                                              : 'Reopen'
-                                            : isAr
-                                              ? 'حل'
-                                              : 'Resolve'}
+                                            ? t('comments.reopen')
+                                            : t('comments.resolve')}
                                         </button>
                                         <button
                                           type="button"

@@ -72,12 +72,14 @@ export default function AnalyticsPage() {
   const [work, setWork] = useState<WorkAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ErrorKind | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const reqId = useRef(0);
 
   const load = useCallback(async () => {
     const id = ++reqId.current;
     setLoading(true);
     setError(null);
+    setErrorMessage(null);
     try {
       const params = { period, from, to, brandId };
       // Decoupled (OMA-001): a failing work-analytics call must not blank
@@ -99,6 +101,9 @@ export default function AnalyticsPage() {
         return;
       }
       setError(errorKindOf(err));
+      // api() already localizes the server message (e.g. plan gate); keep it
+      // so a 402 shows the specific reason instead of a generic load error.
+      setErrorMessage(err instanceof Error && err.message ? err.message : null);
     } finally {
       if (id === reqId.current) setLoading(false);
     }
@@ -350,7 +355,13 @@ export default function AnalyticsPage() {
 
         <main className="oma-pa-main">
           {error ? (
-            <ErrorState kind={error} onRetry={() => void load()} />
+            <ErrorState
+              kind={error}
+              standalone={false}
+              body={error === 'plan' ? (errorMessage ?? undefined) : undefined}
+              detail={error === 'generic' ? errorMessage : null}
+              onRetry={() => void load()}
+            />
           ) : !data || (loading && !data) ? (
             <AnalyticsSkeleton />
           ) : (

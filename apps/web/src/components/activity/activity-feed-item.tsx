@@ -12,7 +12,9 @@ export function activityVerb(t: T, item: Pick<ActivityItem, 'action' | 'title'>)
   const key = `activity.verb.${item.action.replace(/\./g, '_')}`;
   const v = t(key);
   if (v && v !== key) return v;
-  return item.title.toLowerCase();
+  // Readable localized fallback; item.title is server English and mixed languages.
+  const fallback = t('activity.verb.fallback');
+  return fallback !== 'activity.verb.fallback' ? fallback : 'made a change';
 }
 
 const RELATIVE_TIME_CACHE = new Map<string, Intl.RelativeTimeFormat>();
@@ -80,7 +82,12 @@ const FULL_TIME_CACHE = new Map<string, Intl.DateTimeFormat>();
 function fullTimeFormatter(lang: 'ar' | 'en') {
   let f = FULL_TIME_CACHE.get(lang);
   if (!f) {
-    f = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
+    // Named zone so the tooltip time is unambiguous next to brand-schedule times.
+    f = new Intl.DateTimeFormat(lang, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZoneName: 'short',
+    });
     FULL_TIME_CACHE.set(lang, f);
   }
   return f;
@@ -124,8 +131,12 @@ export const ActivityFeedItem = memo(function ActivityFeedItem({
           : target.snippet.en
         : '';
   const fullTime = fullTimeFormatter(isAr ? 'ar' : 'en').format(new Date(item.at));
+  const catKey = `activity.filter.${item.category}`;
+  const catTranslated = t(catKey);
   const catLabel =
-    t(`activity.filter.${item.category}`) || CATEGORY_LABEL[item.category] || item.category;
+    catTranslated && catTranslated !== catKey
+      ? catTranslated
+      : CATEGORY_LABEL[item.category] || item.category;
 
   const avatar = item.actor_avatar_url ? (
     <img
@@ -182,9 +193,7 @@ export const ActivityFeedItem = memo(function ActivityFeedItem({
             >
               {targetName}
             </Link>
-          ) : (
-            <span className="oma-plx-activity-card__muted">{item.title}</span>
-          )}
+          ) : null}
         </p>
         {snippet ? (
           <blockquote className="oma-plx-activity-card__quote">{snippet}</blockquote>

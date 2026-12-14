@@ -95,7 +95,7 @@ export async function listAllCampaigns(
   brandIds: string[],
   query?: { status?: string; track?: string; q?: string },
 ): Promise<ApiCampaign[]> {
-  const batches = await mapLimit(brandIds, 2, (id) =>
+  const batches = await mapLimit(brandIds, 4, (id) =>
     listCampaignsForBrand(id, query).catch(() => [] as ApiCampaign[]),
   );
   return batches.flat();

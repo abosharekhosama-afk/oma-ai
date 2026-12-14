@@ -20,6 +20,7 @@ import {
   estimateReserveUsd,
   insightWritesFromProposal,
   isAiLiveEnabled,
+  resolveAiEngineStatus,
   mergeAiSections,
   newId,
   parsePriceTable,
@@ -128,7 +129,12 @@ export async function runBrandProfileAnalysis(input: {
       aiAvailability: 'NOT_CONFIGURED',
       analysisErrorCode: 'NOT_CONFIGURED',
     });
-    return { ok: true, skipped: true, reason: 'NOT_CONFIGURED' };
+    return {
+      ok: true,
+      skipped: true,
+      reason: 'NOT_CONFIGURED',
+      detail: resolveAiEngineStatus().reason,
+    };
   }
   if (!(await tenantAllowsAiAssist(input.tenantId))) {
     await markAnalysis(input.tenantId, input.scanAttemptId, input.profileVersionId, {

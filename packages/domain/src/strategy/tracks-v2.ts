@@ -401,6 +401,46 @@ export function distributePostsPerWeek(total: number, channelCount: number): num
   return Array.from({ length: channelCount }, (_, i) => base + (i < remainder ? 1 : 0));
 }
 
+export type CadenceRowLike = {
+  posts_per_week: number;
+  formats?: string[];
+  info_class?: string;
+  source?: string;
+};
+
+/**
+ * Correct cadence rows seeded before OMA-006, on read (no data rewrite).
+ *
+ * Legacy seeding wrote the TOTAL frequency onto every channel row (3/week
+ * over 4 channels stored as 3+3+3+3, displayed and scheduled as 12/week).
+ * The legacy signature is narrow so genuine plans are untouched:
+ * - at least two rows, every row AI-seeded (`source: AI_ESTIMATE`) with the
+ *   identical formats list the seeder copied onto each row, and
+ * - every row repeats the same value (<= 7, a plausible total), equal to
+ *   the total parsed from the stored frequency text when one exists.
+ * Frequency text was not persisted by the old seeder, so its absence cannot
+ * veto the correction (the live Lina plan is exactly that shape); seeding
+ * now stores it, so future genuine plans are distinguishable. A genuine
+ * 12/week plan with stored frequency "12 per week" (rows 3/3/3/3), manual
+ * rows, and unequal rows never match and are returned unchanged.
+ */
+export function correctLegacyCadence<T extends CadenceRowLike>(
+  rows: T[],
+  frequencyText: string | null | undefined,
+): T[] {
+  if (rows.length < 2) return rows;
+  if (!rows.every((r) => r.source === 'AI_ESTIMATE')) return rows;
+  const repeated = rows[0]!.posts_per_week;
+  if (repeated <= 0 || repeated > 7) return rows;
+  if (!rows.every((r) => r.posts_per_week === repeated)) return rows;
+  const formatsKey = (r: CadenceRowLike) => (r.formats ?? []).join('\u0000');
+  if (!rows.every((r) => formatsKey(r) === formatsKey(rows[0]!))) return rows;
+  const total = postsPerWeekFromText(frequencyText);
+  if (total != null && total !== repeated) return rows;
+  const distributed = distributePostsPerWeek(repeated, rows.length);
+  return rows.map((r, i) => ({ ...r, posts_per_week: distributed[i] ?? 0 }));
+}
+
 /** Exact expanded content count for selected plan items (pillar items expand to their slots). */
 export function planExpandedContentCount(
   items: Array<{ pillar_key?: string | null; already_created?: boolean }>,

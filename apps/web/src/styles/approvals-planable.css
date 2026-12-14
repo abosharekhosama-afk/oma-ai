@@ -993,6 +993,12 @@
   color: var(--oma-home-ink-2);
 }
 
+.oma-plx-approvals-review__btn--changes {
+  background: var(--oma-surface);
+  color: var(--oma-danger, #b42318);
+  border: 1px solid var(--oma-danger, #b42318);
+}
+
 .oma-plx-approvals-review__btn--approve {
   background: var(--oma-primary);
   color: var(--oma-primary-ink);

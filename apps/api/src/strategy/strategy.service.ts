@@ -1761,37 +1761,42 @@ export class StrategyService {
     if (!body) {
       throw new DomainError('VALIDATION_FAILED', 'Empty comment', 400, 'errors.validation_failed');
     }
-    const row = await getPrisma().strategyComment.create({
-      data: {
-        id: newId(),
-        tenantId,
-        brandId,
-        strategyVersionId: versionId,
-        actorUserId,
-        body,
-        anchorPath: input.anchor_path ?? null,
-      },
-    });
-    await getPrisma().strategyReviewDecision.create({
-      data: {
-        id: newId(),
-        tenantId,
-        brandId,
-        strategyVersionId: versionId,
-        actorUserId,
-        action: 'COMMENT',
-        comment: body,
-        capabilityCode: 'strategy.comment',
-        correlationId,
-      },
-    });
-    await getPrisma().outboxEvent.create({
-      data: {
-        id: newId(),
-        tenantId,
-        eventType: 'strategy.comment_added',
-        payloadJson: JSON.stringify({ brandId, strategyId, versionId, commentId: row.id }),
-      },
+    // Atomic (OMA-013): comment + decision + outbox commit together, so a
+    // failure can never report an error after the comment already saved.
+    const row = await getPrisma().$transaction(async (tx) => {
+      const created = await tx.strategyComment.create({
+        data: {
+          id: newId(),
+          tenantId,
+          brandId,
+          strategyVersionId: versionId,
+          actorUserId,
+          body,
+          anchorPath: input.anchor_path ?? null,
+        },
+      });
+      await tx.strategyReviewDecision.create({
+        data: {
+          id: newId(),
+          tenantId,
+          brandId,
+          strategyVersionId: versionId,
+          actorUserId,
+          action: 'COMMENT',
+          comment: body,
+          capabilityCode: 'strategy.comment',
+          correlationId,
+        },
+      });
+      await tx.outboxEvent.create({
+        data: {
+          id: newId(),
+          tenantId,
+          eventType: 'strategy.comment_added',
+          payloadJson: JSON.stringify({ brandId, strategyId, versionId, commentId: created.id }),
+        },
+      });
+      return created;
     });
     return {
       data: {

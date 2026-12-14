@@ -304,6 +304,18 @@
   margin-block-start: 8px;
   padding-inline-start: 48px;
 }
+/* Manual handle row (OMA-018) */
+.oma-bs-handle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 10px;
+  padding-inline-start: 48px;
+}
+.oma-bs-handle .ant-input {
+  inline-size: min(240px, 100%);
+}
 .oma-bs-net .oma-bs-list {
   margin-block-start: 10px;
   padding-inline-start: 48px;

@@ -1101,7 +1101,7 @@
   top: calc(100% + 6px) !important;
   inset-inline-end: 0 !important;
   z-index: 40 !important;
-  min-width: 220px !important;
+  min-width: min(220px, calc(100vw - 16px)) !important;
   margin: 0 !important;
   padding: 6px !important;
   list-style: none !important;

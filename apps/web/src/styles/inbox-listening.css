@@ -8099,7 +8099,17 @@ html[data-plx-filter-open='true'] .oma-plx-workspace-surface {
 .oma-ml-toolbar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+}
+.oma-ml-accepted-types {
+  color: #98a2b3;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.oma-ml-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 .oma-ml-toolbar__end {
   margin-inline-start: auto;

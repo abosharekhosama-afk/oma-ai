@@ -72,7 +72,15 @@ export function AiUnavailableBanner({
 
   if (analysisStatus === 'SKIPPED' || analysisStatus === 'NOT_REQUESTED') {
     if (apiReady && workerMissing) {
-      return null;
+      // The stored run was skipped when AI was off, but the engine (single
+      // status source: GET /api/v1/ai/status) is available now. Say so and
+      // offer the re-run instead of hiding the contradiction (OMA-013).
+      return (
+        <AiStrip variant="info" testId="ai-analysis-status" action={action}>
+          <strong>{t('brand.ai.pendingTitle')}</strong>
+          <p>{t('brand.ai.pendingBody')}</p>
+        </AiStrip>
+      );
     }
     if (apiReady && canRequestAnalysis && onRequestAnalysis) {
       return (
@@ -102,7 +110,13 @@ export function AiUnavailableBanner({
   if (!workerMissing) return null;
 
   if (apiReady) {
-    return null;
+    // Same stale-skip case outside SKIPPED: engine available now, offer rerun.
+    return (
+      <AiStrip variant="info" testId="ai-analysis-status" action={action}>
+        <strong>{t('brand.ai.pendingTitle')}</strong>
+        <p>{t('brand.ai.pendingBody')}</p>
+      </AiStrip>
+    );
   }
 
   return (

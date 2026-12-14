@@ -1,3 +1,4 @@
+import { DomainError } from '../errors';
 import type { ApprovalState, ContentStatus } from './states';
 
 export type ContentApprovalCommand =
@@ -84,6 +85,36 @@ export function applyContentApprovalTransition(input: {
     default:
       throw new Error(`Unknown command: ${command as string}`);
   }
+}
+
+export const CHANGES_REASON_MAX = 1000;
+
+/**
+ * Validate the mandatory reason for request-changes (OMA-009). Accepts a plain
+ * string or a locale pair; either locale alone is enough. Returns the trimmed
+ * reason text (en preferred) for the decision/event history record.
+ */
+export function parseChangesRequestedReason(raw: unknown): string {
+  const text =
+    typeof raw === 'string'
+      ? raw
+      : raw && typeof raw === 'object'
+        ? typeof (raw as { en?: unknown }).en === 'string' && (raw as { en: string }).en.trim()
+          ? (raw as { en: string }).en
+          : typeof (raw as { ar?: unknown }).ar === 'string'
+            ? (raw as { ar: string }).ar
+            : ''
+        : '';
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length > CHANGES_REASON_MAX) {
+    throw new DomainError(
+      'VALIDATION_FAILED',
+      'A reason (1-1000 characters) is required to request changes',
+      400,
+      'error.changes_reason_required',
+    );
+  }
+  return trimmed;
 }
 
 export function nextApproverCount(

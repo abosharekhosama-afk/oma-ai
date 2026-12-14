@@ -114,11 +114,15 @@ describe('active brand scope', () => {
 
 describe('activity feed item', () => {
   it('uses i18n verbs with a readable fallback', () => {
-    const t = (k: string) => (k === 'activity.verb.task_created' ? 'created task' : k);
+    const t = (k: string) =>
+      k === 'activity.verb.task_created'
+        ? 'created task'
+        : k === 'activity.verb.fallback'
+          ? 'made a change'
+          : k;
     expect(activityVerb(t, { action: 'task.created', title: 'Task Created' })).toBe('created task');
-    expect(activityVerb(t, { action: 'x.y', title: 'Something Happened' })).toBe(
-      'something happened',
-    );
+    // OMA-015: unknown actions use the localized fallback, not the English server title.
+    expect(activityVerb(t, { action: 'x.y', title: 'Something Happened' })).toBe('made a change');
   });
   it('formats relative time in en and ar', () => {
     const now = Date.parse('2026-10-25T12:00:00Z');

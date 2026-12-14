@@ -38,3 +38,30 @@ export function scanTerminal(scan: Pick<ScanDetail, 'status'>): boolean {
 export function crawlPhaseComplete(scan: Pick<ScanDetail, 'status' | 'progress_percent'>): boolean {
   return scanTerminal(scan) || scan.progress_percent >= 100;
 }
+
+/** Normalize a website typed at brand creation; null when blank/not a plausible host. */
+export function normalizeWebsiteInput(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return null;
+  const withScheme = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+  try {
+    const url = new URL(withScheme);
+    if (!url.hostname.includes('.')) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where brand creation lands when a website was typed: the connect step with the URL
+ * prefilled, so the user reviews it and gives the authorization attestation there.
+ * (Posting it straight from creation always failed: no attestation/version, and the
+ * error was swallowed, so the URL silently vanished.)
+ */
+export function brandConnectPrefillPath(brandId: string, website: string): string {
+  const url = normalizeWebsiteInput(website);
+  return url
+    ? `/app/brands/${brandId}/connect?url=${encodeURIComponent(url)}`
+    : `/app/brands/${brandId}`;
+}

@@ -111,6 +111,7 @@ const routeRequirements: Record<string, string[]> = {
   'DELETE /api/v1/brands/:brandId/members/:userId': ['membership.manage'],
   'GET /api/v1/brands/:brandId/social-pages': ['brand.read'],
   'POST /api/v1/brands/:brandId/social-pages/oauth/:network/start': ['brand.website.connect'],
+  'PUT /api/v1/brands/:brandId/social-handles/:network': ['brand.website.connect'],
   'DELETE /api/v1/social-pages/:pageId': ['brand.website.connect'],
   'POST /api/v1/content/:contentId/publish-target': ['content.schedule'],
   'GET /api/v1/content/:contentId/publish-target-options': ['content.read'],

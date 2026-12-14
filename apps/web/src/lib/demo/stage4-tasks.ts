@@ -67,6 +67,31 @@ export function checklistProgress(task: TaskRow): { done: number; total: number;
   return { done, total, pct: total === 0 ? 0 : Math.round((done / total) * 100) };
 }
 
+/**
+ * Board status <-> API status (OMA-010). The API enum carries every board
+ * column verbatim (incl. READY); the old READY->TODO write mapping read back
+ * as BACKLOG, so READY never survived a refresh. Legacy TODO rows (written
+ * before READY existed) still read as BACKLOG.
+ */
+export function taskStatusForApi(status: DemoTaskStatus): DemoTaskStatus {
+  return status;
+}
+
+export function taskStatusFromApi(status: string | null | undefined): DemoTaskStatus {
+  const map: Record<string, DemoTaskStatus> = {
+    BACKLOG: 'BACKLOG',
+    TODO: 'BACKLOG',
+    READY: 'READY',
+    IN_PROGRESS: 'IN_PROGRESS',
+    BLOCKED: 'BLOCKED',
+    IN_REVIEW: 'IN_REVIEW',
+    DONE: 'DONE',
+    CANCELLED: 'DONE',
+    OVERDUE: 'OVERDUE',
+  };
+  return map[(status ?? '').toUpperCase()] ?? 'BACKLOG';
+}
+
 export function groupTasksByBoard(tasks: TaskRow[]): Record<string, TaskRow[]> {
   const map: Record<string, TaskRow[]> = Object.fromEntries(
     BOARD_COLUMNS.map((c) => [c.id, [] as TaskRow[]]),

@@ -11,6 +11,8 @@ import {
   pkceChallenge,
   pkceVerifier,
   socialAvailability,
+  parseManualHandles,
+  withManualHandle,
   socialReadiness,
   SocialProviderError,
   tokenKeyFromEnv,
@@ -165,7 +167,7 @@ export class SocialService {
   }
 
   async list(tenantId: string, brandId: string) {
-    await this.brand(tenantId, brandId);
+    const brand = await this.brand(tenantId, brandId);
     const pages = await getPrisma().socialPage.findMany({
       where: { tenantId, brandId, status: { not: 'DISCONNECTED' } },
       orderBy: [{ network: 'asc' }, { name: 'asc' }],
@@ -176,8 +178,39 @@ export class SocialService {
         pages: pages.map(mapSocialPage),
         providers: readiness,
         readiness,
+        handles: parseManualHandles(brand.socialHandlesJson),
       },
     };
+  }
+
+  /** Optional manual handle per channel (OMA-018); never a connected account. */
+  async setHandle(
+    tenantId: string,
+    userId: string,
+    brandId: string,
+    network: string,
+    rawHandle: unknown,
+    correlationId?: string,
+  ) {
+    const brand = await this.brand(tenantId, brandId);
+    if (brand.status === 'ARCHIVED') {
+      throw new DomainError('BRAND_ARCHIVED', 'Brand archived', 409, 'errors.brand_archived');
+    }
+    const { handles, json } = withManualHandle(brand.socialHandlesJson, network, rawHandle);
+    await getPrisma().brandWorkspace.update({
+      where: { id: brand.id },
+      data: { socialHandlesJson: json },
+    });
+    await this.audit.write({
+      actorUserId: userId,
+      tenantId,
+      action: 'brand.social_handle_updated',
+      targetType: 'BrandWorkspace',
+      targetId: brandId,
+      correlationId,
+      afterRef: `network:${network}`,
+    });
+    return { data: { handles } };
   }
 
   async start(tenantId: string, userId: string, brandId: string, network: string) {

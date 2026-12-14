@@ -1,6 +1,7 @@
 import {
   DEFAULT_PLAN_FOR_NEW_TENANTS,
   isAiAnalysisAvailable,
+  resolveAiEngineStatus,
   newId,
   normalizePlanCode,
 } from '@oma/domain';
@@ -27,7 +28,7 @@ export async function enqueueBrandAnalysis(input: {
   actorUserId: string;
   correlationId?: string | null;
   idempotencyKey?: string;
-}): Promise<{ queued: boolean; jobRunId?: string; reason?: string }> {
+}): Promise<{ queued: boolean; jobRunId?: string; reason?: string; detail?: string }> {
   if (!isAiAnalysisAvailable()) {
     await getPrisma().scanAttempt.updateMany({
       where: { id: input.scanAttemptId, tenantId: input.tenantId },
@@ -44,7 +45,11 @@ export async function enqueueBrandAnalysis(input: {
         aiAvailability: 'NOT_CONFIGURED',
       },
     });
-    return { queued: false, reason: 'NOT_CONFIGURED' };
+    return {
+      queued: false,
+      reason: 'NOT_CONFIGURED',
+      detail: resolveAiEngineStatus().reason,
+    };
   }
   if (!(await tenantAllowsAiAssist(input.tenantId))) {
     await getPrisma().scanAttempt.updateMany({

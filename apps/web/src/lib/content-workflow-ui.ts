@@ -122,3 +122,57 @@ export function lifecycleHint(
   }
   return null;
 }
+
+/** Readiness blocker codes meaning no connected account can receive the post. */
+export const PUBLISH_ACCOUNT_BLOCKER_CODES = [
+  'NO_CONNECTED_ACCOUNT',
+  'ACCOUNT_NOT_CONNECTED',
+  'CHANNEL_NOT_CONNECTED',
+] as const;
+
+export type ScheduleReadinessLike =
+  | {
+      blockers?: Array<{ code: string }> | null;
+    }
+  | null
+  | undefined;
+
+/**
+ * First no-connected-account blocker from schedule readiness, or null.
+ * Shared by the post panel and the calendar card menu so every publish
+ * entry point gates identically (OMA-002).
+ */
+export function publishAccountBlocker(readiness: ScheduleReadinessLike): { code: string } | null {
+  return (
+    (readiness?.blockers ?? []).find((b) =>
+      (PUBLISH_ACCOUNT_BLOCKER_CODES as readonly string[]).includes(b.code),
+    ) ?? null
+  );
+}
+
+/** i18n key for the specific publish-blocked reason of an account blocker. */
+export function publishBlockerMessageKey(code: string): string {
+  return code === 'NO_CONNECTED_ACCOUNT'
+    ? 'approvalFlow.check.no_account'
+    : code === 'ACCOUNT_NOT_CONNECTED'
+      ? 'approvalFlow.check.account_disconnected'
+      : 'approvalFlow.check.channel_not_connected';
+}
+
+/**
+ * Approval display state for the post panel. Driven by approvalState, not by
+ * whether approver names happened to load: an APPROVED post with no loaded
+ * approval events must read "Approved", never "not approved yet" next to an
+ * approved badge (OMA-002 follow-up).
+ */
+export function approvalDisplay(
+  item: ContentLifecycleSource,
+  approverNames: string[],
+): 'approved-by' | 'approved' | 'not-approved' {
+  if (item.approvalState === 'APPROVED') {
+    return approverNames.length > 0 ? 'approved-by' : 'approved';
+  }
+  return approverNames.length > 0 && item.approvalState === 'PARTIALLY_APPROVED'
+    ? 'approved-by'
+    : 'not-approved';
+}

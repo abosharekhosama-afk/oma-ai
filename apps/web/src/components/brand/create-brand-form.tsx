@@ -4,7 +4,7 @@ import { Button, Field, Input } from '@oma/ui/controls';
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiMutate, getApiError, isPermissionDenied, newIdempotencyKey } from '../../lib/brand-api';
-import { api } from '../../lib/api';
+import { brandConnectPrefillPath } from '../../lib/brand-scan-ui';
 import { useT } from '../../lib/use-locale';
 
 export function CreateBrandForm({
@@ -36,20 +36,10 @@ export function CreateBrandForm({
         idempotencyKey: newIdempotencyKey('brand:create'),
       });
       const brandId = res.data.id;
-      if (website.trim()) {
-        const url = website.trim().startsWith('http')
-          ? website.trim()
-          : `https://${website.trim()}`;
-        try {
-          await api(`/api/v1/brands/${brandId}/website`, {
-            method: 'POST',
-            body: JSON.stringify({ url }),
-          });
-        } catch {
-          /* optional */
-        }
-      }
-      router.push(`/app/brands/${brandId}`);
+      // Carry the typed website into the connect step (prefilled) instead of posting it
+      // here: connecting needs the authorization attestation + brand version, which only
+      // that step collects. The old fire-and-forget POST always failed and hid the error.
+      router.push(brandConnectPrefillPath(brandId, website));
     } catch (err) {
       if (isPermissionDenied(err)) onDenied();
       else setError(getApiError(err).message);

@@ -26,7 +26,11 @@ import type { NavIconId } from '../shell/nav-config';
 import { StorageSettings } from './storage-settings';
 import { AiUsageSettings } from './ai-usage-settings';
 import { useCapabilities } from '../../lib/use-capabilities';
-import { timezoneOptions } from '../../lib/brand-settings-api';
+import {
+  CONNECTABLE_SOCIAL_NETWORKS,
+  timezoneOptions,
+  type SocialNetwork,
+} from '../../lib/brand-settings-api';
 
 type DemoPreferences = UserPreferences;
 type Copy = { en: string; ar: string };
@@ -36,50 +40,60 @@ import type { SettingsSectionId as Section } from './settings-sections';
 const pickCopy = (c: Copy, locale: string) =>
   locale.toLowerCase().startsWith('ar') ? c.ar || c.en : c.en;
 
-/** Honest catalog: nothing is connected yet — no demo endpoint, no fake statuses. */
-const INTEGRATIONS: Integration[] = [
-  {
-    id: 'instagram',
-    category: 'social',
+/**
+ * Honest catalog: nothing is connected yet — no demo endpoint, no fake statuses.
+ * Social entries derive from the same CONNECTABLE_SOCIAL_NETWORKS list brand
+ * settings renders (OMA-018), so LinkedIn and every other channel appear in
+ * both places; connecting happens per brand in brand settings.
+ */
+const SOCIAL_INTEGRATION_COPY: Record<SocialNetwork, { name: Copy; purpose: Copy }> = {
+  instagram: {
     name: { en: 'Instagram', ar: 'إنستغرام' },
     purpose: { en: 'Publish posts and reels', ar: 'نشر المنشورات والريلز' },
   },
-  {
-    id: 'facebook',
-    category: 'social',
+  facebook: {
     name: { en: 'Facebook', ar: 'فيسبوك' },
     purpose: { en: 'Publish page posts', ar: 'نشر منشورات الصفحة' },
   },
-  {
-    id: 'tiktok',
-    category: 'social',
+  linkedin: {
+    name: { en: 'LinkedIn', ar: 'لينكدإن' },
+    purpose: { en: 'Publish company updates', ar: 'نشر تحديثات الشركة' },
+  },
+  tiktok: {
     name: { en: 'TikTok', ar: 'تيك توك' },
     purpose: { en: 'Publish short videos', ar: 'نشر الفيديوهات القصيرة' },
   },
-  {
-    id: 'youtube',
-    category: 'social',
+  x: {
+    name: { en: 'X', ar: 'إكس' },
+    purpose: { en: 'Publish posts', ar: 'نشر المنشورات' },
+  },
+  whatsapp: {
+    name: { en: 'WhatsApp', ar: 'واتساب' },
+    purpose: { en: 'Inbox messages', ar: 'رسائل البريد الوارد' },
+  },
+  youtube: {
     name: { en: 'YouTube', ar: 'يوتيوب' },
     purpose: {
       en: 'Upload videos and Shorts, read views and watch time',
       ar: 'رفع الفيديوهات والشورتس وقراءة المشاهدات ووقت المشاهدة',
     },
   },
-  {
-    id: 'linkedin',
-    category: 'social',
-    name: { en: 'LinkedIn', ar: 'لينكدإن' },
-    purpose: { en: 'Publish company updates', ar: 'نشر تحديثات الشركة' },
-  },
-  {
-    id: 'reddit',
-    category: 'social',
+  reddit: {
     name: { en: 'Reddit', ar: 'ريديت' },
     purpose: {
       en: 'Post to subreddits and your profile',
       ar: 'النشر في المجتمعات (subreddits) وملفك الشخصي',
     },
   },
+};
+
+const INTEGRATIONS: Integration[] = [
+  ...CONNECTABLE_SOCIAL_NETWORKS.map((id) => ({
+    id,
+    category: 'social',
+    name: SOCIAL_INTEGRATION_COPY[id].name,
+    purpose: SOCIAL_INTEGRATION_COPY[id].purpose,
+  })),
   {
     id: 'slack',
     category: 'messaging',

@@ -327,8 +327,42 @@ export default function DiscoveryProductsPage() {
             </ul>
           ) : null}
 
+          {(coverage?.store_locations ?? 0) > 0 ? (
+            <div
+              className="oma-banner oma-banner-warning"
+              role="alert"
+              data-testid="discovery-store-locations"
+            >
+              <p>
+                {t('brand.discovery.storeLocationsSummary').replace(
+                  '{count}',
+                  String(coverage!.store_locations),
+                )}
+              </p>
+            </div>
+          ) : null}
+
+          {(coverage?.incomplete_products ?? 0) > 0 ? (
+            <div
+              className="oma-banner oma-banner-warning"
+              role="alert"
+              data-testid="discovery-incomplete-products"
+            >
+              <p>
+                {t('brand.discovery.incompleteSummary').replace(
+                  '{count}',
+                  String(coverage!.incomplete_products),
+                )}
+              </p>
+            </div>
+          ) : null}
+
           {coverage?.activity_mismatch?.detected ? (
-            <div className="oma-banner oma-banner-warning" role="alert" data-testid="discovery-activity-mismatch">
+            <div
+              className="oma-banner oma-banner-warning"
+              role="alert"
+              data-testid="discovery-activity-mismatch"
+            >
               <strong>{t('brand.discovery.activityMismatchTitle')}</strong>
               <p>{t('brand.discovery.activityMismatchBody')}</p>
             </div>

@@ -445,6 +445,9 @@ function OrganicTables({
                       rows[i] = {
                         ...c,
                         posts_per_week: Math.max(0, Math.min(28, numOrNull(e.target.value) ?? 0)),
+                        // Human-set cadence: never legacy-corrected on read.
+                        source: 'MANUAL',
+                        info_class: 'USER_AUTHORED',
                       };
                       set('cadence', rows);
                     }}
