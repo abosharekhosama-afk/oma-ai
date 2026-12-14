@@ -50,7 +50,7 @@ export type LiveWebsiteConnectorOptions = {
 
 export const DEFAULT_LIVE_CONNECTOR_OPTIONS = {
   userAgent: 'OMA-BrandScanner/1.0 (+https://oma.ai)',
-  acceptLanguage: 'en,ar;q=0.9',
+  acceptLanguage: 'ar,en;q=0.8',
   timeoutMs: 15_000,
   connectTimeoutMs: 5_000,
   maxRedirects: 5,
@@ -161,12 +161,16 @@ function classifyNetworkError(err: unknown): LiveWebsiteFetchError {
   ) {
     return new LiveWebsiteFetchError('WEBSITE_TLS_ERROR', message);
   }
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN' || code === 'ENODATA') {
+    return new LiveWebsiteFetchError('WEBSITE_DNS_ERROR', message);
+  }
   if (
     anyErr.name === 'AbortError' ||
     code === 'UND_ERR_CONNECT_TIMEOUT' ||
-    code === 'UND_ERR_HEADERS_TIMEOUT'
+    code === 'UND_ERR_HEADERS_TIMEOUT' ||
+    code === 'ETIMEDOUT'
   ) {
-    return new LiveWebsiteFetchError('WEBSITE_UNREACHABLE', message);
+    return new LiveWebsiteFetchError('WEBSITE_TIMEOUT', message);
   }
   return new LiveWebsiteFetchError('WEBSITE_UNREACHABLE', message);
 }
@@ -296,6 +300,26 @@ async function readBoundedBody(
     offset += chunk.byteLength;
   }
   return out;
+}
+
+/** Distinct, actionable code for an HTTP failure status (OMA-004). */
+export function websiteHttpErrorCode(status: number): string {
+  if (status === 401 || status === 403) return 'WEBSITE_BOT_BLOCKED';
+  if (status === 429) return 'WEBSITE_RATE_LIMITED';
+  return 'WEBSITE_HTTP_ERROR';
+}
+
+/** www <-> apex alternate form, or null when not applicable (IP/localhost/single label). */
+export function alternateHostUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname;
+    if (net.isIP(host) || !host.includes('.')) return null;
+    parsed.hostname = host.startsWith('www.') ? host.slice(4) : `www.${host}`;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
 }
 
 export function createLiveWebsiteConnector(
@@ -526,67 +550,90 @@ export function createLiveWebsiteConnector(
     return record;
   }
 
-  return {
-    async validateSource({ url }): Promise<ValidateSourceResult> {
-      try {
-        const parsed = parseFetchableUrl(url, policy);
-        if (!parsed.ok) return { ok: false, reason: parsed.reason, code: parsed.code };
-        const hostCheck = checkSsrfHost(parsed.url.hostname, ssrf);
-        if (!hostCheck.ok) return { ok: false, reason: hostCheck.reason, code: 'URL_SSRF_DENIED' };
-        if (!options.ignoreRobotsTxt) {
-          const robots = await loadRobots(parsed.url.host);
-          const path = `${parsed.url.pathname || '/'}${parsed.url.search}`;
-          const decision = decideRobotsPath(robots, path, options.userAgent);
-          if (decision.decision === 'DISALLOW') {
-            return {
-              ok: false,
-              reason: 'robots.txt disallows crawling this website',
-              code: 'WEBSITE_ROBOTS_DISALLOWED',
-            };
-          }
-        }
-        let fetched: FetchPublicResult;
-        try {
-          fetched = await fetchFollowingRedirects(url, {
-            method: 'HEAD',
-            maxBytes: Math.min(options.maxBytes, 64_000),
-            timeoutMs: options.timeoutMs,
-            accept: 'html',
-          });
-        } catch (err) {
-          if (err instanceof LiveWebsiteFetchError && err.code === 'WEBSITE_NON_HTML') {
-            return { ok: false, reason: err.message, code: err.code };
-          }
-          throw err;
-        }
-        if (fetched.status === 405 || fetched.status === 501 || !fetched.contentType) {
-          fetched = await fetchFollowingRedirects(url, {
-            method: 'GET',
-            maxBytes: Math.min(options.maxBytes, 256_000),
-            timeoutMs: options.timeoutMs,
-            accept: 'html',
-          });
-        }
-        if (fetched.status >= 400) {
+  const validateSource = async (
+    { url }: { url: string },
+    allowAlternateHost = true,
+  ): Promise<ValidateSourceResult> => {
+    try {
+      const parsed = parseFetchableUrl(url, policy);
+      if (!parsed.ok) return { ok: false, reason: parsed.reason, code: parsed.code };
+      const hostCheck = checkSsrfHost(parsed.url.hostname, ssrf);
+      if (!hostCheck.ok) return { ok: false, reason: hostCheck.reason, code: 'URL_SSRF_DENIED' };
+      if (!options.ignoreRobotsTxt) {
+        const robots = await loadRobots(parsed.url.host);
+        const path = `${parsed.url.pathname || '/'}${parsed.url.search}`;
+        const decision = decideRobotsPath(robots, path, options.userAgent);
+        if (decision.decision === 'DISALLOW') {
           return {
             ok: false,
-            reason: `Website returned HTTP ${fetched.status}`,
-            code: 'WEBSITE_UNREACHABLE',
+            reason: 'robots.txt disallows crawling this website',
+            code: 'WEBSITE_ROBOTS_DISALLOWED',
           };
         }
-        const mime = mimeFromContentType(fetched.contentType);
-        if (mime && !HTML_TYPES.has(mime)) {
-          return { ok: false, reason: `Expected HTML, received ${mime}`, code: 'WEBSITE_NON_HTML' };
-        }
-        if (!mime && fetched.body && !looksLikeHtml(fetched.body)) {
-          return { ok: false, reason: 'Response is not HTML', code: 'WEBSITE_NON_HTML' };
-        }
-        return { ok: true };
-      } catch (err) {
-        const mapped = classifyNetworkError(err);
-        return { ok: false, reason: mapped.message, code: mapped.code };
       }
-    },
+      let fetched: FetchPublicResult;
+      try {
+        fetched = await fetchFollowingRedirects(url, {
+          method: 'HEAD',
+          maxBytes: Math.min(options.maxBytes, 64_000),
+          timeoutMs: options.timeoutMs,
+          accept: 'html',
+        });
+      } catch (err) {
+        if (err instanceof LiveWebsiteFetchError && err.code === 'WEBSITE_NON_HTML') {
+          return { ok: false, reason: err.message, code: err.code };
+        }
+        throw err;
+      }
+      if (
+        fetched.status === 401 ||
+        fetched.status === 403 ||
+        fetched.status === 405 ||
+        fetched.status === 501 ||
+        !fetched.contentType
+      ) {
+        fetched = await fetchFollowingRedirects(url, {
+          method: 'GET',
+          maxBytes: Math.min(options.maxBytes, 256_000),
+          timeoutMs: options.timeoutMs,
+          accept: 'html',
+        });
+      }
+      if (fetched.status >= 400) {
+        return {
+          ok: false,
+          reason: `Website returned HTTP ${fetched.status}`,
+          code: websiteHttpErrorCode(fetched.status),
+        };
+      }
+      const mime = mimeFromContentType(fetched.contentType);
+      if (mime && !HTML_TYPES.has(mime)) {
+        return { ok: false, reason: `Expected HTML, received ${mime}`, code: 'WEBSITE_NON_HTML' };
+      }
+      if (!mime && fetched.body && !looksLikeHtml(fetched.body)) {
+        return { ok: false, reason: 'Response is not HTML', code: 'WEBSITE_NON_HTML' };
+      }
+      return { ok: true };
+    } catch (err) {
+      const mapped = classifyNetworkError(err);
+      // One polite fallback: www <-> apex form when DNS/connectivity failed
+      // (many storefronts only answer on one form). Never retries bot blocks.
+      if (
+        allowAlternateHost &&
+        (mapped.code === 'WEBSITE_DNS_ERROR' || mapped.code === 'WEBSITE_UNREACHABLE')
+      ) {
+        const alternate = alternateHostUrl(url);
+        if (alternate) {
+          const retry = await validateSource({ url: alternate }, false);
+          if (retry.ok) return { ok: true, resolvedUrl: alternate };
+        }
+      }
+      return { ok: false, reason: mapped.message, code: mapped.code };
+    }
+  };
+
+  return {
+    validateSource: (input: { url: string }) => validateSource(input),
     async startIngestion() {
       // Worker orchestrates fetchPublic directly.
     },

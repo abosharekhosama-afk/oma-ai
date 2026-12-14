@@ -183,6 +183,7 @@ export async function createStrategyPlanSlotContent(
         `plan-slot:${opts.slot.slot_key}`,
         ...(opts.slot.pillar_key ? [`pillar:${opts.slot.pillar_key}`] : []),
         `angle:${text.angle.key}`,
+        'needs-writing',
       ],
       strategyVersionId: ctx.strategyVersionId,
       pillarKey: opts.slot.pillar_key ?? draft.pillar_key ?? null,

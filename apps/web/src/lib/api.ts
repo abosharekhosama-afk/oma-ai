@@ -348,6 +348,11 @@ const CODE_KEYS: Record<string, string> = {
   WEBSITE_ROBOTS_DISALLOWED: 'errors.website_robots_disallowed',
   WEBSITE_TOO_MANY_REDIRECTS: 'errors.website_too_many_redirects',
   WEBSITE_TLS_ERROR: 'errors.website_tls_error',
+  WEBSITE_BOT_BLOCKED: 'errors.website_bot_blocked',
+  WEBSITE_RATE_LIMITED: 'errors.website_rate_limited',
+  WEBSITE_TIMEOUT: 'errors.website_timeout',
+  WEBSITE_DNS_ERROR: 'errors.website_dns_error',
+  WEBSITE_HTTP_ERROR: 'errors.website_http_error',
 };
 
 /** Localized, user-facing message for an API error (prefers the server's message_key). */

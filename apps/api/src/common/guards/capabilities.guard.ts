@@ -254,6 +254,10 @@ const routeRequirements: Record<string, string[]> = {
     ['strategy.read', 'request.create'],
   'POST /api/v1/brands/:brandId/strategies/:strategyId/versions/:versionId/plan-to-requests/commit':
     ['strategy.read', 'request.create'],
+  'POST /api/v1/brands/:brandId/strategies/:strategyId/versions/:versionId/plan-to-requests/undo': [
+    'strategy.read',
+    'request.write',
+  ],
   'POST /api/v1/brands/:brandId/strategies/:strategyId/versions/:versionId/plan-to-requests/convert-tasks':
     ['strategy.read', 'request.write'],
   'GET /api/v1/brands/:brandId/strategies/:strategyId/versions/:versionId/paid-execution': [

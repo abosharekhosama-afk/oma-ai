@@ -10,6 +10,7 @@ import {
   comparableFromStored,
   catalogOfferingsFromDiscoveryRows,
   buildCalendarSlots,
+  planExpandedContentCount,
   channelsWithOptimalTimes,
   preferredTimesFromSlots,
   dueBeforePlanned,
@@ -333,6 +334,7 @@ export class StrategyPlanRequestsService {
     brandId: string,
     strategyId: string,
     versionId: string,
+    weeks?: number,
   ) {
     const version = await this.loadApprovedVersion(tenantId, brandId, strategyId, versionId);
     const { offerings: catalogOfferings, catalog_source } = await this.loadCatalogOfferings(
@@ -349,6 +351,29 @@ export class StrategyPlanRequestsService {
       existing.map((row) => row.planSourceKey).filter(Boolean) as string[],
     );
     const catalogAnchored = drafts.filter((draft) => draft.plan_source_key.includes(':catalog:'));
+    const calendar = await this.calendarSummary(version, weeks);
+    const slotsByPillar = calendar && 'by_pillar' in calendar ? (calendar.by_pillar ?? {}) : {};
+    const previewItems = drafts.map((draft) => ({
+      ...draft,
+      default_selected: draft.default_selected !== false,
+      already_created: existingKeys.has(draft.plan_source_key),
+      // Exact expansion (OMA-006): a pillar item becomes one draft per slot.
+      expanded_content_count: planExpandedContentCount(
+        [
+          {
+            pillar_key: draft.pillar_key,
+            already_created: existingKeys.has(draft.plan_source_key),
+          },
+        ],
+        slotsByPillar,
+        Boolean(calendar?.available),
+      ),
+      brief_ready: briefReadiness({
+        objective: draft.brief.objective.en,
+        audience: draft.brief.audience.en,
+        keyMessage: draft.brief.keyMessage.en,
+      }).ready,
+    }));
     return {
       data: {
         strategy_version_id: versionId,
@@ -358,17 +383,11 @@ export class StrategyPlanRequestsService {
         catalog_request_count: catalogAnchored.length,
         catalog_default_selected_count: catalogAnchored.filter((d) => d.default_selected !== false)
           .length,
-        calendar: await this.calendarSummary(version),
-        preview: drafts.map((draft) => ({
-          ...draft,
-          default_selected: draft.default_selected !== false,
-          already_created: existingKeys.has(draft.plan_source_key),
-          brief_ready: briefReadiness({
-            objective: draft.brief.objective.en,
-            audience: draft.brief.audience.en,
-            keyMessage: draft.brief.keyMessage.en,
-          }).ready,
-        })),
+        calendar,
+        expanded_content_total_default_selected: previewItems
+          .filter((item) => item.default_selected && !item.already_created)
+          .reduce((sum, item) => sum + item.expanded_content_count, 0),
+        preview: previewItems,
       },
     };
   }
@@ -473,6 +492,8 @@ export class StrategyPlanRequestsService {
        * brand's measured best times unless use_optimal_times is false (user override).
        */
       calendar?: { start_date?: string; weeks?: number; use_optimal_times?: boolean } | null;
+      /** Exact expanded content count the user confirmed in preview (OMA-006). */
+      expected_content_count?: number;
     },
     correlationId?: string,
   ) {
@@ -507,6 +528,35 @@ export class StrategyPlanRequestsService {
         })
       : [];
     const oneOffDate = new Map(oneOff.map((d, i) => [d.plan_source_key, oneOffDates[i]!]));
+
+    if (input.expected_content_count != null) {
+      const existingRows = await getPrisma().workRequest.findMany({
+        where: { tenantId, strategyVersionId: versionId },
+        select: { planSourceKey: true },
+      });
+      const existingKeys = new Set(
+        existingRows.map((r) => r.planSourceKey).filter(Boolean) as string[],
+      );
+      const slotsCount: Record<string, number> = {};
+      for (const [key, slots] of slotsByPillar) slotsCount[key] = slots.length;
+      const actual = planExpandedContentCount(
+        selected.map((d) => ({
+          pillar_key: d.pillar_key,
+          already_created: existingKeys.has(d.plan_source_key),
+        })),
+        slotsCount,
+        Boolean(schedule),
+      );
+      if (actual !== input.expected_content_count) {
+        throw new DomainError(
+          'VALIDATION_FAILED',
+          `Plan preview is stale: expected ${input.expected_content_count} content drafts, now ${actual}. Refresh the preview and confirm again.`,
+          409,
+          'errors.validation_failed',
+          [{ code: 'PLAN_PREVIEW_STALE', expected: input.expected_content_count, actual }],
+        );
+      }
+    }
 
     const created: string[] = [];
     const featuredProducts: string[] = [];
@@ -667,6 +717,60 @@ export class StrategyPlanRequestsService {
             }
           : null,
       },
+    };
+  }
+
+  /** Undo a whole plan commit batch: archive its draft content, cancel its open requests. */
+  async undoPlanCommit(
+    tenantId: string,
+    actorUserId: string,
+    brandId: string,
+    strategyId: string,
+    versionId: string,
+    input: { request_ids?: string[]; content_ids?: string[] },
+    correlationId?: string,
+  ) {
+    await this.loadApprovedVersion(tenantId, brandId, strategyId, versionId);
+    const prisma = getPrisma();
+    const contentIds = (input.content_ids ?? []).slice(0, 500);
+    const requestIds = (input.request_ids ?? []).slice(0, 500);
+    const archived = contentIds.length
+      ? await prisma.contentItem.updateMany({
+          where: {
+            tenantId,
+            brandId,
+            id: { in: contentIds },
+            status: 'DRAFT',
+            scheduleState: 'UNSCHEDULED',
+            archivedAt: null,
+            labels: { has: `strategy-version:${versionId}` },
+          },
+          data: { archivedAt: new Date() },
+        })
+      : { count: 0 };
+    const cancelled = requestIds.length
+      ? await prisma.workRequest.updateMany({
+          where: {
+            tenantId,
+            brandId,
+            strategyVersionId: versionId,
+            id: { in: requestIds },
+            status: { in: ['OPEN', 'ASSIGNED'] },
+          },
+          data: { status: 'CANCELLED' },
+        })
+      : { count: 0 };
+    await this.audit.write({
+      actorUserId,
+      tenantId,
+      action: 'strategy.plan_commit.undone',
+      targetType: 'StrategyVersion',
+      targetId: versionId,
+      afterRef: `archived:${archived.count};cancelled:${cancelled.count}`,
+      correlationId,
+    });
+    return {
+      data: { archived_content_count: archived.count, cancelled_request_count: cancelled.count },
     };
   }
 
@@ -848,7 +952,10 @@ export class StrategyPlanRequestsService {
   }
 
   /** What a default 4-week calendar would contain (preview only, nothing written). */
-  private async calendarSummary(version: Awaited<ReturnType<typeof this.loadApprovedVersion>>) {
+  private async calendarSummary(
+    version: Awaited<ReturnType<typeof this.loadApprovedVersion>>,
+    requestedWeeks?: number,
+  ) {
     if (!version.organicEnabled) return null;
     const plan = await readStrategyPlan(getPrisma(), version.id);
     const cadence = (plan.organic.cadence ?? []).filter((c) => c.posts_per_week > 0);
@@ -860,11 +967,18 @@ export class StrategyPlanRequestsService {
         default_weeks: STRATEGY_CALENDAR_LIMITS.defaultWeeks,
       };
     }
+    const weeks =
+      requestedWeeks != null &&
+      Number.isInteger(requestedWeeks) &&
+      requestedWeeks >= STRATEGY_CALENDAR_LIMITS.minWeeks &&
+      requestedWeeks <= STRATEGY_CALENDAR_LIMITS.maxWeeks
+        ? requestedWeeks
+        : STRATEGY_CALENDAR_LIMITS.defaultWeeks;
     const sample = buildCalendarSlots({
       cadence,
       pillars: plan.organic.pillars,
       startDate: '2026-01-05',
-      weeks: STRATEGY_CALENDAR_LIMITS.defaultWeeks,
+      weeks,
       timezone: 'UTC',
     });
     const by_pillar: Record<string, number> = {};
@@ -877,6 +991,7 @@ export class StrategyPlanRequestsService {
       default_weeks: STRATEGY_CALENDAR_LIMITS.defaultWeeks,
       max_weeks: STRATEGY_CALENDAR_LIMITS.maxWeeks,
       slots_in_default: sample.slots.length,
+      weeks,
       by_pillar,
       // Phase 4: channels whose slots will use the brand's measured best times by default.
       optimal_time_channels: channelsWithOptimalTimes(

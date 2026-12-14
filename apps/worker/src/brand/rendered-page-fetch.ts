@@ -93,7 +93,7 @@ export async function fetchRenderedPageHtml(url: string): Promise<string> {
     userAgent: process.env.BRAND_SCANNER_USER_AGENT,
     locale: 'en-US',
     extraHTTPHeaders: {
-      'Accept-Language': process.env.BRAND_SCANNER_ACCEPT_LANGUAGE ?? 'en,ar;q=0.9',
+      'Accept-Language': process.env.BRAND_SCANNER_ACCEPT_LANGUAGE ?? 'ar,en;q=0.8',
     },
   });
   const page = await context.newPage();

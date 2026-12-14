@@ -32,17 +32,29 @@ export function planSlotAngle(slotIndex: number): PlanSlotAngle {
   return PLAN_SLOT_ANGLES[i]!;
 }
 
-/** Title/caption for an extra slot: differentiated title, empty caption (generate per slot). */
+/** Title/caption for an extra slot: differentiated title + proposed caption, marked needs-writing. */
 export function planSlotContentText(
-  draft: Pick<PlanWorkRequestDraft, 'title'>,
+  draft: Pick<PlanWorkRequestDraft, 'title'> & Partial<Pick<PlanWorkRequestDraft, 'brief'>>,
   slotIndex: number,
-): { titleEn: string; titleAr: string; captionEn: null; captionAr: null; angle: PlanSlotAngle } {
+): {
+  titleEn: string;
+  titleAr: string;
+  captionEn: string | null;
+  captionAr: string | null;
+  angle: PlanSlotAngle;
+} {
   const angle = planSlotAngle(slotIndex);
   return {
     titleEn: (draft.title.en + ' · ' + angle.en).slice(0, 300),
     titleAr: (draft.title.ar + ' · ' + angle.ar).slice(0, 300),
-    captionEn: null,
-    captionAr: null,
+    // Proposed caption (key message + angle) so no slot draft is empty;
+    // the needs-writing label still marks it for a human pass (OMA-006).
+    captionEn: draft.brief?.keyMessage.en
+      ? `${draft.brief.keyMessage.en} (${angle.en})`.slice(0, 2000)
+      : null,
+    captionAr: draft.brief?.keyMessage.ar
+      ? `${draft.brief.keyMessage.ar} (${angle.ar})`.slice(0, 2000)
+      : null,
     angle,
   };
 }

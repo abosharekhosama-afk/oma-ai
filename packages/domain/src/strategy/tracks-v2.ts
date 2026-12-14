@@ -392,6 +392,31 @@ export function postsPerWeekFromText(text: string | null | undefined): number | 
   return null;
 }
 
+/** Distribute a TOTAL posts/week across channels (OMA-006: 3/week over 4 channels is 3, not 12). */
+export function distributePostsPerWeek(total: number, channelCount: number): number[] {
+  if (channelCount <= 0) return [];
+  const safe = Math.max(0, Math.floor(total));
+  const base = Math.floor(safe / channelCount);
+  const remainder = safe % channelCount;
+  return Array.from({ length: channelCount }, (_, i) => base + (i < remainder ? 1 : 0));
+}
+
+/** Exact expanded content count for selected plan items (pillar items expand to their slots). */
+export function planExpandedContentCount(
+  items: Array<{ pillar_key?: string | null; already_created?: boolean }>,
+  slotsByPillar: Record<string, number>,
+  calendarOn: boolean,
+): number {
+  return items
+    .filter((item) => !item.already_created)
+    .reduce(
+      (sum, item) =>
+        sum +
+        (calendarOn && item.pillar_key ? Math.max(1, slotsByPillar[item.pillar_key] ?? 1) : 1),
+      0,
+    );
+}
+
 /** Cross-row invariants for the paid plan. */
 export function paidPlanIssues(plan: PaidPlanInput): PlanIssue[] {
   const issues: PlanIssue[] = [];

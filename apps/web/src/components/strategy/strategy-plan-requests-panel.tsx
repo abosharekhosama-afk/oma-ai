@@ -21,6 +21,7 @@ type PreviewItem = {
   brief_ready: boolean;
   default_selected?: boolean;
   pillar_key?: string | null;
+  expanded_content_count?: number;
   brief: {
     objective: { en: string; ar: string };
     audience: { en: string; ar: string };
@@ -122,6 +123,10 @@ export function StrategyPlanRequestsPanel({ brandId, strategyId, versionId }: Pr
   const [weeks, setWeeks] = useState('4');
   const [useOptimalTimes, setUseOptimalTimes] = useState(true);
   const [showAllCatalog, setShowAllCatalog] = useState(false);
+  const [confirming, setConfirming] = useState<boolean | null>(null);
+  const [lastBatch, setLastBatch] = useState<{ requestIds: string[]; contentIds: string[] } | null>(
+    null,
+  );
 
   const pick = useCallback(
     (pair: { en: string; ar: string }) =>
@@ -143,7 +148,7 @@ export function StrategyPlanRequestsPanel({ brandId, strategyId, versionId }: Pr
             catalog_offerings_count?: number;
             calendar?: CalendarSummary;
           };
-        }>(`${base}/plan-to-requests/preview`),
+        }>(`${base}/plan-to-requests/preview?weeks=${Number(weeks) || 4}`),
         api<{ data: { impact: ImpactItem[] } }>(`${base}/plan-to-requests/impact`),
       ]);
       const preview = previewRes.data.preview;
@@ -170,7 +175,7 @@ export function StrategyPlanRequestsPanel({ brandId, strategyId, versionId }: Pr
     } finally {
       setLoading(false);
     }
-  }, [base]);
+  }, [base, weeks]);
 
   useEffect(() => {
     void loadAll();
@@ -242,9 +247,15 @@ export function StrategyPlanRequestsPanel({ brandId, strategyId, versionId }: Pr
                 use_optimal_times: useOptimalTimes,
               }
             : null,
+          expected_content_count: expandedSelected(calendarOn),
         }),
       });
+      setConfirming(null);
       if (res.data.created_request_ids.length > 0) {
+        setLastBatch({
+          requestIds: res.data.created_request_ids,
+          contentIds: res.data.created_content_ids ?? [],
+        });
         setMessage(
           (res.data.created_brief_ids?.length ?? 0) > 0
             ? t('strategy.review.requestsAndBriefsCreated')
@@ -255,6 +266,34 @@ export function StrategyPlanRequestsPanel({ brandId, strategyId, versionId }: Pr
       } else if (res.data.skipped_plan_source_keys.length > 0) {
         setMessage(t('strategy.review.requestsAlreadyExist'));
       }
+      await loadAll();
+    } catch (err) {
+      setError(getApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function expandedSelected(toCalendar: boolean) {
+    return items
+      .filter((i) => selected.has(i.plan_source_key) && !i.already_created)
+      .reduce((sum, i) => sum + (toCalendar ? (i.expanded_content_count ?? 1) : 1), 0);
+  }
+
+  async function undoLastBatch() {
+    if (!lastBatch) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`${base}/plan-to-requests/undo`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_ids: lastBatch.requestIds,
+          content_ids: lastBatch.contentIds,
+        }),
+      });
+      setLastBatch(null);
+      setMessage(t('strategy.execution.undone'));
       await loadAll();
     } catch (err) {
       setError(getApiError(err).message);
@@ -449,7 +488,7 @@ export function StrategyPlanRequestsPanel({ brandId, strategyId, versionId }: Pr
             type="primary"
             disabled={busy || pendingSelected === 0 || !calendarReady}
             data-testid="strategy-plan-send-calendar"
-            onClick={() => void commitSelected(true)}
+            onClick={() => setConfirming(true)}
             title={calendarReady ? undefined : t('strategy.review.calendar.missingCadence')}
           >
             {busy
@@ -462,7 +501,7 @@ export function StrategyPlanRequestsPanel({ brandId, strategyId, versionId }: Pr
             type="default"
             disabled={busy || pendingSelected === 0}
             data-testid="strategy-plan-requests-commit"
-            onClick={() => void commitSelected(false)}
+            onClick={() => setConfirming(false)}
           >
             {t('strategy.execution.createBriefs').replace('{n}', String(pendingSelected))}
           </Button>
@@ -481,6 +520,34 @@ export function StrategyPlanRequestsPanel({ brandId, strategyId, versionId }: Pr
             </Button>
           </div>
         </div>
+        {confirming !== null ? (
+          <div className="oma-plan-exec__done" role="alert" data-testid="strategy-plan-confirm">
+            <p>
+              {t('strategy.execution.confirmExact')
+                .replace('{items}', String(pendingSelected))
+                .replace('{content}', String(expandedSelected(confirming)))
+                .replace('{weeks}', confirming ? weeks : '0')}
+            </p>
+            <Button
+              type="primary"
+              disabled={busy}
+              data-testid="strategy-plan-confirm-yes"
+              onClick={() => void commitSelected(confirming)}
+            >
+              {t('strategy.execution.confirmCreate')}
+            </Button>{' '}
+            <Button type="default" disabled={busy} onClick={() => setConfirming(null)}>
+              {t('strategy.execution.confirmCancel')}
+            </Button>
+          </div>
+        ) : null}
+        {lastBatch ? (
+          <p role="status" data-testid="strategy-plan-undo">
+            <Button type="default" disabled={busy} onClick={() => void undoLastBatch()}>
+              {t('strategy.execution.undoBatch')}
+            </Button>
+          </p>
+        ) : null}
         {!calendarReady && calendar ? (
           <p className="oma-muted" data-testid="strategy-plan-calendar-missing">
             {t('strategy.review.calendar.missingCadence')}
