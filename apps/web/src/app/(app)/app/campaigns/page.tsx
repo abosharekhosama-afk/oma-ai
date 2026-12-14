@@ -97,6 +97,7 @@ export default function CampaignsPage() {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [allBrands, setAllBrands] = useState<Brand[]>([]);
   const [strategies, setStrategies] = useState<Strategy[]>([]);
+  const [allStrategies, setAllStrategies] = useState<Strategy[]>([]);
   const [filters, setFilters] = useState<CampaignFilters>(EMPTY_CAMPAIGN_FILTERS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -147,6 +148,7 @@ export default function CampaignsPage() {
       const allBrandRows = await listBrandsProduction();
       const brandRows = scopeBrands(allBrandRows);
       const brandIds = brandRows.map((b) => b.id);
+      const allBrandIds = allBrandRows.map((b) => b.id);
       // Content (up to 200 rows/brand) only fills row thumbnails/counts: it must
       // not hold the campaigns list behind a skeleton. Load it in the background
       // and ignore the result if a newer load (brand switch) superseded this one.
@@ -164,7 +166,9 @@ export default function CampaignsPage() {
         brandIds.length ? listAllCampaigns(brandIds) : Promise.resolve([]),
         listWorkspaceMembers().catch(() => [] as WorkspaceMember[]),
         getPreferences().catch(() => null),
-        brandIds.length ? listStrategiesForBrands(brandIds) : Promise.resolve([]),
+        // Strategies for every brand: the create form can pick any workspace brand,
+        // so its strategy options must follow that pick (rows/filter stay scoped).
+        allBrandIds.length ? listStrategiesForBrands(allBrandIds) : Promise.resolve([]),
       ]);
       const ownerByUserId = new Map<string, string>();
       for (const m of members) {
@@ -186,15 +190,15 @@ export default function CampaignsPage() {
           toCampaignRow(c, ownerLabelForUserId(c.owner_user_id, ownerByUserId, isAr)),
         ),
       );
-      setStrategies(
-        strategyRows.map((s) => ({
-          id: s.id,
-          brandId: s.brandId,
-          name: { en: s.name, ar: s.name },
-          status: s.status,
-          isCurrent: false,
-        })) as Strategy[],
-      );
+      const mappedStrategies = strategyRows.map((s) => ({
+        id: s.id,
+        brandId: s.brandId,
+        name: { en: s.name, ar: s.name },
+        status: s.status,
+        isCurrent: false,
+      })) as Strategy[];
+      setAllStrategies(mappedStrategies);
+      setStrategies(mappedStrategies.filter((s) => brandIds.includes(s.brandId)));
       setFavoriteIds(Array.isArray(prefs?.campaignFavoriteIds) ? prefs.campaignFavoriteIds : []);
       setForm((f) => ({
         ...f,
@@ -215,6 +219,8 @@ export default function CampaignsPage() {
       setRows([]);
       setBrands([]);
       setAllBrands([]);
+      setStrategies([]);
+      setAllStrategies([]);
     } finally {
       setLoading(false);
     }
@@ -336,8 +342,8 @@ export default function CampaignsPage() {
     [filters, brandName, locale, strategyName, t],
   );
   const strategiesForBrand = useMemo(
-    () => (form.brandId ? strategies.filter((s) => s.brandId === form.brandId) : strategies),
-    [form.brandId, strategies],
+    () => (form.brandId ? allStrategies.filter((s) => s.brandId === form.brandId) : allStrategies),
+    [form.brandId, allStrategies],
   );
 
   const contentFor = (id: string) => content.filter((c) => c.campaignId === id);
@@ -355,7 +361,7 @@ export default function CampaignsPage() {
     }
     setCreating(true);
     try {
-      const strategy = strategies.find((s) => s.id === form.strategyId);
+      const strategy = allStrategies.find((s) => s.id === form.strategyId);
       const payload = {
         name: { en: form.name.trim(), ar: form.name.trim() },
         goal: form.goal.trim() ? { en: form.goal.trim(), ar: form.goal.trim() } : undefined,
@@ -1288,14 +1294,14 @@ export default function CampaignsPage() {
                   notFoundContent={t('brand.list.noResults')}
                   onChange={(brandId) => {
                     const nextStrategy =
-                      strategies.find((s) => s.brandId === brandId && s.isCurrent)?.id ??
-                      strategies.find((s) => s.brandId === brandId)?.id ??
+                      allStrategies.find((s) => s.brandId === brandId && s.isCurrent)?.id ??
+                      allStrategies.find((s) => s.brandId === brandId)?.id ??
                       '';
                     setForm((f) => ({ ...f, brandId, strategyId: nextStrategy }));
                   }}
                   options={allBrands.map((b) => ({
                     value: b.id,
-                    label: pickCopy(b.name, locale),
+                    label: pickCopy(b.name, locale) || '—',
                   }))}
                 />
               </label>
@@ -1307,7 +1313,7 @@ export default function CampaignsPage() {
                 >
                   {strategiesForBrand.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {pickCopy(s.name, locale)}
+                      {pickCopy(s.name, locale) || '—'}
                     </option>
                   ))}
                 </SelectField>

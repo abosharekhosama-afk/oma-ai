@@ -62,7 +62,7 @@ import {
   writeContentUrl,
   type CalendarDisplay,
 } from '../../../../lib/content-views';
-import { Button, Input, SurfaceButton, TextArea } from '@oma/ui/controls';
+import { Button, Input, OmaSelect, SurfaceButton, TextArea } from '@oma/ui/controls';
 import { DatePicker } from '../../../../components/ui/lazy-date-picker';
 import dayjs from 'dayjs';
 import {
@@ -1631,6 +1631,8 @@ export default function ContentPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [menuVariant, setMenuVariant] = useState<'full' | 'feed'>('full');
   const [brands, setBrands] = useState<Brand[]>([]);
+  const [allBrands, setAllBrands] = useState<Brand[]>([]);
+  const [brandFilterQuery, setBrandFilterQuery] = useState('');
   const [tasks, setTasks] = useState<Task[]>([]);
   const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
   const [requests, setRequests] = useState<RequestRow[]>([]);
@@ -1810,6 +1812,7 @@ export default function ContentPage() {
       setPolicy(ws.policy);
       setCampaigns(ws.campaigns as typeof campaigns);
       setBrands(ws.brands as typeof brands);
+      setAllBrands(ws.allBrands as typeof brands);
       setTasks([]);
       setDeliverables([]);
       setRequests([]);
@@ -2362,11 +2365,11 @@ export default function ContentPage() {
   const brandName = useCallback(
     (id: string) => {
       if (!id) return '—';
-      const b = brands.find((x) => x.id === id);
-      if (b) return pickCopy(b.name, locale);
+      const b = allBrands.find((x) => x.id === id) ?? brands.find((x) => x.id === id);
+      if (b) return pickCopy(b.name, locale) || '—';
       return '—';
     },
-    [brands, locale],
+    [allBrands, brands, locale],
   );
   const brandLogo = useCallback(
     (id: string) => {
@@ -2395,6 +2398,15 @@ export default function ContentPage() {
   );
 
   const filtered = useMemo(() => filterContent(rows, filters, locale), [rows, filters, locale]);
+
+  // Calendar brand filter lists every workspace brand (rows stay scoped; picking a
+  // single other brand re-scopes via the active-brand sync above), searchable by name.
+  const brandFilterOptions = useMemo(() => {
+    const q = brandFilterQuery.trim().toLowerCase();
+    const source = allBrands.length ? allBrands : brands;
+    if (!q) return source;
+    return source.filter((b) => pickCopy(b.name, locale).toLowerCase().includes(q));
+  }, [allBrands, brands, brandFilterQuery, locale]);
 
   const workspaceLabels = useMemo(() => {
     const set = new Set<string>();
@@ -4024,6 +4036,13 @@ export default function ContentPage() {
         </button>
         {filterSection === 'brand' ? (
           <div className="oma-filter-accordion__body">
+            <Input
+              value={brandFilterQuery}
+              onChange={(e) => setBrandFilterQuery(e.target.value)}
+              placeholder={t('brand.list.searchLabel')}
+              aria-label={t('brand.list.searchLabel')}
+              data-testid="demo-content-filter-brand-search"
+            />
             <label className="oma-filter-check">
               <input
                 type="checkbox"
@@ -4032,8 +4051,11 @@ export default function ContentPage() {
               />
               <span>{t('demo.filter.all')}</span>
             </label>
-            {brands.map((b) => {
-              const name = pickCopy(b.name, locale);
+            {brandFilterOptions.length === 0 ? (
+              <p className="oma-muted">{t('brand.list.noResults')}</p>
+            ) : null}
+            {brandFilterOptions.map((b) => {
+              const name = pickCopy(b.name, locale) || '—';
               const on = filters.brandIds.includes(b.id);
               const initial = (name.trim()[0] || '?').toUpperCase();
               return (
@@ -5836,7 +5858,10 @@ export default function ContentPage() {
                           onClick={() => {
                             if (!selectedId) return;
                             const first =
-                              brands.find((b) => b.id !== selected.brandId) || brands[0] || null;
+                              allBrands.find((b) => b.id !== selected.brandId) ||
+                              allBrands[0] ||
+                              brands[0] ||
+                              null;
                             setCopyToBrandId(first?.id || null);
                             setCopyToOpen(true);
                             setDetailMoreOpen(false);
@@ -7336,11 +7361,13 @@ export default function ContentPage() {
             </header>
             <label className="oma-plx-popover__field">
               <span>{isAr ? 'العلامة التجارية' : 'Brand'}</span>
-              <select
+              <OmaSelect
                 value={copyToBrandId || ''}
-                onChange={(e) => {
-                  const id = e.target.value || null;
-                  setCopyToBrandId(id);
+                testId="copy-to-brand"
+                searchPlaceholder={t('brand.list.searchLabel')}
+                notFoundContent={t('brand.list.noResults')}
+                onChange={(id) => {
+                  setCopyToBrandId(id || null);
                   setCopyToPages([]);
                   if (!id) return;
                   setCopyToLoading(true);
@@ -7352,18 +7379,11 @@ export default function ContentPage() {
                     .catch(() => setCopyToPages([]))
                     .finally(() => setCopyToLoading(false));
                 }}
-              >
-                {brands.map((b) => {
-                  const raw = (b as { name?: { en: string; ar: string } | string }).name;
-                  const label =
-                    typeof raw === 'string' ? raw : pickCopy(raw ?? { en: b.id, ar: b.id }, locale);
-                  return (
-                    <option key={b.id} value={b.id}>
-                      {label}
-                    </option>
-                  );
-                })}
-              </select>
+                options={(allBrands.length ? allBrands : brands).map((b) => ({
+                  value: b.id,
+                  label: pickCopy(b.name, locale) || '—',
+                }))}
+              />
             </label>
             <div className="oma-plx-popover__list">
               <p className="oma-muted">

@@ -612,7 +612,7 @@ export function SsoSettings({
         </div>
       ) : (
         <div data-testid="settings-sso-saml-fields">
-          {samlAssertionSupported === false ? (
+          {samlAssertionSupported ? (
             <p className="oma-ws-empty-desc" role="note" data-testid="settings-sso-saml-note">
               {t('settings.sso.saml.notLiveYet')}
             </p>

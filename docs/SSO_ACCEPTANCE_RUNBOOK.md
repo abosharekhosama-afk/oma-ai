@@ -146,12 +146,10 @@ Prerequisite: Okta org admin (or app admin) access.
 
 ### 4b. Okta SAML
 
-> **Honest status:** SAML configuration can be saved and connection-tested in
-> OMA now. SAML assertion sign-in activates once the server-side SAML
-> validation library is enabled; the OMA settings page shows a note while
-> that is the case, and members keep their existing sign-in method until then.
-> Do not enforce SSO on a SAML configuration until assertion sign-in is live
-> and you have completed a real SAML sign-in test.
+> **Status:** SAML assertion sign-in is live. OMA validates signed assertions
+> server-side (signature, issuer, audience, conditions) with a vetted SAML
+> library; unsigned or tampered assertions are refused. Still complete a real
+> SAML sign-in test with a test group before enforcing SSO.
 
 1. Okta Admin Console → **Applications → Create App Integration** → **SAML 2.0**.
 2. Name: `OMA SSO`.
@@ -170,8 +168,46 @@ Prerequisite: Okta org admin (or app admin) access.
    - IdP metadata URL: from step 5 (preferred), and/or entity ID + SSO URL +
      certificate
 7. Save in OMA and **Test connection** (metadata reachable, certificate valid).
-8. When SAML assertion sign-in is enabled on the server: verify the domain,
-   enable SSO, and run the sign-in test before any enforcement.
+8. Verify the domain (section 5), enable SSO, and run the sign-in test
+   (common flow step 9) before any enforcement. You can also give your IdP
+   the SP metadata URL shown in OMA Settings → SSO (SP entity ID) to import
+   the ACS URL and audience instead of typing them.
+
+### 4c. Microsoft Entra ID SAML
+
+1. Entra admin center → **Enterprise applications → New application → Create
+   your own application** → name `OMA SSO` → **Integrate any other application
+   you don't find in the gallery (Non-gallery)**.
+2. **Single sign-on → SAML**:
+   - **Identifier (Entity ID)**: the **SP entity ID** copied from OMA.
+   - **Reply URL (Assertion Consumer Service URL)**: the **ACS URL** from OMA.
+   - **Sign-on URL**: leave blank (OMA starts sign-in from its login page).
+3. **Attributes & Claims**: ensure `emailaddress` (or NameID = user principal
+   name/email) is sent; add a **groups claim** if you map groups to roles.
+4. **SAML Certificates**: copy the **App Federation Metadata Url**, or download
+   the **Certificate (Base64)** and note the **Login URL** + **Microsoft Entra
+   Identifier** (entity ID).
+5. Assign users/groups to the application (test group first).
+6. In OMA Settings → SSO: protocol **SAML**, paste the metadata URL (preferred)
+   and/or entity ID + SSO URL (Login URL) + certificate. Save, **Test
+   connection**, verify domain, enable, sign-in test.
+
+### 4d. Google Workspace SAML
+
+1. Google Admin console → **Apps → Web and mobile apps → Add app → Add custom
+   SAML app** → name `OMA SSO`.
+2. Copy the **SSO URL**, **Entity ID**, and **Certificate** from Google (or
+   download the IdP metadata).
+3. Service provider details:
+   - **ACS URL**: the **ACS URL** copied from OMA.
+   - **Entity ID**: the **SP entity ID** copied from OMA.
+   - **Name ID format**: EMAIL; **Name ID**: Basic Information → Primary email.
+4. Attribute mapping (recommended): `email`, `firstName`, `lastName`, and a
+   `groups` attribute if you map groups to roles.
+5. Turn the app **ON** for a test organizational unit/group first.
+6. In OMA Settings → SSO: protocol **SAML**, enter entity ID + SSO URL +
+   certificate (or metadata URL). Save, **Test connection**, verify domain,
+   enable, sign-in test.
 
 ## 5. DNS domain verification
 
@@ -253,28 +289,28 @@ content remains; activity log reflects the events.
 
 ## 9. Troubleshooting
 
-| Symptom                                                  | Likely cause                                                                     | Fix                                                                                                                                               |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Settings → SSO shows a plan gate, no form                | Workspace plan does not include SSO                                              | Upgrade via Billing, then reopen Settings → SSO.                                                                                                  |
-| "SSO is not configured for this company domain" on login | No saved/enabled config for that domain, or wrong domain typed                   | Check the domain in Settings → SSO matches the email domain exactly; enable SSO; retry from the SSO form.                                         |
-| "Domain not verified"                                    | TXT record missing, wrong, or not propagated                                     | Re-copy name/value from Settings → SSO, check `dig +short TXT <name>`, wait, click **Verify domain** again.                                       |
-| Test connection: discovery/metadata unreachable          | Wrong issuer/metadata URL, IdP app not published, or network restrictions        | Open the issuer's `/.well-known/openid-configuration` (OIDC) or metadata URL (SAML) in a browser; correct the URL; confirm the IdP app is active. |
-| Test connection: signing keys / certificate invalid      | Wrong JWKS URI override, expired/rotated IdP certificate, truncated PEM          | Clear endpoint overrides to use discovery; re-copy the full PEM including BEGIN/END lines; check certificate expiry in the IdP.                   |
-| IdP error: redirect URI mismatch                         | Redirect URI in IdP differs from OMA's (scheme, path, trailing slash)            | Copy the redirect URI from OMA Settings → SSO into the IdP exactly; no extra URIs needed.                                                         |
-| SAML: audience / entity ID mismatch                      | SP entity ID in IdP differs from OMA's                                           | Copy SP entity ID and ACS URL from OMA into the IdP SAML app exactly.                                                                             |
-| "SSO sign-in attempt expired"                            | Too long between starting SSO and returning, or stale tab                        | Start again from the login page SSO form.                                                                                                         |
-| Password login refused: "SSO required"                   | Enforcement is on for the domain (expected)                                      | Sign in via SSO; if locked out, the break-glass admin signs in with password and disables enforcement.                                            |
-| Everyone locked out after enforcing                      | IdP misconfigured + enforcement on                                               | Break-glass admin signs in with password → Settings → SSO → turn off enforcement → fix IdP → re-test before re-enforcing.                         |
-| New SSO user gets wrong role                             | Group claim missing/different values, mapping order                              | Inspect what group values the IdP actually sends; make mapping group names match exactly; first match wins; check default role.                   |
-| New SSO user refused, JIT on                             | User not assigned to the IdP app, or email domain differs from configured domain | Assign the user/group to the IdP app; confirm their email domain equals the verified domain.                                                      |
-| "Access disabled" after deprovisioning                   | Expected after Disable access                                                    | An administrator must restore access; IdP reactivation alone is not enough.                                                                       |
-| Client secret stopped working                            | Secret expired/rotated in IdP (common in Entra ID)                               | Create a new secret in the IdP, paste it into OMA (write-only field), save, test connection.                                                      |
-| SAML config saves/tests but sign-in does not complete    | Server SAML assertion validation not yet enabled (settings page shows the note)  | Keep members on their existing sign-in; do not enforce; re-test once the note disappears.                                                         |
+| Symptom                                                  | Likely cause                                                                     | Fix                                                                                                                                                                                     |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings → SSO shows a plan gate, no form                | Workspace plan does not include SSO                                              | Upgrade via Billing, then reopen Settings → SSO.                                                                                                                                        |
+| "SSO is not configured for this company domain" on login | No saved/enabled config for that domain, or wrong domain typed                   | Check the domain in Settings → SSO matches the email domain exactly; enable SSO; retry from the SSO form.                                                                               |
+| "Domain not verified"                                    | TXT record missing, wrong, or not propagated                                     | Re-copy name/value from Settings → SSO, check `dig +short TXT <name>`, wait, click **Verify domain** again.                                                                             |
+| Test connection: discovery/metadata unreachable          | Wrong issuer/metadata URL, IdP app not published, or network restrictions        | Open the issuer's `/.well-known/openid-configuration` (OIDC) or metadata URL (SAML) in a browser; correct the URL; confirm the IdP app is active.                                       |
+| Test connection: signing keys / certificate invalid      | Wrong JWKS URI override, expired/rotated IdP certificate, truncated PEM          | Clear endpoint overrides to use discovery; re-copy the full PEM including BEGIN/END lines; check certificate expiry in the IdP.                                                         |
+| IdP error: redirect URI mismatch                         | Redirect URI in IdP differs from OMA's (scheme, path, trailing slash)            | Copy the redirect URI from OMA Settings → SSO into the IdP exactly; no extra URIs needed.                                                                                               |
+| SAML: audience / entity ID mismatch                      | SP entity ID in IdP differs from OMA's                                           | Copy SP entity ID and ACS URL from OMA into the IdP SAML app exactly.                                                                                                                   |
+| "SSO sign-in attempt expired"                            | Too long between starting SSO and returning, or stale tab                        | Start again from the login page SSO form.                                                                                                                                               |
+| Password login refused: "SSO required"                   | Enforcement is on for the domain (expected)                                      | Sign in via SSO; if locked out, the break-glass admin signs in with password and disables enforcement.                                                                                  |
+| Everyone locked out after enforcing                      | IdP misconfigured + enforcement on                                               | Break-glass admin signs in with password → Settings → SSO → turn off enforcement → fix IdP → re-test before re-enforcing.                                                               |
+| New SSO user gets wrong role                             | Group claim missing/different values, mapping order                              | Inspect what group values the IdP actually sends; make mapping group names match exactly; first match wins; check default role.                                                         |
+| New SSO user refused, JIT on                             | User not assigned to the IdP app, or email domain differs from configured domain | Assign the user/group to the IdP app; confirm their email domain equals the verified domain.                                                                                            |
+| "Access disabled" after deprovisioning                   | Expected after Disable access                                                    | An administrator must restore access; IdP reactivation alone is not enough.                                                                                                             |
+| Client secret stopped working                            | Secret expired/rotated in IdP (common in Entra ID)                               | Create a new secret in the IdP, paste it into OMA (write-only field), save, test connection.                                                                                            |
+| "Identity provider response could not be verified"       | Assertion signature/issuer/audience/conditions rejected                          | Check the signing certificate in OMA matches the IdP's current one, SP entity ID + ACS URL copied exactly, IdP signs assertions (not only the response), and server clocks are in sync. |
 
 ## 10. Acceptance checklist (sign-off)
 
 - [ ] Plan includes SSO; form visible to admins only (non-admin sees admin-only note).
-- [ ] OIDC (Google / Entra / Okta) or SAML (Okta) configured; **Test connection** all checks pass.
+- [ ] OIDC (Google / Entra / Okta) or SAML (Google / Entra / Okta) configured; **Test connection** all checks pass.
 - [ ] Domain verified via DNS TXT; record left in place.
 - [ ] SSO sign-in works from the login page; domain prefilled on return visit.
 - [ ] Wrong-domain / unassigned user refused with a clear next step.

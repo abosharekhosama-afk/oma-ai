@@ -377,7 +377,13 @@ export function pillarKeyFromLabel(label: string, index: number, taken: Set<stri
  * Returns null when nothing usable is found.
  */
 export function postsPerWeekFromText(text: string | null | undefined): number | null {
-  const raw = (text ?? '').toLowerCase();
+  // Arabic-Indic (٠-٩) and Eastern Arabic (۰-۹) digits appear in AI frequency
+  // text ("٣ منشورات أسبوعياً"); without this they parse as no number and the
+  // bare "weekly" fallback below returns 1, vetoing legacy correction.
+  const raw = (text ?? '')
+    .toLowerCase()
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
   if (!raw.trim()) return null;
   const num = raw.match(/(\d+)/);
   const n = num ? Number(num[1]) : null;
@@ -409,20 +415,35 @@ export type CadenceRowLike = {
 };
 
 /**
+ * Canonical stored frequency for a cadence (OMA-006 single source): the row
+ * TOTAL as text. Every cadence write stamps this on the organic track, so a
+ * genuine plan (e.g. rows 3/3/3/3 = 12/week) carries stored frequency
+ * "12 posts per week" and is never legacy-corrected on read.
+ */
+export function cadenceFrequencyText(rows: ReadonlyArray<CadenceRowLike>): string {
+  const total = rows.reduce((sum, r) => sum + Math.max(0, r.posts_per_week || 0), 0);
+  return `${total} posts per week`;
+}
+
+/**
  * Correct cadence rows seeded before OMA-006, on read (no data rewrite).
  *
  * Legacy seeding wrote the TOTAL frequency onto every channel row (3/week
  * over 4 channels stored as 3+3+3+3, displayed and scheduled as 12/week).
  * The legacy signature is narrow so genuine plans are untouched:
- * - at least two rows, every row AI-seeded (`source: AI_ESTIMATE`) with the
- *   identical formats list the seeder copied onto each row, and
+ * - at least two rows, every row AI-seeded (`source: AI_ESTIMATE`), and
  * - every row repeats the same value (<= 7, a plausible total), equal to
  *   the total parsed from the stored frequency text when one exists.
- * Frequency text was not persisted by the old seeder, so its absence cannot
- * veto the correction (the live Lina plan is exactly that shape); seeding
- * now stores it, so future genuine plans are distinguishable. A genuine
- * 12/week plan with stored frequency "12 per week" (rows 3/3/3/3), manual
- * rows, and unequal rows never match and are returned unchanged.
+ * Per-channel formats must NOT veto the correction: AI plan-proposal cadence
+ * rows carry a formats list per channel, and requiring identical formats
+ * (the first version of this guard) left the live Lina plan at 12/week on
+ * both the organic editor and the execution calendar, which both read
+ * through this one derivation. Frequency text was not persisted by the old
+ * seeder, so its absence cannot veto either. Genuine plans stay protected
+ * because every cadence write now stamps the stored frequency with the row
+ * total (`cadenceFrequencyText`): a genuine 12/week plan (rows 3/3/3/3,
+ * stored "12 posts per week"), manual rows, and unequal rows never match
+ * and are returned unchanged.
  */
 export function correctLegacyCadence<T extends CadenceRowLike>(
   rows: T[],
@@ -433,8 +454,6 @@ export function correctLegacyCadence<T extends CadenceRowLike>(
   const repeated = rows[0]!.posts_per_week;
   if (repeated <= 0 || repeated > 7) return rows;
   if (!rows.every((r) => r.posts_per_week === repeated)) return rows;
-  const formatsKey = (r: CadenceRowLike) => (r.formats ?? []).join('\u0000');
-  if (!rows.every((r) => formatsKey(r) === formatsKey(rows[0]!))) return rows;
   const total = postsPerWeekFromText(frequencyText);
   if (total != null && total !== repeated) return rows;
   const distributed = distributePostsPerWeek(repeated, rows.length);

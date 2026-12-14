@@ -38,6 +38,7 @@ import {
   verifyOidcIdToken,
 } from './sso.service';
 import { authCallbackRedirectUri } from './oauth-providers.service';
+import { isSamlConfigured, samlSpMetadataXml, validateSamlResponse } from './saml';
 import { getPrisma } from '@oma/db';
 
 @Controller('api/v1/auth')
@@ -346,6 +347,129 @@ export class AuthController {
       res.redirect(
         302,
         loginErrorUrl(code === 'UNAUTHENTICATED' ? 'sso_user_disabled' : 'sso_failed'),
+      );
+    }
+  }
+
+  /** SP metadata XML for the IdP admin (entity ID, ACS URL, signed assertions). */
+  @Get('sso/metadata')
+  ssoMetadata(@Res() res: Response) {
+    res.setHeader('content-type', 'application/samlmetadata+xml; charset=utf-8');
+    res.setHeader('cache-control', 'public, max-age=3600');
+    res.send(samlSpMetadataXml());
+  }
+
+  /**
+   * SAML ACS (HTTP-POST binding). Identity comes only from the assertion
+   * validated by @node-saml/node-saml; RelayState is our single-use state
+   * row, consumed before validation so responses cannot be replayed.
+   */
+  @Post('sso/callback')
+  async ssoAcs(
+    @Body() body: { SAMLResponse?: string; RelayState?: string },
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const webBase = (
+      process.env.WEB_BASE_URL ||
+      process.env.AUTH_OAUTH_REDIRECT_BASE ||
+      (process.env.WEB_ORIGIN ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .find(Boolean) ||
+      ''
+    ).replace(/\/+$/, '');
+    const loginErrorUrl = (code: string) =>
+      `${webBase || ''}/login?oauth_error=${encodeURIComponent(code)}`;
+    if (!body?.SAMLResponse || !body?.RelayState) {
+      res.redirect(302, loginErrorUrl('sso_assertion_invalid'));
+      return;
+    }
+    let tenantId: string | null = null;
+    try {
+      const row = await getPrisma().authOAuthState.findUnique({ where: { id: body.RelayState } });
+      if (!row || !row.provider.startsWith('sso:') || row.usedAt || row.expiresAt < new Date()) {
+        res.redirect(302, loginErrorUrl('sso_state_expired'));
+        return;
+      }
+      await getPrisma().authOAuthState.update({
+        where: { id: body.RelayState },
+        data: { usedAt: new Date() },
+      });
+      const domain = row.provider.slice('sso:'.length);
+      const config = await getDomainSsoConfig(domain);
+      if (!config?.enabled || !config.domainVerifiedAt || !config.tenantId) {
+        throw new DomainError(
+          'CONFLICT_STATE',
+          'SSO not configured',
+          409,
+          'errors.sso_not_configured',
+        );
+      }
+      tenantId = config.tenantId;
+      if (!isSamlConfigured(config)) {
+        throw new DomainError(
+          'CONFLICT_STATE',
+          'SAML SSO configuration incomplete',
+          409,
+          'errors.sso_not_configured',
+        );
+      }
+      const identity = await validateSamlResponse(config, body);
+      if (normalizeSsoDomain(identity.email) !== domain) {
+        throw new Error('SAML email domain does not match SSO domain');
+      }
+      const sessionResult = await identityService.loginOrRegisterWithOAuth(
+        {
+          provider: 'saml',
+          providerUserId: `${domain}:${identity.nameId}`,
+          email: identity.email,
+          name: identity.name,
+          emailVerified: true,
+          raw: { groups: identity.groups },
+        },
+        {
+          ip: req.ip,
+          userAgent: req.header('user-agent') ?? undefined,
+          termsVersion: row.termsVersion,
+        },
+      );
+      try {
+        await provisionSsoMembership(config, sessionResult.user.id, identity.groups);
+      } catch (err) {
+        await getPrisma().session.updateMany({
+          where: { id: sessionResult.session.id },
+          data: { revokedAt: new Date() },
+        });
+        throw err;
+      }
+      await recordSsoAttempt({
+        tenantId,
+        userId: sessionResult.user.id,
+        email: identity.email,
+        ok: true,
+        ip: req.ip,
+      });
+      setSessionCookie(res, sessionResult.token);
+      setCsrfCookie(res);
+      res.redirect(302, `${webBase || ''}${row.returnPath}`);
+    } catch (err) {
+      const code = err instanceof DomainError ? err.code : 'sso_assertion_invalid';
+      await recordSsoAttempt({
+        tenantId,
+        ok: false,
+        reason: err instanceof Error ? err.message : 'unknown',
+        ip: req.ip,
+      }).catch(() => undefined);
+      res.redirect(
+        302,
+        loginErrorUrl(
+          code === 'UNAUTHENTICATED'
+            ? 'sso_user_disabled'
+            : code === 'CONFLICT_STATE'
+              ? 'sso_not_configured'
+              : 'sso_assertion_invalid',
+        ),
       );
     }
   }

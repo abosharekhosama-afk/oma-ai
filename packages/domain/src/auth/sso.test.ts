@@ -342,6 +342,7 @@ describe('SAML metadata extraction', () => {
       entityId: 'https://idp.example.com/saml/metadata',
       ssoUrl: 'https://idp.example.com/saml/redirect?a=1&b=2',
       certificatePresent: true,
+      certificate: 'MIIDpDCCAoygAwIBAgIGAXample',
       errors: [],
     });
   });
@@ -363,6 +364,7 @@ describe('SAML metadata extraction', () => {
       entityId: null,
       ssoUrl: null,
       certificatePresent: false,
+      certificate: null,
       errors: ['metadata_empty'],
     });
     const parsed = parseSamlMetadata(
