@@ -327,12 +327,16 @@ export async function startSsoFlow(
   input: { email?: string; domain?: string; returnPath?: string; termsAccepted?: boolean },
   env = process.env,
 ): Promise<{ redirectUrl: string; state: string }> {
+  const {
+    normalizeSsoDomain,
+    buildOidcAuthorizeUrl,
+    validateOidcDiscovery,
+    pkceChallenge,
+    pkceVerifier,
+  } = await import('@oma/domain');
   const email = input.email?.trim().toLowerCase() ?? '';
-  const domain = (
-    input.domain?.trim().toLowerCase() || (email.includes('@') ? email.split('@')[1]! : '')
-  ).trim();
-
-  if (!domain || !domain.includes('.')) {
+  const domain = normalizeSsoDomain(input.domain?.trim() || email);
+  if (!domain) {
     throw new DomainError(
       'VALIDATION_FAILED',
       'Enter a valid work email or company domain for SSO',
@@ -340,44 +344,85 @@ export async function startSsoFlow(
       'errors.sso_domain_required',
     );
   }
-
-  const domainConfig = await getPrisma().ssoDomainConfig.findUnique({
-    where: { domain },
-  });
-
-  const fallbackEntryUrl = (env.SAML_SSO_ENTRY_URL || env.SSO_DEFAULT_ENTRY_URL || '').trim();
-
-  const entryUrl = domainConfig?.enabled ? domainConfig.idpEntryUrl : fallbackEntryUrl;
-
-  if (!entryUrl) {
+  const config = await getPrisma().ssoDomainConfig.findUnique({ where: { domain } });
+  if (!config?.enabled || !config.tenantId) {
     throw new DomainError(
       'CONFLICT_STATE',
-      `Single Sign-On (SSO) is not configured for "${domain}" yet. Ask your workspace administrator to configure SAML/OIDC SSO for this domain.`,
+      `Single Sign-On (SSO) is not configured for "${domain}" yet. Ask your workspace administrator to configure SSO for this domain.`,
       409,
       'errors.sso_not_configured',
     );
   }
-
+  if (!config.domainVerifiedAt) {
+    throw new DomainError(
+      'CONFLICT_STATE',
+      `SSO domain "${domain}" is not verified yet. The workspace administrator must complete DNS verification.`,
+      409,
+      'errors.sso_domain_unverified',
+    );
+  }
+  if (config.protocol === 'saml') {
+    throw new DomainError(
+      'CONFLICT_STATE',
+      'SAML sign-in activates once the server SAML validation library is enabled. Ask your administrator to use OIDC meanwhile.',
+      409,
+      'errors.sso_saml_pending',
+    );
+  }
+  const issuer = (config.oidcIssuer || config.idpIssuer || '').replace(/\/+$/, '');
+  let authorizationEndpoint = config.authorizationEndpoint || config.idpEntryUrl;
+  if ((!authorizationEndpoint || !config.tokenEndpoint || !config.jwksUri) && issuer) {
+    const res = await fetch(`${issuer}/.well-known/openid-configuration`);
+    const doc = res.ok ? ((await res.json()) as Record<string, unknown>) : null;
+    const validated = doc ? validateOidcDiscovery(doc, issuer) : null;
+    if (!validated?.ok) {
+      throw new DomainError(
+        'CONFLICT_STATE',
+        'Identity provider discovery failed. Ask your administrator to run the SSO connection test.',
+        409,
+        'errors.sso_discovery_failed',
+      );
+    }
+    authorizationEndpoint = validated.endpoints.authorization ?? authorizationEndpoint;
+    await getPrisma().ssoDomainConfig.update({
+      where: { id: config.id },
+      data: {
+        authorizationEndpoint,
+        tokenEndpoint: validated.endpoints.token ?? config.tokenEndpoint,
+        userInfoUrl: validated.endpoints.userinfo ?? config.userInfoUrl,
+        jwksUri: validated.endpoints.jwks ?? config.jwksUri,
+      },
+    });
+  }
+  if (!authorizationEndpoint || !config.clientId) {
+    throw new DomainError(
+      'CONFLICT_STATE',
+      'SSO is missing client configuration. Ask your workspace administrator to complete SSO settings.',
+      409,
+      'errors.sso_not_configured',
+    );
+  }
   const state = newId();
-  const returnPath = sanitizeReturnPath(input.returnPath);
-  const termsVersion = input.termsAccepted ? CURRENT_TERMS_VERSION : null;
-
+  const verifier = pkceVerifier();
+  const nonce = newId();
   await getPrisma().authOAuthState.create({
     data: {
       id: state,
-      provider: `saml:${domain}`,
-      returnPath,
-      termsVersion,
+      provider: `sso:${domain}`,
+      codeVerifier: JSON.stringify({ verifier, nonce }),
+      returnPath: sanitizeReturnPath(input.returnPath),
+      termsVersion: input.termsAccepted ? CURRENT_TERMS_VERSION : null,
       expiresAt: new Date(Date.now() + OAUTH_STATE_TTL_MS),
     },
   });
-
-  const redirectUri = authCallbackRedirectUri('sso', env);
-  const url = new URL(entryUrl);
-  url.searchParams.set('state', state);
-  url.searchParams.set('redirect_uri', redirectUri);
-  if (email) url.searchParams.set('login_hint', email);
-  if (domainConfig?.clientId) url.searchParams.set('client_id', domainConfig.clientId);
-
-  return { redirectUrl: url.toString(), state };
+  const redirectUrl = buildOidcAuthorizeUrl({
+    authorizationEndpoint,
+    clientId: config.clientId,
+    redirectUri: authCallbackRedirectUri('sso', env),
+    state,
+    nonce,
+    codeChallenge: pkceChallenge(verifier),
+    loginHint: email || undefined,
+  });
+  return { redirectUrl, state };
 }

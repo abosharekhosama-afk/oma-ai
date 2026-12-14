@@ -21,6 +21,19 @@ import {
 } from '../../../components/ui/plx-icons';
 import '../auth-planable.css';
 
+/** Last SSO domain this browser used, prefilled on the next visit (domain only, never credentials). */
+const SSO_DOMAIN_STORAGE_KEY = 'oma.sso.domain';
+
+/** oauth_error codes with a dedicated localized message + next step (errors.<code> in i18n). */
+const SSO_ERROR_CODES = new Set([
+  'sso_not_configured',
+  'sso_state_expired',
+  'sso_required',
+  'sso_domain_unverified',
+  'sso_user_disabled',
+  'sso_failed',
+]);
+
 export default function LoginPage() {
   const t = useT();
   const locale = useLocale();
@@ -47,7 +60,19 @@ export default function LoginPage() {
     else if (reason === 'reset') setNotice(t('auth.reset.done'));
     const oauthErr = qs.get('oauth_error');
     if (oauthErr) {
-      setError(t('errors.oauth_exchange_failed'));
+      if (SSO_ERROR_CODES.has(oauthErr)) {
+        setError(t(`errors.${oauthErr}`));
+        // Land back on the SSO form so the user can retry or correct the domain.
+        setSsoMode(true);
+      } else {
+        setError(t('errors.oauth_exchange_failed'));
+      }
+    }
+    try {
+      const remembered = window.localStorage.getItem(SSO_DOMAIN_STORAGE_KEY);
+      if (remembered) setSsoDomain(remembered);
+    } catch {
+      /* storage unavailable (private mode) — prefill is best-effort */
     }
     setReady(true);
   }, []);
@@ -84,6 +109,12 @@ export default function LoginPage() {
     try {
       saveLocalTermsConsent(true);
       const input = ssoDomain.trim() || email.trim();
+      try {
+        const domain = (input.includes('@') ? input.split('@').pop() : input)?.trim().toLowerCase();
+        if (domain) window.localStorage.setItem(SSO_DOMAIN_STORAGE_KEY, domain);
+      } catch {
+        /* best-effort */
+      }
       const res = await startSsoLogin({
         email: input.includes('@') ? input : undefined,
         domain: !input.includes('@') ? input : undefined,
@@ -297,6 +328,7 @@ export default function LoginPage() {
                 id="sso-domain"
                 name="sso_domain"
                 type="text"
+                dir="ltr"
                 required
                 className="plx-input"
                 placeholder={t('auth.sso.placeholder')}

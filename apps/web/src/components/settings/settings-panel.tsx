@@ -25,6 +25,7 @@ import { ShellIcon } from '../shell/shell-icons';
 import type { NavIconId } from '../shell/nav-config';
 import { StorageSettings } from './storage-settings';
 import { AiUsageSettings } from './ai-usage-settings';
+import { SsoSettings } from './sso-settings';
 import { useCapabilities } from '../../lib/use-capabilities';
 import {
   CONNECTABLE_SOCIAL_NETWORKS,
@@ -112,6 +113,7 @@ const NAV: Array<{ id: Section; icon: NavIconId; group: 'account' | 'workspace' 
   { id: 'storage', icon: 'deliverables', group: 'workspace' },
   { id: 'integrations', icon: 'campaigns', group: 'workspace' },
   { id: 'ai', icon: 'analytics', group: 'workspace' },
+  { id: 'sso', icon: 'settings', group: 'workspace' },
 ];
 
 /**
@@ -515,6 +517,14 @@ export function SettingsPanel({
                   t={t}
                   locale={locale}
                   canView={capabilities.capabilities.includes('ai.configure')}
+                />
+              )}
+
+              {section === 'sso' && !capabilities.loading && (
+                <SsoSettings
+                  t={t}
+                  locale={locale}
+                  canManage={capabilities.capabilities.includes('tenant.manage')}
                 />
               )}
 
