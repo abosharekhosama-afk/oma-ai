@@ -73,6 +73,7 @@ const FEED_ALIASES: Record<string, string> = {
   yt: 'youtube',
   x: 'x',
   twitter: 'x',
+  reddit: 'reddit',
 };
 
 function normalizeFeedNetwork(raw: string): string | null {

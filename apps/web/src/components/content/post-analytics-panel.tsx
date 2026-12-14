@@ -61,6 +61,7 @@ const NETWORK_LABEL: Record<string, string> = {
   x: 'X',
   whatsapp: 'WhatsApp',
   youtube: 'YouTube',
+  reddit: 'Reddit',
 };
 
 export function networkLabel(network: string): string {

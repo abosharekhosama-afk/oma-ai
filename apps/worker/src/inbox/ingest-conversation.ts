@@ -5,7 +5,8 @@ import {
   notificationAllowed,
 } from '@oma/domain';
 
-export type InboxPlatform = 'META_FB' | 'META_IG' | 'TIKTOK' | 'LINKEDIN' | 'X' | 'WHATSAPP';
+export type InboxPlatform =
+  'META_FB' | 'META_IG' | 'TIKTOK' | 'LINKEDIN' | 'X' | 'WHATSAPP' | 'REDDIT';
 export type InboxConvType = 'DIRECT_MESSAGE' | 'POST_COMMENT' | 'DARK_COMMENT' | 'MENTION';
 
 function previewOf(text: string, max = 140) {

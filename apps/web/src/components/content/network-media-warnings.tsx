@@ -15,6 +15,7 @@ const NET_ALIASES: Record<string, SocialNetworkKey> = {
   x: 'x',
   twitter: 'x',
   youtube: 'youtube',
+  reddit: 'reddit',
 };
 
 function resolveNetworks(channel: string, pageNetworks?: string[]): SocialNetworkKey[] {

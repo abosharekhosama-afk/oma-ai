@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -59,6 +60,40 @@ export class SocialController {
       q,
     );
     res.redirect(302, url);
+  }
+
+  @Get('api/v1/social-pages/:pageId/reddit/subreddits')
+  @UseGuards(AuthGuard, CapabilitiesGuard)
+  redditSubreddits(@Req() req: Request, @Param('pageId') pageId: string) {
+    return socialService.redditSubreddits(ctx(req).tenantId, pageId);
+  }
+
+  @Get('api/v1/social-pages/:pageId/reddit/flairs')
+  @UseGuards(AuthGuard, CapabilitiesGuard)
+  redditFlairs(
+    @Req() req: Request,
+    @Param('pageId') pageId: string,
+    @Query('subreddit') subreddit: string,
+  ) {
+    return socialService.redditFlairs(ctx(req).tenantId, pageId, String(subreddit ?? ''));
+  }
+
+  @Get('api/v1/content/:contentId/publish-target-options')
+  @UseGuards(AuthGuard, CapabilitiesGuard)
+  targetOptions(@Req() req: Request, @Param('contentId') contentId: string) {
+    return socialService.getTargetOptions(ctx(req).tenantId, contentId);
+  }
+
+  @Put('api/v1/content/:contentId/publish-targets/:socialPageId/options')
+  @UseGuards(AuthGuard, CsrfGuard, CapabilitiesGuard)
+  setTargetOptions(
+    @Req() req: Request,
+    @Param('contentId') contentId: string,
+    @Param('socialPageId') socialPageId: string,
+    @Body() body: unknown,
+  ) {
+    const c = ctx(req);
+    return socialService.setTargetOptions(c.tenantId, contentId, socialPageId, body, c.userId);
   }
 
   @Delete('api/v1/social-pages/:pageId')

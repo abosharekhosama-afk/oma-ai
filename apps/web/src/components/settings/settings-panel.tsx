@@ -72,6 +72,15 @@ const INTEGRATIONS: Integration[] = [
     purpose: { en: 'Publish company updates', ar: 'نشر تحديثات الشركة' },
   },
   {
+    id: 'reddit',
+    category: 'social',
+    name: { en: 'Reddit', ar: 'ريديت' },
+    purpose: {
+      en: 'Post to subreddits and your profile',
+      ar: 'النشر في المجتمعات (subreddits) وملفك الشخصي',
+    },
+  },
+  {
     id: 'slack',
     category: 'messaging',
     name: { en: 'Slack', ar: 'سلاك' },

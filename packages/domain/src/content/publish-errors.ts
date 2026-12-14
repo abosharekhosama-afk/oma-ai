@@ -1,3 +1,4 @@
+import { redditPublishErrorCopy } from './reddit-publish-errors';
 /**
  * Map raw adapter / worker publish errors into calm bilingual copy for the UI.
  * Never invent a success; unknown strings fall back to a generic failure message.
@@ -63,7 +64,7 @@ const RULES: Array<{ code: PublishErrorCode; test: (s: string) => boolean }> = [
   {
     code: 'PROVIDER_REJECTED',
     test: (s) =>
-      /tiktok\s*(?::|\[)|youtube\s*(?::|\[)|facebook\s*(?::|\[)|instagram\s*(?::|\[)|linkedin\s*(?::|\[)|x\s*(?::|\[)|provider|rejected|http_status=\d{3}/i.test(
+      /tiktok\s*(?::|\[)|youtube\s*(?::|\[)|reddit\s*(?::|\[)|facebook\s*(?::|\[)|instagram\s*(?::|\[)|linkedin\s*(?::|\[)|x\s*(?::|\[)|provider|rejected|http_status=\d{3}/i.test(
         s,
       ),
   },
@@ -249,7 +250,8 @@ export function humanizePublishError(
     : youTubeReason
       ? YOUTUBE_FAILURE_COPY[youTubeReason]
       : undefined;
-  const base = specific ? specific[locale] : locale === 'ar' ? AR[code] : EN[code];
+  const reddit = redditPublishErrorCopy(raw, locale);
+  const base = reddit ?? (specific ? specific[locale] : locale === 'ar' ? AR[code] : EN[code]);
   const detail = providerDetail(raw);
   if (!detail || code === 'NOT_APPROVED') return base;
   return locale === 'ar'

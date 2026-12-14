@@ -19,6 +19,7 @@ const LABELS: Record<SocialNetwork, { en: string; ar: string }> = {
   x: { en: 'X', ar: 'إكس' },
   whatsapp: { en: 'WhatsApp', ar: 'واتساب' },
   youtube: { en: 'YouTube', ar: 'يوتيوب' },
+  reddit: { en: 'Reddit', ar: 'ريديت' },
 };
 export function channelsArrayToPickerValue(channels: string[] | null | undefined): string {
   return (channels ?? [])
@@ -56,6 +57,7 @@ const CHANNEL_VALUES: Record<SocialNetwork, string> = {
   x: 'X',
   whatsapp: 'WhatsApp',
   youtube: 'YouTube',
+  reddit: 'Reddit',
 };
 
 function ChannelDropdownPicker({

@@ -6,6 +6,7 @@ export const SOCIAL_NETWORKS = [
   'x',
   'whatsapp',
   'youtube',
+  'reddit',
 ] as const;
 export type SocialNetworkCode = (typeof SOCIAL_NETWORKS)[number];
 
@@ -59,6 +60,8 @@ export type PublishInput = {
   title?: string | null;
   /** Content type so adapters can pick Story / Reels / Carousel endpoints. */
   contentType?: 'POST' | 'REEL' | 'CAROUSEL' | 'STATIC' | 'STORY' | 'VIDEO' | string | null;
+  /** Per-target network options (e.g. Reddit subreddit / title / flair). */
+  options?: Record<string, unknown> | null;
 };
 export type PublishResult = {
   externalId: string;
@@ -102,6 +105,10 @@ export type PostInsights = {
   subscribersGained?: number;
   /** YouTube Analytics: thumbnail impressions click-through rate (percent). */
   impressionsCtr?: number;
+  /** Reddit net score (upvotes − downvotes). */
+  score?: number;
+  /** Reddit upvote ratio (0–1). */
+  upvoteRatio?: number;
   fetchedAt: string;
 };
 
@@ -121,6 +128,8 @@ export type AccountInsights = {
   totalViews?: number;
   /** Number of public videos (YouTube channel). */
   videoCount?: number;
+  /** Reddit total karma. */
+  karma?: number;
   fetchedAt: string;
 };
 

@@ -19,7 +19,7 @@ export type BrandMemberCandidate = Pick<
 >;
 
 export type SocialNetwork =
-  'facebook' | 'instagram' | 'linkedin' | 'tiktok' | 'x' | 'whatsapp' | 'youtube';
+  'facebook' | 'instagram' | 'linkedin' | 'tiktok' | 'x' | 'whatsapp' | 'youtube' | 'reddit';
 export const SOCIAL_NETWORKS: SocialNetwork[] = [
   'facebook',
   'instagram',
@@ -28,6 +28,7 @@ export const SOCIAL_NETWORKS: SocialNetwork[] = [
   'x',
   'whatsapp',
   'youtube',
+  'reddit',
 ];
 /** Calendar/feed compose — WhatsApp is inbox-only; X is not offered. */
 export const FEED_SOCIAL_NETWORKS: SocialNetwork[] = SOCIAL_NETWORKS.filter(
@@ -48,6 +49,9 @@ export type SocialPageRow = {
   token_expires_at: string | null;
   last_error: string | null;
   connected_at: string;
+  /** Reddit only. */
+  username?: string | null;
+  karma?: number | null;
 };
 export type SocialProvider = {
   network: SocialNetwork;

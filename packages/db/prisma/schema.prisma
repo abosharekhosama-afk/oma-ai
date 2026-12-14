@@ -2606,6 +2606,7 @@ enum SocialNetwork {
   X
   WHATSAPP
   YOUTUBE
+  REDDIT
 }
 
 enum SocialPageStatus {
@@ -2653,6 +2654,8 @@ model ContentPublishTarget {
   insightsStatus       String?
   lastInsightsError    String?
   insightsFailureCount Int                 @default(0)
+  /// Per-target network options JSON (Reddit: subreddit, title, kind, url, flairId, nsfw, spoiler).
+  optionsJson          String?
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt
   contentItem          ContentItem         @relation(fields: [contentItemId], references: [id], onDelete: Cascade)
@@ -2829,6 +2832,8 @@ model SocialAccountDailySnapshot {
   profileViews Int?
   reach        Int?
   impressions  Int?
+  /// Reddit total karma (null for other networks).
+  karma        Int?
   capturedAt   DateTime
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt

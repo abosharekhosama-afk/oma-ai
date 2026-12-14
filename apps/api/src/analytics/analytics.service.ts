@@ -35,6 +35,7 @@ const SOCIAL_NETWORK_ENUMS = new Set([
   'X',
   'WHATSAPP',
   'YOUTUBE',
+  'REDDIT',
 ]);
 /** Look back before `from` so approvals decided in range can be matched to their earlier request. */
 const LOOKBACK_MS = 120 * 86400_000;

@@ -123,6 +123,7 @@ import { ContentEmojiPicker } from '../../../../components/content/content-emoji
 import { SlotPostGenerator } from '../../../../components/content/slot-post-generator';
 import { AbTestLauncher } from '../../../../components/content/ab-test-launcher';
 import { PostAnalyticsPanel } from '../../../../components/content/post-analytics-panel';
+import { RedditTargetOptions } from '../../../../components/content/reddit-target-options';
 import { mediaApi, type MediaAsset } from '../../../../lib/workdrive-api';
 import {
   hasContentViewPref,
@@ -6240,6 +6241,16 @@ export default function ContentPage() {
                             testId="demo-content-detail-channels"
                           />
                         </div>
+                        <RedditTargetOptions
+                          contentId={selectedId}
+                          brandId={selected.brandId}
+                          socialPageIds={draft.socialPageIds}
+                          caption={draft.caption}
+                          hasImage={Boolean(
+                            (selected as ContentRowExtra).previewAsset ||
+                            ((selected as { mediaAssetIds?: string[] }).mediaAssetIds ?? []).length,
+                          )}
+                        />
                         {(() => {
                           const extra = selected as ContentRowExtra;
                           const targets = extra.publishTargets ?? [];
