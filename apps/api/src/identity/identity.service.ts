@@ -12,6 +12,7 @@ import { AuditService } from '../audit/audit.service';
 import { CURRENT_TERMS_VERSION, type OAuthUserProfile } from './oauth-providers.service';
 import { verifyTotpCode } from './totp';
 import { isEmailVerificationEnforced } from './email-verification.service';
+import { assertPasswordLoginAllowed } from './sso.service';
 
 type MembershipRow = {
   id: string;
@@ -149,6 +150,7 @@ export class IdentityService {
         'errors.invalid_credentials',
       );
     }
+    await assertPasswordLoginAllowed(user.id, email);
     if (user.twoFactorEnabled && user.twoFactorSecret) {
       const code = String(input.totp_code ?? '').trim();
       if (!code) {

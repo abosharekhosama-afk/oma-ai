@@ -54,6 +54,8 @@ export type PlanFeatures = {
   publishing: boolean;
   ai_assist: boolean;
   workdrive: boolean;
+  /** Workspace SSO (OIDC/SAML) with domain verification and enforcement. */
+  sso: boolean;
 };
 
 export type PlanDefinition = {
@@ -138,6 +140,7 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
       publishing: true,
       ai_assist: true,
       workdrive: true,
+      sso: false,
     },
   },
   pro: {
@@ -175,6 +178,7 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
       publishing: true,
       ai_assist: true,
       workdrive: true,
+      sso: false,
     },
   },
   agency: {
@@ -211,6 +215,7 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
       publishing: true,
       ai_assist: true,
       workdrive: true,
+      sso: true,
     },
   },
 };
@@ -447,6 +452,11 @@ export const PLAN_FEATURE_MESSAGES: Record<string, { en: string; ar: string; mes
       en: 'Custom roles are available on Agency.',
       ar: 'الأدوار المخصصة متاحة في خطة الوكالة.',
       messageKey: 'errors.plan_feature.custom_roles',
+    },
+    sso: {
+      en: 'Single sign-on (SSO) is available on Agency. Upgrade to connect your identity provider.',
+      ar: 'تسجيل الدخول الموحّد (SSO) متاح في خطة الوكالة. رقِّ الخطة لربط مزوّد الهوية.',
+      messageKey: 'errors.plan_feature.sso',
     },
     ai_assist: {
       en: 'AI assist is not included in your current plan. Upgrade to use it.',

@@ -113,18 +113,36 @@ model AuthOAuthState {
 }
 
 model SsoDomainConfig {
-  id            String   @id
-  domain        String   @unique
-  tenantId      String?
-  idpEntryUrl   String
-  idpIssuer     String?
-  clientId      String?
-  clientSecret  String?
-  tokenEndpoint String?
-  userInfoUrl   String?
-  enabled       Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id                    String    @id
+  domain                String    @unique
+  tenantId              String?
+  idpEntryUrl           String
+  idpIssuer             String?
+  clientId              String?
+  clientSecret          String?
+  tokenEndpoint         String?
+  userInfoUrl           String?
+  enabled               Boolean   @default(true)
+  // Workspace SSO configuration (OMA-019..024). protocol: "oidc" | "saml".
+  protocol              String    @default("oidc")
+  metadataUrl           String?
+  entityId              String?
+  certificate           String?
+  oidcIssuer            String?
+  authorizationEndpoint String?
+  jwksUri               String?
+  domainVerifiedAt      DateTime?
+  dnsToken              String?
+  enforceSso            Boolean   @default(false)
+  jitEnabled            Boolean   @default(true)
+  roleMappingJson       String    @default("[]")
+  defaultRole           String    @default("Guest")
+  breakGlassUserId      String?
+  lastTestAt            DateTime?
+  lastTestOk            Boolean?
+  lastTestMessage       String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 }
 
 model Session {

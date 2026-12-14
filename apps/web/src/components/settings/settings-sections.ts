@@ -6,6 +6,7 @@ export const SETTINGS_SECTIONS = [
   'storage',
   'integrations',
   'ai',
+  'sso',
 ] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
 

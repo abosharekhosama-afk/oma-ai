@@ -28,7 +28,16 @@ import {
   startOAuthFlow,
   startSsoFlow,
 } from './oauth-providers.service';
-import { DomainError } from '@oma/domain';
+import { DomainError, normalizeSsoDomain } from '@oma/domain';
+import {
+  decryptSsoSecret,
+  getDomainSsoConfig,
+  groupsFromClaims,
+  provisionSsoMembership,
+  recordSsoAttempt,
+  verifyOidcIdToken,
+} from './sso.service';
+import { authCallbackRedirectUri } from './oauth-providers.service';
 import { getPrisma } from '@oma/db';
 
 @Controller('api/v1/auth')
@@ -215,7 +224,7 @@ export class AuthController {
 
   @Get('sso/callback')
   async ssoCallback(
-    @Query() query: { state?: string; email?: string; sub?: string; name?: string; error?: string },
+    @Query() query: { state?: string; code?: string; error?: string },
     @Req() req: Request,
     @Res() res: Response,
   ) {
@@ -230,14 +239,16 @@ export class AuthController {
     ).replace(/\/+$/, '');
     const loginErrorUrl = (code: string) =>
       `${webBase || ''}/login?oauth_error=${encodeURIComponent(code)}`;
-
-    if (query.error || !query.state || !query.email) {
+    // NOTE: identity is taken ONLY from the verified OIDC ID token. Query
+    // email/sub parameters are never trusted (previous behaviour was forgeable).
+    if (query.error || !query.state || !query.code) {
       res.redirect(302, loginErrorUrl(query.error || 'sso_failed'));
       return;
     }
+    let tenantId: string | null = null;
     try {
       const row = await getPrisma().authOAuthState.findUnique({ where: { id: query.state } });
-      if (!row || !row.provider.startsWith('saml:') || row.usedAt || row.expiresAt < new Date()) {
+      if (!row || !row.provider.startsWith('sso:') || row.usedAt || row.expiresAt < new Date()) {
         res.redirect(302, loginErrorUrl('sso_state_expired'));
         return;
       }
@@ -245,14 +256,59 @@ export class AuthController {
         where: { id: query.state },
         data: { usedAt: new Date() },
       });
-      const email = query.email.trim().toLowerCase();
+      const domain = row.provider.slice('sso:'.length);
+      const config = await getDomainSsoConfig(domain);
+      if (!config?.enabled || !config.domainVerifiedAt || !config.tenantId) {
+        throw new DomainError(
+          'CONFLICT_STATE',
+          'SSO not configured',
+          409,
+          'errors.sso_not_configured',
+        );
+      }
+      tenantId = config.tenantId;
+      const { verifier, nonce } = JSON.parse(row.codeVerifier ?? '{}') as {
+        verifier?: string;
+        nonce?: string;
+      };
+      const issuer = (config.oidcIssuer || config.idpIssuer || '').replace(/\/+$/, '');
+      if (!config.tokenEndpoint || !config.jwksUri || !config.clientId || !verifier) {
+        throw new Error('SSO config incomplete');
+      }
+      const tokenRes = await fetch(config.tokenEndpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: query.code,
+          redirect_uri: authCallbackRedirectUri('sso'),
+          client_id: config.clientId,
+          ...(decryptSsoSecret(config.clientSecret)
+            ? { client_secret: decryptSsoSecret(config.clientSecret)! }
+            : {}),
+          code_verifier: verifier,
+        }),
+      });
+      const tokenJson = (await tokenRes.json().catch(() => ({}))) as { id_token?: string };
+      if (!tokenRes.ok || !tokenJson.id_token) throw new Error('Token exchange failed');
+      const claims = await verifyOidcIdToken(tokenJson.id_token, {
+        jwksUri: config.jwksUri,
+        issuer,
+        audience: config.clientId,
+        nonce,
+      });
+      const email = claims.email!.trim().toLowerCase();
+      if (normalizeSsoDomain(email) !== domain) {
+        throw new Error('Email domain does not match SSO domain');
+      }
       const sessionResult = await identityService.loginOrRegisterWithOAuth(
         {
           provider: 'saml',
-          providerUserId: query.sub?.trim() || `saml:${email}`,
+          providerUserId: `${domain}:${claims.sub}`,
           email,
-          name: query.name?.trim() || email.split('@')[0] || 'SSO User',
-          emailVerified: true,
+          name: claims.name?.trim() || email.split('@')[0] || 'SSO User',
+          emailVerified: claims.email_verified !== false,
+          raw: { groups: groupsFromClaims(claims) },
         },
         {
           ip: req.ip,
@@ -260,11 +316,37 @@ export class AuthController {
           termsVersion: row.termsVersion,
         },
       );
+      try {
+        await provisionSsoMembership(config, sessionResult.user.id, groupsFromClaims(claims));
+      } catch (err) {
+        await getPrisma().session.updateMany({
+          where: { id: sessionResult.session.id },
+          data: { revokedAt: new Date() },
+        });
+        throw err;
+      }
+      await recordSsoAttempt({
+        tenantId,
+        userId: sessionResult.user.id,
+        email,
+        ok: true,
+        ip: req.ip,
+      });
       setSessionCookie(res, sessionResult.token);
       setCsrfCookie(res);
       res.redirect(302, `${webBase || ''}${row.returnPath}`);
-    } catch {
-      res.redirect(302, loginErrorUrl('sso_failed'));
+    } catch (err) {
+      const code = err instanceof DomainError ? err.code : 'sso_failed';
+      await recordSsoAttempt({
+        tenantId,
+        ok: false,
+        reason: err instanceof Error ? err.message : 'unknown',
+        ip: req.ip,
+      }).catch(() => undefined);
+      res.redirect(
+        302,
+        loginErrorUrl(code === 'UNAUTHENTICATED' ? 'sso_user_disabled' : 'sso_failed'),
+      );
     }
   }
 

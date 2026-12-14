@@ -71,6 +71,9 @@ describe('plan catalog', () => {
     expect(planHasFeature('starter', 'analytics')).toBe(false);
     expect(planHasFeature('pro', 'analytics')).toBe(true);
     expect(planHasFeature('agency', 'custom_roles')).toBe(true);
+    expect(planHasFeature('starter', 'sso')).toBe(false);
+    expect(planHasFeature('pro', 'sso')).toBe(false);
+    expect(planHasFeature('agency', 'sso')).toBe(true);
   });
 
   it('defaults new tenants to Starter and grandfathers existing to Pro', () => {

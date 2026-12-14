@@ -7,6 +7,7 @@ import { PlatformAdminSupportMiddleware } from './common/middleware/platform-adm
 import { ActivityController, HomeController } from './home/home.controller';
 import { HomeBrandsController } from './home/home-brands.controller';
 import { WorkspaceSettingsController } from './workspace/workspace-settings.controller';
+import { SsoSettingsController } from './workspace/sso.controller';
 import { PublishQueuesController } from './workspace/publish-queues.controller';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
@@ -101,6 +102,7 @@ import { SupportController } from './platform/support.controller';
     ContentGenerationController,
     AbTestController,
     WorkspaceSettingsController,
+    SsoSettingsController,
     PublishQueuesController,
     HomeController,
     HomeBrandsController,
