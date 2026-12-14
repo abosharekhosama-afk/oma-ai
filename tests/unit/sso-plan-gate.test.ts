@@ -54,6 +54,42 @@ describe('SSO settings plan gate (Starter sees upgrade CTA, Agency sees the form
     expect(controller).toContain("assertFeature(tenantId, 'sso')");
   });
 
+  it('answers the plan gate before any capability check (owner on Starter is never permission-blocked)', () => {
+    const controller = read('apps/api/src/workspace/sso.controller.ts');
+    // No class-level tenant.manage: it ran in the guard before the handler's
+    // plan-first payload, so Starter owners saw errors.permission_denied.
+    expect(controller).not.toContain(
+      "@UseGuards(AuthGuard, CapabilitiesGuard)\n@RequireCapabilities('tenant.manage')",
+    );
+    // GET is any active member; the Agency form data still requires tenant.manage,
+    // checked inside the handler only after the plan gate has answered.
+    const get = controller.slice(
+      controller.indexOf('async get('),
+      controller.indexOf('async put('),
+    );
+    expect(controller).toContain('@RequireCapabilities()');
+    expect(get.indexOf("featureAccess(tenantId, 'sso')")).toBeLessThan(
+      get.indexOf("includes('tenant.manage')"),
+    );
+    expect(get.indexOf('plan_sso_enabled: false')).toBeLessThan(
+      get.indexOf("includes('tenant.manage')"),
+    );
+    // Every mutation keeps tenant.manage per-method.
+    expect(controller.match(/@RequireCapabilities\('tenant\.manage'\)/g)).toHaveLength(4);
+  });
+
+  it('maps SSO routes in the guard table with GET open to any active member', () => {
+    // Source-level: importing the guard pulls the ungenerated Prisma client locally.
+    const guard = read('apps/api/src/common/guards/capabilities.guard.ts');
+    expect(guard).toContain("'GET /api/v1/workspace/sso': []");
+    expect(guard).toContain("'PUT /api/v1/workspace/sso': ['tenant.manage']");
+    expect(guard).toContain("'POST /api/v1/workspace/sso/test': ['tenant.manage']");
+    expect(guard).toContain("'POST /api/v1/workspace/sso/domain/verify': ['tenant.manage']");
+    expect(guard).toContain(
+      "'POST /api/v1/workspace/sso/users/:userId/disable': ['tenant.manage']",
+    );
+  });
+
   it('SSO panel renders the gate on plan errors and keeps localized reasons otherwise', () => {
     const panel = read('apps/web/src/components/settings/sso-settings.tsx');
     expect(panel).toContain('isPlanGateError(e)');

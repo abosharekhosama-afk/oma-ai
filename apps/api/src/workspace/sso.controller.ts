@@ -63,9 +63,14 @@ function spUrls() {
 // only show the generic errors.http message instead of the Agency upgrade gate.
 @Controller('api/v1/workspace/sso')
 @UseGuards(AuthGuard, CapabilitiesGuard)
-@RequireCapabilities('tenant.manage')
 export class SsoSettingsController {
+  // Any active member may read: the plan gate must answer before any capability
+  // check, otherwise a Starter workspace (even its owner, if the resolved
+  // capability set lacks tenant.manage) sees a permission error instead of the
+  // Agency upgrade gate. The Agency form below still requires tenant.manage,
+  // and every mutation keeps the class-level requirement per-method.
   @Get()
+  @RequireCapabilities()
   async get(@Req() req: Request) {
     const tenantId = tenantOf(req);
     // Plan gate first: a workspace without SSO (Starter/Pro) gets the upgrade-gate payload
@@ -83,6 +88,14 @@ export class SsoSettingsController {
           activity: [],
         },
       };
+    }
+    if (!(req.oma?.capabilities ?? []).includes('tenant.manage')) {
+      throw new DomainError(
+        'PERMISSION_DENIED',
+        'Missing capability',
+        403,
+        'errors.permission_denied',
+      );
     }
     const [config, members, activity] = await Promise.all([
       getTenantSsoConfig(tenantId),
@@ -139,6 +152,7 @@ export class SsoSettingsController {
 
   @Put()
   @UseGuards(CsrfGuard)
+  @RequireCapabilities('tenant.manage')
   async put(@Req() req: Request, @Body() body: SsoBody) {
     const tenantId = tenantOf(req);
     await billingService.assertFeature(tenantId, 'sso');
@@ -217,6 +231,7 @@ export class SsoSettingsController {
 
   @Post('test')
   @UseGuards(CsrfGuard)
+  @RequireCapabilities('tenant.manage')
   async test(@Req() req: Request, @Body() body: SsoDraft) {
     const tenantId = tenantOf(req);
     await billingService.assertFeature(tenantId, 'sso');
@@ -240,6 +255,7 @@ export class SsoSettingsController {
 
   @Post('domain/verify')
   @UseGuards(CsrfGuard)
+  @RequireCapabilities('tenant.manage')
   async verifyDomain(@Req() req: Request) {
     const tenantId = tenantOf(req);
     await billingService.assertFeature(tenantId, 'sso');
@@ -248,6 +264,7 @@ export class SsoSettingsController {
 
   @Post('users/:userId/disable')
   @UseGuards(CsrfGuard)
+  @RequireCapabilities('tenant.manage')
   async disable(@Req() req: Request, @Param('userId') userId: string) {
     const tenantId = tenantOf(req);
     await billingService.assertFeature(tenantId, 'sso');
