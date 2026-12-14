@@ -66,6 +66,7 @@ export type BrandAnalysisResult = {
   ok: boolean;
   skipped?: boolean;
   reason?: string;
+  detail?: string;
   runId?: string;
   errorCode?: string | null;
 };
