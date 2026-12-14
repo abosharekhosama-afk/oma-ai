@@ -128,9 +128,9 @@ export class DiscoveryService {
             priceCurrency: p.priceCurrency ?? undefined,
             sourceUrl: p.sourceUrl ?? undefined,
             attributes: parseAttributes(p.attributesJson),
-            media: (mediaByProduct.get(p.id) ?? []).map((m: { kind?: string; url?: string }) => ({
-              kind: m.kind === 'VIDEO' ? ('VIDEO' as const) : ('IMAGE' as const),
-              url: m.url ?? '',
+            media: (mediaByProduct.get(p.id) ?? []).map((m) => ({
+              kind: m.mime.startsWith('video/') ? ('VIDEO' as const) : ('IMAGE' as const),
+              url: m.view_url,
             })),
           });
           return {
