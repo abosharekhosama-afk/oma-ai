@@ -186,25 +186,36 @@ export class DiscoveryService {
           select: { name: true },
         })
       : null;
+    // On-read re-assessment (OMA-005): scans stored before the quality gate
+    // display correctly without rescanning. Description is included because
+    // foreign-language catalogs often carry the activity vocabulary there,
+    // not in the (brand-like) product names.
     const mismatch = detectActivityMismatch({
       brandText: brand?.name,
-      extractedTexts: rows.map((r) => `${r.category ?? ''} ${r.name}`),
+      extractedTexts: rows.map((r) => `${r.category ?? ''} ${r.name} ${r.description ?? ''}`),
     });
-    const incomplete = rows.filter(
-      (r) =>
-        !assessExtractedProduct({
-          kind: r.kind === 'SERVICE' ? 'SERVICE' : 'PRODUCT',
-          name: r.name,
-          category: r.category ?? undefined,
-          priceAmount: r.priceAmount ?? undefined,
-          priceCurrency: r.priceCurrency ?? undefined,
-          sourceUrl: r.sourceUrl ?? undefined,
-          attributes: parseAttributes(r.attributesJson),
-          media: (countBy.get(r.id) ?? 0) > 0 ? [{ kind: 'IMAGE', url: 'x' }] : [],
-        }).complete,
+    const qualities = rows.map((r) =>
+      assessExtractedProduct({
+        kind: r.kind === 'SERVICE' ? 'SERVICE' : 'PRODUCT',
+        name: r.name,
+        description: r.description ?? undefined,
+        category: r.category ?? undefined,
+        priceAmount: r.priceAmount ?? undefined,
+        priceCurrency: r.priceCurrency ?? undefined,
+        sourceUrl: r.sourceUrl ?? undefined,
+        attributes: parseAttributes(r.attributesJson),
+        media: (countBy.get(r.id) ?? 0) > 0 ? [{ kind: 'IMAGE', url: 'x' }] : [],
+      }),
+    );
+    const incomplete = qualities.filter(
+      (q: ReturnType<typeof assessExtractedProduct>) => q.classification === 'INCOMPLETE_PRODUCT',
+    ).length;
+    const storeLocations = qualities.filter(
+      (q: ReturnType<typeof assessExtractedProduct>) => q.classification === 'STORE_LOCATION',
     ).length;
     return {
       incomplete_products: incomplete,
+      store_locations: storeLocations,
       activity_mismatch: mismatch.detected
         ? {
             detected: true,

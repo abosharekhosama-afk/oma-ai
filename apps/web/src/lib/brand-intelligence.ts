@@ -8,6 +8,9 @@ export type AiStatusSummary = {
   default_model?: string;
   reasoning_model?: string;
   strategy_ai_mode?: 'live' | 'refuse' | 'not_configured' | string;
+  /** Single-source engine reason from resolveAiEngineStatus (OMA-013). */
+  reason?: 'live' | 'test_adapter' | 'live_flag_off' | 'provider_key_missing' | 'budget_exhausted';
+  provider_configured?: boolean;
 };
 
 /** Human review progress over a profile's insights (accepted/edited/rejected count as reviewed). */

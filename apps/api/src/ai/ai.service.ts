@@ -15,7 +15,6 @@ import {
   assertHumanActor,
   evaluateBudget,
   isAiLiveEnabled,
-  isAiProviderConfigured,
   isAiUseCase,
   isGenericAiRunSourceType,
   isGenericAiRunUseCase,
@@ -25,7 +24,7 @@ import {
   writeAiRunReview,
   GENERIC_AI_RUN_SOURCE_TYPES,
   GENERIC_AI_RUN_USE_CASES,
-  resolveAiAvailability,
+  resolveAiEngineStatus,
   resolveAiPublicState,
   routeModel,
   strategyAiMode,
@@ -41,9 +40,10 @@ function budgetLimits() {
 }
 
 export function aiStatus() {
-  const configured = isAiProviderConfigured();
-  const live = isAiLiveEnabled();
-  const testAdapter = testAdapterAllowed(process.env);
+  const engine = resolveAiEngineStatus();
+  const configured = engine.providerConfigured;
+  const live = engine.liveEnabled;
+  const testAdapter = engine.testAdapter;
   const models = defaultAiModels();
   return {
     provider: testAdapter ? 'test-adapter' : configuredAiProvider(),
@@ -60,11 +60,9 @@ export function aiStatus() {
           : 'AI not configured',
     default_model: models.defaultModel,
     reasoning_model: models.reasoningModel,
-    availability: resolveAiAvailability({
-      liveEnabled: live,
-      providerConfigured: configured,
-      testAdapter,
-    }),
+    availability: engine.availability,
+    reason: engine.reason,
+    provider_configured: configured,
     state: testAdapter
       ? 'proposal_ready'
       : resolveAiPublicState({
@@ -98,12 +96,8 @@ export async function aiBudgetForTenant(tenantId: string) {
     warning_ratio: 0.8,
     live_enabled: isAiLiveEnabled(),
     spent: snapshot,
-    availability: resolveAiAvailability({
-      liveEnabled: isAiLiveEnabled(),
-      providerConfigured: isAiProviderConfigured(),
-      testAdapter: testAdapterAllowed(process.env),
-      budgetExhausted: exhausted,
-    }),
+    availability: resolveAiEngineStatus(process.env, { budgetExhausted: exhausted }).availability,
+    reason: resolveAiEngineStatus(process.env, { budgetExhausted: exhausted }).reason,
     warning: decision.ok ? decision.warning : false,
   };
 }

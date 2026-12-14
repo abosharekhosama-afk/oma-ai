@@ -38,6 +38,25 @@ export class SocialController {
     return socialService.list(ctx(req).tenantId, brandId);
   }
 
+  @Put('api/v1/brands/:brandId/social-handles/:network')
+  @UseGuards(AuthGuard, CsrfGuard, CapabilitiesGuard)
+  setHandle(
+    @Req() req: Request,
+    @Param('brandId') brandId: string,
+    @Param('network') network: string,
+    @Body() body: { handle?: unknown },
+  ) {
+    const c = ctx(req);
+    return socialService.setHandle(
+      c.tenantId,
+      c.userId,
+      brandId,
+      network,
+      body?.handle,
+      req.oma?.correlationId,
+    );
+  }
+
   @Post('api/v1/brands/:brandId/social-pages/oauth/:network/start')
   @UseGuards(AuthGuard, CsrfGuard, CapabilitiesGuard)
   start(@Req() req: Request, @Param('brandId') brandId: string, @Param('network') network: string) {

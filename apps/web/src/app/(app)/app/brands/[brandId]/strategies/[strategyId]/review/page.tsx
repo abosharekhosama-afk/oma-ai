@@ -105,13 +105,23 @@ export default function StrategyReviewPage() {
 
   async function onComment(e: FormEvent) {
     e.preventDefault();
-    if (!version) return;
-    await post(
-      `/api/v1/brands/${brandId}/strategies/${strategyId}/versions/${version.id}/comments`,
-      { body: comment },
-    );
-    setComment('');
-    await load();
+    if (!version || !comment.trim()) return;
+    setError(null);
+    setMessage(null);
+    try {
+      // The comments endpoint returns the comment, not a version detail.
+      // Routing it through post() setVersion(comment) and crashed the render
+      // (500 page) even though the comment had saved (OMA-013).
+      await api(
+        `/api/v1/brands/${brandId}/strategies/${strategyId}/versions/${version.id}/comments`,
+        { method: 'POST', body: JSON.stringify({ body: comment.trim() }) },
+      );
+      setComment('');
+      setMessage(t('strategy.saved'));
+      await load();
+    } catch (err) {
+      setError(getApiError(err).message);
+    }
   }
 
   if (denied) return <PermissionDenied message={t('errors.permission')} />;

@@ -82,4 +82,34 @@ describe('product quality gate (OMA-005)', () => {
       detectActivityMismatch({ brandText: 'Acme', extractedTexts: ['Furniture Sofa'] }).detected,
     ).toBe(false);
   });
+
+  it('re-assesses stored Arabic store locations on read (OMA-005 existing data)', () => {
+    const stored: ExtractedProduct = {
+      kind: 'PRODUCT',
+      name: 'ستاربكس فرع مول العرب',
+      description: 'العنوان: مول العرب، ساعات العمل 8 صباحًا – 11 مساءً',
+      category: 'Stores',
+      priceAmount: '0.00',
+      sourceUrl: 'https://coffee.test/ar/stores/mall-of-arabia',
+      attributes: [{ label: 'العنوان', value: 'مول العرب' }],
+    };
+    expect(assessExtractedProduct(stored).classification).toBe('STORE_LOCATION');
+    // Zero price alone is missing, not complete.
+    const zeroPriced = { ...complete, priceAmount: '0' };
+    expect(assessExtractedProduct(zeroPriced).missingFields).toContain('price');
+  });
+
+  it('detects Spanish home catalog mismatch from names/categories/descriptions', () => {
+    const mismatch = detectActivityMismatch({
+      brandText: 'متجر لينا للأزياء',
+      extractedTexts: [
+        'Estantería KALLAX Muebles de almacenaje para el hogar',
+        'Sofá cama para el salón',
+        'Mesa de comedor y sillas de cocina',
+        'Lámpara de escritorio Decoración',
+      ],
+    });
+    expect(mismatch.detected).toBe(true);
+    expect(mismatch.extractedFamily).toBe('home');
+  });
 });

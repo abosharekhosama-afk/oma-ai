@@ -44,6 +44,7 @@ import {
   canTransitionTaskStatus,
   filterTasks,
   groupTasksByBoard,
+  taskStatusForApi,
   type TaskFilters,
   type TaskRow,
 } from '../../../../lib/demo/stage4-tasks';
@@ -97,6 +98,7 @@ export default function TasksPage() {
     campaignId: '',
     assignee: '',
     priority: 'MEDIUM',
+    status: 'BACKLOG' as DemoTaskStatus,
     dueAt: daysFromToday(14),
     type: 'DESIGN',
   });
@@ -293,14 +295,13 @@ export default function TasksPage() {
       setRows((list) => list.map((r) => (r.id === id ? ({ ...r, ...patch } as TaskRow) : r)));
     }
     try {
-      const apiStatus =
-        patch.status === 'READY' || patch.status === 'BACKLOG'
-          ? patch.status === 'READY'
-            ? 'TODO'
-            : 'BACKLOG'
-          : patch.status;
       const updatedApi = await updateTask(id, {
-        status: apiStatus ?? patch.status,
+        // Send the board status verbatim (OMA-010): READY is a real API
+        // status; mapping it to TODO read back as BACKLOG after refresh.
+        status:
+          typeof patch.status === 'string'
+            ? taskStatusForApi(patch.status as DemoTaskStatus)
+            : patch.status,
         title: patch.title,
         assigneeUserId: (() => {
           const p = patch as { assignee?: string; assigneeId?: string | null };
@@ -320,7 +321,19 @@ export default function TasksPage() {
       });
       const updated = toTaskRow(updatedApi);
       setRows((list) =>
-        list.map((r) => (r.id === id ? ({ ...r, ...updated, ...patch } as TaskRow) : r)),
+        list.map((r) =>
+          r.id === id
+            ? // Server row is authoritative for status; patch only fills
+              // fields the API row does not carry (OMA-010).
+              ({
+                ...r,
+                ...patch,
+                ...updated,
+                checklist: r.checklist,
+                comments: r.comments,
+              } as TaskRow)
+            : r,
+        ),
       );
       toast.push(t('demo.tasks.saved'), 'success');
     } catch (err) {
@@ -449,7 +462,7 @@ export default function TasksPage() {
       const createdApi = await createTask(createForm.brandId, {
         title: { en: createForm.title.trim(), ar: createForm.title.trim() },
         description: description ? { en: description, ar: description } : undefined,
-        status: 'BACKLOG',
+        status: taskStatusForApi(createForm.status),
         priority: createForm.priority,
         campaignId: campaignOk ? createForm.campaignId : null,
         assigneeUserId: createForm.assignee?.trim() ? createForm.assignee.trim() : null,
@@ -457,7 +470,13 @@ export default function TasksPage() {
       });
       const created = toTaskRow(createdApi);
       setCreateOpen(false);
-      setCreateForm((f) => ({ ...f, title: '', description: '', campaignId: '' }));
+      setCreateForm((f) => ({
+        ...f,
+        title: '',
+        description: '',
+        campaignId: '',
+        status: 'BACKLOG',
+      }));
       await load();
       openTask(created.id);
       toast.push(t('demo.create.successTask'), 'success');
@@ -712,7 +731,10 @@ export default function TasksPage() {
                     onOpenTask={openTask}
                     onMoveTask={(id, status) => void patchTask(id, { status })}
                     disabled={saving}
-                    onAddInColumn={() => setCreateOpen(true)}
+                    onAddInColumn={(status) => {
+                      setCreateForm((f) => ({ ...f, status }));
+                      setCreateOpen(true);
+                    }}
                   />
                 ) : (
                   <div className="oma-plx-deliv-table-wrap" data-testid="demo-task-table">
@@ -1144,6 +1166,22 @@ export default function TasksPage() {
                         {pickCopy(c.name, locale)}
                       </option>
                     ))}
+                </SelectField>
+              </label>
+              <label>
+                {t('demo.tasks.filter.status')}
+                <SelectField
+                  value={createForm.status}
+                  data-testid="demo-create-task-status"
+                  onChange={(e) =>
+                    setCreateForm((f) => ({ ...f, status: e.target.value as DemoTaskStatus }))
+                  }
+                >
+                  {BOARD_COLUMNS.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {t(`demo.tasks.column.${c.id}`)}
+                    </option>
+                  ))}
                 </SelectField>
               </label>
               <label>

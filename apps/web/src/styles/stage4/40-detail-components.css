@@ -2211,7 +2211,10 @@ button.oma-breadcrumb-workspace:hover {
   right: auto !important;
   width: var(--oma-menu-width, auto) !important;
   max-height: var(--oma-menu-max-height, 260px) !important;
-  z-index: 1100 !important;
+  /* Above side drawers (task detail 1200, notifications 1300): the menu is
+     portalled to <body>, so a lower z-index paints it under the drawer card
+     that opened it (OMA-010). */
+  z-index: 1350 !important;
 }
 
 /* Guided next step (strategy workspace, Planable-like progress strip) */

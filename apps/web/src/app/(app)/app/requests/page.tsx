@@ -141,6 +141,7 @@ export default function RequestsPage() {
   const [rows, setRows] = useState<RequestRow[]>([]);
   const [briefs, setBriefs] = useState<Brief[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
+  const [allBrands, setAllBrands] = useState<Brand[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [filters, setFilters] = useState<RequestFilters>(EMPTY_REQUEST_FILTERS);
@@ -217,6 +218,7 @@ export default function RequestsPage() {
       setRows(requestRows);
       setBriefs([]);
       setBrands(ws.brands as Brand[]);
+      setAllBrands(ws.allBrands as Brand[]);
       setCampaigns(ws.campaigns as Campaign[]);
       void listWorkspaceMembers()
         .then(setMembers)
@@ -237,6 +239,7 @@ export default function RequestsPage() {
       );
       setRows([]);
       setBrands([]);
+      setAllBrands([]);
       setCampaigns([]);
     } finally {
       setLoading(false);
@@ -271,17 +274,17 @@ export default function RequestsPage() {
 
   const brandName = useCallback(
     (id: string) => {
-      const b = brands.find((x) => x.id === id);
-      return b ? pickCopy(b.name, locale) : id;
+      const b = allBrands.find((x) => x.id === id) ?? brands.find((x) => x.id === id);
+      return b ? pickCopy(b.name, locale) : '—';
     },
-    [brands, locale],
+    [allBrands, brands, locale],
   );
 
   const campaignName = useCallback(
     (id: string | null) => {
       if (!id) return '—';
       const c = campaigns.find((x) => x.id === id);
-      return c ? pickCopy(c.name, locale) : id;
+      return c ? pickCopy(c.name, locale) : '—';
     },
     [campaigns, locale],
   );
@@ -993,8 +996,13 @@ export default function RequestsPage() {
                 <OmaSelect
                   value={form.brandId}
                   testId="demo-create-request-brand"
-                  onChange={(brandId) => patchForm({ brandId })}
-                  options={brands.map((b) => ({ value: b.id, label: pickCopy(b.name, locale) }))}
+                  searchPlaceholder={t('brand.list.searchLabel')}
+                  notFoundContent={t('brand.list.noResults')}
+                  onChange={(brandId) => patchForm({ brandId, campaignId: '' })}
+                  options={allBrands.map((b) => ({
+                    value: b.id,
+                    label: pickCopy(b.name, locale),
+                  }))}
                 />
               </label>
               <label>

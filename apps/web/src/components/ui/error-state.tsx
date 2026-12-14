@@ -6,11 +6,22 @@ import { useT } from '../../lib/use-locale';
 import { StatusPage } from './status-page';
 
 export type ErrorKind =
-  'unauthorized' | 'notFound' | 'server' | 'network' | 'forbidden' | 'generic';
+  'unauthorized' | 'notFound' | 'server' | 'network' | 'forbidden' | 'plan' | 'generic';
+
+/** Billing gates (402): retrying cannot help until the plan changes (OMA-001). */
+const PLAN_ERROR_CODES = new Set([
+  'PLAN_FEATURE_REQUIRED',
+  'PLAN_INACTIVE',
+  'PLAN_LIMIT_REACHED',
+  'ADDON_REQUIRED',
+  'PAYMENT_REQUIRED',
+]);
 
 /** Classify an api() error (status 0 = network) into a UI error kind. */
 export function errorKindOf(err: unknown): ErrorKind {
   const status = (err as { status?: number } | null)?.status;
+  const code = (err as { code?: string } | null)?.code;
+  if (status === 402 || (code && PLAN_ERROR_CODES.has(code))) return 'plan';
   if (status === 0 || (typeof navigator !== 'undefined' && navigator.onLine === false))
     return 'network';
   if (status === 401) return 'unauthorized';
@@ -26,6 +37,7 @@ const KIND_ICON: Record<ErrorKind, string> = {
   network: '⌁',
   notFound: '?',
   forbidden: '✕',
+  plan: '◆',
   generic: 'i',
 };
 
@@ -71,6 +83,7 @@ export function ErrorState({
   const description = body || t(`errors.page.${kind}.body`);
   const shownCode = code ?? DEFAULT_CODE[kind];
   const isUnauth = kind === 'unauthorized';
+  const isPlan = kind === 'plan';
   const isStandalone = standalone ?? !compact;
 
   const card = (
@@ -99,7 +112,16 @@ export function ErrorState({
                 {t('auth.login')}
               </Link>
             ) : null}
-            {onRetry ? (
+            {isPlan ? (
+              <Link
+                className="oma-error-state__btn oma-error-state__btn--primary"
+                href="/app/billing"
+                data-testid="error-state-upgrade"
+              >
+                {t('billing.upgrade_prompt')}
+              </Link>
+            ) : null}
+            {onRetry && !isPlan ? (
               <button
                 type="button"
                 className="oma-error-state__btn oma-error-state__btn--primary"

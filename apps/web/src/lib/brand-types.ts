@@ -178,6 +178,7 @@ export type CatalogCoverageSummary = {
   with_availability: number;
   scan_media_total: number;
   incomplete_products?: number;
+  store_locations?: number;
   activity_mismatch?: {
     detected: true;
     brand_family: string | null;

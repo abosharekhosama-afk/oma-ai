@@ -17,6 +17,7 @@ import {
   type BrandMemberRow,
   type SocialNetwork,
   type SocialPageRow,
+  type ManualSocialHandles,
   type SocialProvider,
 } from '../../../../../../lib/brand-settings-api';
 import type { BrandDetail } from '../../../../../../lib/brand-types';
@@ -51,6 +52,7 @@ export default function BrandSettingsPage() {
   const [candidates, setCandidates] = useState<BrandMemberCandidate[]>([]);
   const [pages, setPages] = useState<SocialPageRow[] | null>(null);
   const [providers, setProviders] = useState<SocialProvider[]>([]);
+  const [handles, setHandles] = useState<ManualSocialHandles>({});
   const [connecting, setConnecting] = useState<SocialNetwork | null>(null);
   const timezones = useMemo(() => timezoneOptions(brand?.timezone), [brand?.timezone]);
   const [logoStorage, setLogoStorage] = useState<{
@@ -92,6 +94,7 @@ export default function BrandSettingsPage() {
       .then((r) => {
         setPages(r.data.pages);
         setProviders(r.data.providers);
+        setHandles(r.data.handles ?? {});
       })
       .catch((e) => {
         setPages([]);
@@ -291,6 +294,17 @@ export default function BrandSettingsPage() {
         }}
         pages={pages}
         providers={providers}
+        handles={handles}
+        onSaveHandle={async (network, handle) => {
+          try {
+            const r = await brandSettingsApi.setHandle(brandId, network, handle);
+            setHandles(r.data.handles);
+            setNotice({ kind: 'success', text: t('brandSettings.accounts.handleSaved') });
+          } catch (e) {
+            fail(e);
+            throw e;
+          }
+        }}
         connecting={connecting}
         onConnect={async (network) => {
           setConnecting(network);

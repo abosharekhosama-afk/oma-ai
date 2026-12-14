@@ -9,4 +9,5 @@ export * from './whatsapp.adapter';
 export * from './youtube.adapter';
 export * from './reddit.adapter';
 export * from './registry';
+export * from './manual-handles';
 export * from './media-constraints';

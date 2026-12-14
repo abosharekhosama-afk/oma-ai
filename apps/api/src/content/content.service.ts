@@ -29,6 +29,7 @@ import {
   applyAiOutput,
   aiProvenanceForCopy,
   parseReopenReason,
+  parseChangesRequestedReason,
   readLevelPlan,
   evaluateLevelApproval,
   canDecideAtLevel,
@@ -1675,6 +1676,9 @@ export class ContentService {
     note: LocaleInput,
     correlationId?: string,
   ) {
+    // Mandatory reason (OMA-009): validated before any state change so a
+    // reasonless request never returns content to draft.
+    parseChangesRequestedReason(note);
     const current = await getPrisma().contentItem.findFirst({
       where: tenantWhere(tenantId, { id: contentId }),
     });

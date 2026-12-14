@@ -736,6 +736,9 @@ model BrandWorkspace {
   logoAssetId                     String?
   /// Weekly AI call budget for this brand (user + background runs); null = platform default.
   aiWeeklyCallLimit               Int?
+  /// Optional manual social handles per channel, JSON map {network: handle} (OMA-018).
+  /// Display/planning metadata only; never implies a connected account.
+  socialHandlesJson               String?
   tenant                          Tenant                     @relation(fields: [tenantId], references: [id])
   websiteSources                  WebsiteSource[]
   scanAttempts                    ScanAttempt[]

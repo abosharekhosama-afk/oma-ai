@@ -1,7 +1,7 @@
 'use client';
-import { useReloadOnBrandChange } from '../../../../lib/active-brand';
+import { scopeBrands, useReloadOnBrandChange } from '../../../../lib/active-brand';
 import { createPortal } from 'react-dom';
-import { Button, DateField, Input, SelectField, TextArea } from '@oma/ui/controls';
+import { Button, DateField, Input, OmaSelect, SelectField, TextArea } from '@oma/ui/controls';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -29,7 +29,7 @@ import { Dialog } from '../../../../components/ui/dialog';
 import { ConfirmActionDialog } from '../../../../components/ui/confirm-action-dialog';
 import { pickCopy } from '../../../../lib/demo/use-demo-api';
 import {
-  listScopedBrands,
+  listBrandsProduction,
   listAllCampaigns,
   createCampaignProduction,
   updateCampaignProduction,
@@ -95,6 +95,7 @@ export default function CampaignsPage() {
   const [rows, setRows] = useState<CampaignRow[]>([]);
   const [content, setContent] = useState<ContentRow[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
+  const [allBrands, setAllBrands] = useState<Brand[]>([]);
   const [strategies, setStrategies] = useState<Strategy[]>([]);
   const [filters, setFilters] = useState<CampaignFilters>(EMPTY_CAMPAIGN_FILTERS);
   const [loading, setLoading] = useState(true);
@@ -106,6 +107,7 @@ export default function CampaignsPage() {
   const [menuId, setMenuId] = useState<string | null>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const campaignMenuRef = useRef<HTMLDivElement | null>(null);
+  const loadSeqRef = useRef(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<string | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
@@ -142,35 +144,48 @@ export default function CampaignsPage() {
     setError(null);
     setUnavailable(false);
     try {
-      const brandRows = await listScopedBrands();
+      const allBrandRows = await listBrandsProduction();
+      const brandRows = scopeBrands(allBrandRows);
       const brandIds = brandRows.map((b) => b.id);
-      const [campaigns, contentItems, members, prefs] = await Promise.all([
+      // Content (up to 200 rows/brand) only fills row thumbnails/counts: it must
+      // not hold the campaigns list behind a skeleton. Load it in the background
+      // and ignore the result if a newer load (brand switch) superseded this one.
+      const seq = ++loadSeqRef.current;
+      if (brandIds.length) {
+        void listAllContent(brandIds)
+          .catch(() => [])
+          .then((items) => {
+            if (loadSeqRef.current === seq) setContent(items.map((c) => toContentRow(c)));
+          });
+      } else {
+        setContent([]);
+      }
+      const [campaigns, members, prefs, strategyRows] = await Promise.all([
         brandIds.length ? listAllCampaigns(brandIds) : Promise.resolve([]),
-        brandIds.length ? listAllContent(brandIds).catch(() => []) : Promise.resolve([]),
         listWorkspaceMembers().catch(() => [] as WorkspaceMember[]),
         getPreferences().catch(() => null),
+        brandIds.length ? listStrategiesForBrands(brandIds) : Promise.resolve([]),
       ]);
       const ownerByUserId = new Map<string, string>();
       for (const m of members) {
         const label = memberDisplayName(m);
         if (m.user?.id && label) ownerByUserId.set(m.user.id, label);
       }
-      const strategyRows = brandIds.length ? await listStrategiesForBrands(brandIds) : [];
-      setBrands(
-        brandRows.map((b) => ({
+      const toBrand = (b: (typeof allBrandRows)[number]) =>
+        ({
           id: b.id,
           name: { en: b.name, ar: b.name },
           state: b.status === 'ARCHIVED' ? ('draft' as const) : ('healthy' as const),
           profileStatus: b.status,
           strategyId: null,
-        })) as Brand[],
-      );
+        }) as Brand;
+      setBrands(brandRows.map(toBrand));
+      setAllBrands(allBrandRows.map(toBrand));
       setRows(
         campaigns.map((c) =>
           toCampaignRow(c, ownerLabelForUserId(c.owner_user_id, ownerByUserId, isAr)),
         ),
       );
-      setContent(contentItems.map((c) => toContentRow(c)));
       setStrategies(
         strategyRows.map((s) => ({
           id: s.id,
@@ -199,6 +214,7 @@ export default function CampaignsPage() {
       }
       setRows([]);
       setBrands([]);
+      setAllBrands([]);
     } finally {
       setLoading(false);
     }
@@ -220,10 +236,10 @@ export default function CampaignsPage() {
 
   const brandName = useCallback(
     (brandId: string) => {
-      const b = brands.find((x) => x.id === brandId);
+      const b = allBrands.find((x) => x.id === brandId) ?? brands.find((x) => x.id === brandId);
       return b ? pickCopy(b.name, locale) : '—';
     },
-    [brands, locale],
+    [allBrands, brands, locale],
   );
 
   const strategyName = useCallback(
@@ -850,6 +866,22 @@ export default function CampaignsPage() {
         </div>
       ) : null}
 
+      {/* Mobile-only in-page create: the header icon can be covered by header
+          chrome at phone widths, so creation must also be reachable in flow. */}
+      <Button
+        type="primary"
+        className="oma-campaign-create-mobile"
+        data-testid="demo-create-campaign-mobile"
+        onClick={() => {
+          setEditingId(null);
+          setCreateError(null);
+          setCreateOpen(true);
+        }}
+      >
+        <PlusOutlined aria-hidden width={16} height={16} />
+        {t('demo.campaigns.create')}
+      </Button>
+
       {loading ? (
         <div className="oma-skeleton-block" aria-busy="true" data-testid="demo-campaigns-loading">
           <div className="oma-skeleton" style={{ height: 28, width: '40%' }} />
@@ -1249,23 +1281,23 @@ export default function CampaignsPage() {
             <div className="oma-campaign-extra-grid">
               <label>
                 {t('demo.create.brand')}
-                <SelectField
+                <OmaSelect
                   value={form.brandId}
-                  onChange={(e) => {
-                    const brandId = e.target.value;
+                  testId="demo-create-campaign-brand"
+                  searchPlaceholder={t('brand.list.searchLabel')}
+                  notFoundContent={t('brand.list.noResults')}
+                  onChange={(brandId) => {
                     const nextStrategy =
                       strategies.find((s) => s.brandId === brandId && s.isCurrent)?.id ??
                       strategies.find((s) => s.brandId === brandId)?.id ??
                       '';
                     setForm((f) => ({ ...f, brandId, strategyId: nextStrategy }));
                   }}
-                >
-                  {brands.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {pickCopy(b.name, locale)}
-                    </option>
-                  ))}
-                </SelectField>
+                  options={allBrands.map((b) => ({
+                    value: b.id,
+                    label: pickCopy(b.name, locale),
+                  }))}
+                />
               </label>
               <label>
                 {t('demo.create.strategy')}

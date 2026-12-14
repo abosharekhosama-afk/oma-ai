@@ -279,6 +279,11 @@ export default function BrandIntelligenceHubPage() {
                 ? t('brand.ai.budgetBody')
                 : t('brand.ai.setupChecklist')}
           </p>
+          {!aiReady && ai?.reason ? (
+            <p className="oma-muted oma-ai-engine-card__note" data-testid="ai-engine-reason">
+              {t(`brand.intelligence.aiReason.${ai.reason}`)}
+            </p>
+          ) : null}
         </section>
       </div>
     </BrandWorkspaceShell>

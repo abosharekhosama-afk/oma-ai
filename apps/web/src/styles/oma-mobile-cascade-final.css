@@ -734,13 +734,31 @@ html body .oma-plx-content-header-btn--primary {
   }
 
   html body .oma-card-menu--float {
-    width: min(200px, calc(100vw - 16px)) !important;
+    width: min(220px, calc(100vw - 16px)) !important;
+    min-width: min(220px, calc(100vw - 16px)) !important;
     max-width: calc(100vw - 16px) !important;
     padding: 4px !important;
     font-size: 12px !important;
-    overflow: visible !important;
-    max-height: none !important;
+    overflow-y: auto !important;
+    max-height: calc(100dvh - 16px) !important;
     box-sizing: border-box !important;
+  }
+
+  /* Channel rail popovers anchor off the rail with inset-inline-start:
+     calc(100% + …), which in RTL pushes them off-viewport on phones.
+     Pin them inside the viewport instead. */
+  html body .oma-plan-post__add-pop {
+    position: fixed !important;
+    inset-inline: 8px !important;
+    inset-block-start: 72px !important;
+    inline-size: auto !important;
+    max-block-size: calc(100dvh - 88px) !important;
+    z-index: 12001 !important;
+  }
+
+  html body .oma-plan-post__rail-actions {
+    inset-inline-start: calc(100% + 6px) !important;
+    max-inline-size: calc(100vw - 72px) !important;
   }
 
   html body .oma-card-menu--float .oma-card-menu__item {
@@ -3959,3 +3977,82 @@ html body .oma-plx-listening.oma-plx-activity .oma-plx-activity-card {
 }
 
 /* Typography: oma-typography-unified.css (loaded after this file) */
+
+/* OMA-016: composer footer / date list clipping + campaign create coverage.
+   The date menu is anchored to the footer meta row and opened downward
+   (top: calc(100% + 8px)), past the card/viewport bottom; the footer itself
+   never wrapped, so datetime + actions clipped each other at phone widths.
+   The campaign create action lived only as a header icon that header chrome
+   can cover; an in-flow mobile button guarantees reachability. */
+html body .oma-campaign-create-mobile {
+  display: none !important;
+}
+
+@media (max-width: 767px) {
+  html body .oma-compose-footer {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  html body .oma-compose-footer .oma-compose-meta {
+    position: relative !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  html body .oma-compose-footer .oma-compose-datetime {
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  html body .oma-compose-footer .oma-compose-datetime > span {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  html body .oma-compose-footer .oma-compose-actions {
+    flex: 0 0 auto !important;
+    margin-inline-start: auto !important;
+  }
+
+  /* Open upward from the footer, clamped to the viewport, scrollable. */
+  html body .oma-compose-date-menu {
+    top: auto !important;
+    bottom: calc(100% + 8px) !important;
+    inset-inline-start: 0 !important;
+    width: min(280px, calc(100vw - 24px)) !important;
+    max-height: min(60dvh, 420px) !important;
+    overflow-y: auto !important;
+    z-index: 1300 !important;
+  }
+
+  html body .oma-campaigns-page .oma-campaign-create-mobile {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    width: 100% !important;
+    min-height: 44px !important;
+    margin: 8px 0 !important;
+    position: relative !important;
+    z-index: 1 !important;
+  }
+
+  /* Keep the header create icon itself un-covered and tappable. */
+  html body .oma-campaigns-page #oma-workspace-top-actions {
+    position: relative !important;
+    z-index: 5 !important;
+    flex: 0 0 auto !important;
+    overflow: visible !important;
+  }
+
+  html body .oma-campaigns-page [data-testid='demo-create-campaign'] {
+    position: relative !important;
+    z-index: 5 !important;
+    flex: 0 0 auto !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+  }
+}

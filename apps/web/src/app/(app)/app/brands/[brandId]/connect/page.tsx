@@ -19,6 +19,7 @@ import { BrandPlxSection } from '../../../../../../components/brand/brand-plx-se
 import { ConnectorModeBanner } from '../../../../../../components/brand/connector-mode-banner';
 import { PermissionDenied } from '../../../../../../components/shell/permission-denied';
 import { useT } from '../../../../../../lib/use-locale';
+import { normalizeWebsiteInput } from '../../../../../../lib/brand-scan-ui';
 
 export default function ConnectWebsitePage() {
   const t = useT();
@@ -37,7 +38,15 @@ export default function ConnectWebsitePage() {
     api<{ data: BrandDetail }>(`/api/v1/brands/${brandId}`)
       .then((res) => {
         setBrand(res.data);
-        if (res.data.website) setUrl(res.data.website.normalized_url);
+        if (res.data.website) {
+          setUrl(res.data.website.normalized_url);
+        } else {
+          // Prefill from brand creation (?url=…) so the typed website is not re-entered.
+          const fromCreate = normalizeWebsiteInput(
+            new URLSearchParams(window.location.search).get('url') ?? '',
+          );
+          if (fromCreate) setUrl(fromCreate);
+        }
       })
       .catch((err) => {
         if (isPermissionDenied(err)) setDenied(true);

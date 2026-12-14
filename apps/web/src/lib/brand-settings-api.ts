@@ -53,6 +53,9 @@ export type SocialPageRow = {
   username?: string | null;
   karma?: number | null;
 };
+/** Optional manual handle per channel (OMA-018); never a connected account. */
+export type ManualSocialHandles = Partial<Record<SocialNetwork, string>>;
+
 export type SocialProvider = {
   network: SocialNetwork;
   available: boolean;
@@ -139,8 +142,17 @@ export const brandSettingsApi = {
         pages: SocialPageRow[];
         providers: SocialProvider[];
         readiness?: SocialProvider[];
+        handles?: ManualSocialHandles;
       };
     }>(`/api/v1/brands/${brandId}/social-pages`),
+  setHandle: async (brandId: string, network: SocialNetwork, handle: string) => {
+    const r = await api<{ data: { handles: ManualSocialHandles } }>(
+      `/api/v1/brands/${brandId}/social-handles/${network}`,
+      json('PUT', { handle }),
+    );
+    invalidateApiCache(`/api/v1/brands/${brandId}/social-pages`);
+    return r;
+  },
   connect: (brandId: string, network: SocialNetwork) =>
     api<{ data: { authorize_url: string } }>(
       `/api/v1/brands/${brandId}/social-pages/oauth/${network}/start`,

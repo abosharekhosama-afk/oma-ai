@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../../../../../lib/api';
 import type {
   BrandDetail,
+  CatalogCoverageSummary,
   DiscoveredPage,
   DiscoveredProduct,
   Paginated,
@@ -41,6 +42,7 @@ export default function DiscoveryHubPage() {
   const [scan, setScan] = useState<ScanDetail | null>(null);
   const [pages, setPages] = useState<DiscoveredPage[]>([]);
   const [products, setProducts] = useState<DiscoveredProduct[]>([]);
+  const [coverage, setCoverage] = useState<CatalogCoverageSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
@@ -57,13 +59,14 @@ export default function DiscoveryHubPage() {
             api<Paginated<DiscoveredPage>>(
               `/api/v1/brands/${brandId}/scans/${latest}/pages?limit=${PREVIEW_PAGES}`,
             ).catch(() => ({ data: [] as DiscoveredPage[] })),
-            api<Paginated<DiscoveredProduct>>(
+            api<Paginated<DiscoveredProduct> & { summary?: CatalogCoverageSummary }>(
               `/api/v1/brands/${brandId}/scans/${latest}/products?limit=100`,
-            ).catch(() => ({ data: [] as DiscoveredProduct[] })),
+            ).catch(() => ({ data: [] as DiscoveredProduct[], summary: undefined })),
           ]);
           setScan(scanRes.data);
           setPages(pagesRes.data);
           setProducts(productsRes.data);
+          setCoverage(productsRes.summary ?? null);
         }
       } catch (err) {
         if (isPermissionDenied(err)) setDenied(true);
@@ -132,6 +135,16 @@ export default function DiscoveryHubPage() {
               </div>
             ) : null}
             {scan ? <ScanRunMetaCard scan={scan} /> : null}
+            {coverage?.activity_mismatch?.detected ? (
+              <div
+                className="oma-banner oma-banner-warning"
+                role="alert"
+                data-testid="discovery-activity-mismatch"
+              >
+                <strong>{t('brand.discovery.activityMismatchTitle')}</strong>
+                <p>{t('brand.discovery.activityMismatchBody')}</p>
+              </div>
+            ) : null}
             <BrandPlxStatGrid
               testId="discovery-summary-stats"
               stats={[
@@ -231,7 +244,11 @@ export default function DiscoveryHubPage() {
                               {product.name}
                             </span>
                             <span className="oma-muted oma-discovery-mosaic__kind">
-                              {statusLabel(t, product.kind)}
+                              {product.quality?.classification === 'STORE_LOCATION'
+                                ? t('brand.discovery.storeLocation')
+                                : product.quality && !product.quality.complete
+                                  ? `${statusLabel(t, product.kind)} · ${t('brand.discovery.incompleteProduct')}`
+                                  : statusLabel(t, product.kind)}
                             </span>
                           </Link>
                         </li>

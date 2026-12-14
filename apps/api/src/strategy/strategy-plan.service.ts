@@ -8,6 +8,7 @@ import {
   pillarKeyFromLabel,
   postsPerWeekFromText,
   distributePostsPerWeek,
+  correctLegacyCadence,
   STRATEGY_PLAN_LIMITS,
   organicPlanInputSchema,
   mergeSeoProposalsIntoOrganicPlan,
@@ -343,6 +344,14 @@ export async function applyFoundationOrganicToPlan(
     // Frequency text is a TOTAL across channels; distributing keeps draft,
     // plan and calendar on one cadence (OMA-006: 3/week, not 3 per channel).
     const distributed = distributePostsPerWeek(perWeek ?? 3, seededChannels.length);
+    // Persist the frequency text so the total-vs-per-channel semantics stay
+    // recoverable on read (OMA-006 legacy correction relies on it).
+    if (input.frequency) {
+      await tx.strategyOrganicTrack.updateMany({
+        where: { strategyVersionId: input.versionId, frequency: null },
+        data: { frequency: input.frequency },
+      });
+    }
     await tx.strategyChannelCadence.createMany({
       data: seededChannels.map((channel, i) => ({
         ...base,
@@ -365,17 +374,30 @@ export async function readStrategyPlan(
 ): Promise<{ organic: OrganicPlanInput; paid: PaidPlanInput; aiRunIds: string[] }> {
   const where = { strategyVersionId: versionId };
   const orderBy = { sortOrder: 'asc' as const };
-  const [cadence, pillars, keywordRows, gapRows, allocations, audiences, experiments, flights] =
-    await Promise.all([
-      db.strategyChannelCadence.findMany({ where, orderBy }),
-      db.strategyContentPillar.findMany({ where, orderBy }),
-      db.strategySeoKeyword.findMany({ where, orderBy }),
-      db.strategyContentGap.findMany({ where, orderBy }),
-      db.strategyPaidAllocation.findMany({ where, orderBy }),
-      db.strategyPaidAudience.findMany({ where, orderBy }),
-      db.strategyExperiment.findMany({ where, orderBy }),
-      db.strategyPaidFlight.findMany({ where, orderBy }),
-    ]);
+  const [
+    cadenceRows,
+    organicTrack,
+    pillars,
+    keywordRows,
+    gapRows,
+    allocations,
+    audiences,
+    experiments,
+    flights,
+  ] = await Promise.all([
+    db.strategyChannelCadence.findMany({ where, orderBy }),
+    db.strategyOrganicTrack.findUnique({
+      where: { strategyVersionId: versionId },
+      select: { frequency: true },
+    }),
+    db.strategyContentPillar.findMany({ where, orderBy }),
+    db.strategySeoKeyword.findMany({ where, orderBy }),
+    db.strategyContentGap.findMany({ where, orderBy }),
+    db.strategyPaidAllocation.findMany({ where, orderBy }),
+    db.strategyPaidAudience.findMany({ where, orderBy }),
+    db.strategyExperiment.findMany({ where, orderBy }),
+    db.strategyPaidFlight.findMany({ where, orderBy }),
+  ]);
   // Sample (FIXTURE) SEO rows stay in the DB but never reach a real environment's views.
   const keywords = visibleSeoRows(keywordRows);
   const gaps = visibleSeoRows(gapRows);
@@ -386,16 +408,23 @@ export async function readStrategyPlan(
         .filter((v): v is string => Boolean(v)),
     ),
   ];
+  // OMA-006 existing data: rows seeded before the distribution fix repeat
+  // the total on every channel; derive the corrected cadence on read so the
+  // editor, calendar summary and scheduling all agree (no data rewrite).
+  const cadence = correctLegacyCadence<NonNullable<OrganicPlanInput['cadence']>[number]>(
+    cadenceRows.map((c) => ({
+      channel: c.channel,
+      posts_per_week: c.postsPerWeek,
+      formats: c.formats,
+      info_class: c.infoClass,
+      source: c.source,
+    })),
+    organicTrack?.frequency,
+  );
   return {
     aiRunIds,
     organic: {
-      cadence: cadence.map((c) => ({
-        channel: c.channel,
-        posts_per_week: c.postsPerWeek,
-        formats: c.formats,
-        info_class: c.infoClass,
-        source: c.source,
-      })),
+      cadence,
       pillars: pillars.map((p) => ({
         key: p.key,
         name_en: p.nameEn,

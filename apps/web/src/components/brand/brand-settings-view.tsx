@@ -14,6 +14,7 @@ import {
   type BrandMemberCandidate,
   type BrandMemberRow,
   type BrandRole,
+  type ManualSocialHandles,
   type SocialNetwork,
   type SocialPageRow,
   type SocialProvider,
@@ -65,6 +66,9 @@ export type BrandSettingsViewProps = {
   onRemoveMember: (userId: string) => void;
   pages: SocialPageRow[] | null;
   providers: SocialProvider[];
+  /** Optional manual handles per channel (OMA-018). */
+  handles?: ManualSocialHandles;
+  onSaveHandle?: (network: SocialNetwork, handle: string) => Promise<void> | void;
   connecting: SocialNetwork | null;
   onConnect: (network: SocialNetwork) => void;
   onDisconnect: (page: SocialPageRow) => void;
@@ -479,6 +483,8 @@ function MembersTab(p: BrandSettingsViewProps) {
 function AccountsTab(p: BrandSettingsViewProps) {
   const { t } = p;
   const [disconnectTarget, setDisconnectTarget] = useState<SocialPageRow | null>(null);
+  const [handleDrafts, setHandleDrafts] = useState<Partial<Record<SocialNetwork, string>>>({});
+  const [savingHandle, setSavingHandle] = useState<SocialNetwork | null>(null);
   const byNet = new Map(p.providers.map((x) => [x.network, x]));
   return (
     <section className="oma-bs-card" aria-labelledby="bs-accounts">
@@ -529,6 +535,43 @@ function AccountsTab(p: BrandSettingsViewProps) {
                     {t('brandSettings.accounts.notAvailableDesc')}
                   </p>
                 ) : null}
+                <div className="oma-bs-handle">
+                  <label className="oma-bs-hint" htmlFor={`brand-handle-${n}`}>
+                    {t('brandSettings.accounts.handleLabel')}
+                  </label>
+                  <Input
+                    id={`brand-handle-${n}`}
+                    className="oma-ltr"
+                    data-testid={`brand-handle-${n}`}
+                    placeholder={t('brandSettings.accounts.handlePlaceholder')}
+                    disabled={!p.canConnect || p.brand.archived}
+                    value={handleDrafts[n] ?? p.handles?.[n] ?? ''}
+                    onChange={(e) => setHandleDrafts((d) => ({ ...d, [n]: e.target.value }))}
+                  />
+                  <Button
+                    size="small"
+                    disabled={
+                      !p.canConnect ||
+                      p.brand.archived ||
+                      (handleDrafts[n] ?? p.handles?.[n] ?? '') === (p.handles?.[n] ?? '')
+                    }
+                    loading={savingHandle === n}
+                    data-testid={`brand-handle-save-${n}`}
+                    onClick={async () => {
+                      if (!p.onSaveHandle) return;
+                      setSavingHandle(n);
+                      try {
+                        await p.onSaveHandle(n, (handleDrafts[n] ?? '').trim());
+                        setHandleDrafts((d) => ({ ...d, [n]: undefined }));
+                      } finally {
+                        setSavingHandle(null);
+                      }
+                    }}
+                  >
+                    {t('brandSettings.accounts.handleSave')}
+                  </Button>
+                  <span className="oma-bs-hint">{t('brandSettings.accounts.handleHint')}</span>
+                </div>
                 {pages.length ? (
                   <ul className="oma-bs-list">
                     {pages.map((pg) => (

@@ -22,11 +22,20 @@ export type ProductQuality = {
 };
 
 const STORE_PATH =
-  /\/(store-?locator|find-?a-?store|our-?stores?|store-?locations?|locations?|branches|branch-?locator|retail-?stores?)(\/|$)/i;
+  /\/(store-?locator|find-?a-?store|our-?stores?|stores?|store-?locations?|locations?|branch(es)?|branch-?locator|retail-?stores?|sucursales?|tiendas?|filialen?|magasins?)(\/|$|\?)/i;
 const STORE_NAME =
-  /\b(store|branch|location)\s*#?\s*\d+\b|^(store|branch)\s*[-–:]/i;
-const ADDRESS_ATTR = /^(address|street|phone|telephone|opening_?hours|hours|geo|latitude|longitude)$/i;
-const HOURS_TEXT = /\b(open|opening|closes?|hours)\b[^\n]{0,40}\b\d{1,2}(:\d{2})?\s*(am|pm)\b/i;
+  /\b(store|branch|location)\s*#?\s*\d+\b|^(store|branch)\s*[-–:]|فرع\s|\sفرع$|^فرع/i;
+const ADDRESS_ATTR =
+  /^(address|street|phone|telephone|opening_?hours|hours|geo|latitude|longitude|location|directions|العنوان|الهاتف|ساعات العمل|الموقع|الفرع)$/i;
+const HOURS_TEXT =
+  /\b(open|opening|closes?|hours)\b[^\n]{0,40}\b\d{1,2}(:\d{2})?\s*(am|pm)\b|ساعات العمل|مواعيد العمل|يفتح|يغلق|horario/i;
+
+/** Stored junk prices ("0", "0.00") are missing prices, not priced products. */
+export function hasUsablePrice(priceAmount: string | null | undefined): boolean {
+  if (!priceAmount) return false;
+  const value = Number(String(priceAmount).replace(/[^0-9.]/g, ''));
+  return Number.isFinite(value) && value > 0;
+}
 
 function hasAddressSignal(product: ExtractedProduct): boolean {
   return (product.attributes ?? []).some((a) => ADDRESS_ATTR.test(a.label.trim()));
@@ -35,12 +44,14 @@ function hasAddressSignal(product: ExtractedProduct): boolean {
 export function isStoreLocation(product: ExtractedProduct): boolean {
   if (product.kind !== 'PRODUCT') return false;
   // A priced item is a product even on a store page; locations have no price.
-  if (product.priceAmount) return false;
+  if (hasUsablePrice(product.priceAmount)) return false;
   const url = product.sourceUrl ?? '';
   if (STORE_PATH.test(url)) return true;
   if (hasAddressSignal(product)) return true;
   if (STORE_NAME.test(product.name)) return true;
-  if (product.description && HOURS_TEXT.test(product.description) && !product.category) {
+  // Opening-hours text on an unpriced item is a location signal even when the
+  // extractor also assigned a category (e.g. "Stores").
+  if (product.description && HOURS_TEXT.test(product.description)) {
     return true;
   }
   return false;
@@ -59,7 +70,7 @@ export function assessExtractedProduct(product: ExtractedProduct): ProductQualit
     };
   }
   const missingFields: ProductMissingField[] = [];
-  if (!product.priceAmount) missingFields.push('price');
+  if (!hasUsablePrice(product.priceAmount)) missingFields.push('price');
   if (!product.priceCurrency) missingFields.push('currency');
   if (!product.category?.trim()) missingFields.push('category');
   if (!(product.media ?? []).some((m) => m.kind === 'IMAGE')) missingFields.push('image');
@@ -90,33 +101,43 @@ export function acceptLanguageForLocale(locale: string | null | undefined): stri
 /* ------------------------------------------------------------------------------------------ */
 
 export type ActivityFamily =
-  | 'fashion'
-  | 'home'
-  | 'coffee_food'
-  | 'beauty'
-  | 'dental_health'
-  | 'electronics'
-  | 'sports';
+  'fashion' | 'home' | 'coffee_food' | 'beauty' | 'dental_health' | 'electronics' | 'sports';
 
+// Keywords are matched against accent-folded text (sofá -> sofa, estantería ->
+// estanteria), so Latin keywords are written without accents. Spanish home
+// vocabulary covers the live IKEA/Colombia extraction for a fashion brand.
 const FAMILY_KEYWORDS: Record<ActivityFamily, RegExp> = {
   fashion:
-    /fashion|clothing|apparel|dress|shoes|أزياء|ملابس|فساتين|أحذية|متجر لينا/i,
-  home: /furniture|home|kitchen|sofa|wardrobe|أثاث|منزل|مطبخ|كنب|خزانة|hogar|muebles|cocina/i,
-  coffee_food: /coffee|cafe|restaurant|bakery|قهوة|مقهى|مطعم|مخبز|مشروب/i,
-  beauty: /beauty|cosmetic|skincare|makeup|perfume|تجميل|عطور|مكياج|عناية/i,
-  dental_health: /dental|clinic|teeth|medical|أسنان|عيادة|طبي|تبييض/i,
-  electronics: /electronic|phone|laptop|gadget|إلكترون|هاتف|لابتوب/i,
-  sports: /sport|fitness|gym|football|رياضة|لياقة|كرة/i,
+    /fashion|clothing|apparel|dress|shoes|ropa|vestido|zapatos|moda|أزياء|ملابس|فساتين|أحذية|متجر لينا/gi,
+  home: /furniture|home|kitchen|sofa|wardrobe|أثاث|منزل|مطبخ|كنب|خزانة|hogar|muebles?|cocina|estanteria|armario|mesa|silla|cama|lampara|escritorio|comoda|bano|dormitorio|salon|almacenaje|decoracion|comedor/gi,
+  coffee_food: /coffee|cafe|restaurant|bakery|restaurante|panaderia|قهوة|مقهى|مطعم|مخبز|مشروب/gi,
+  beauty: /beauty|cosmetic|skincare|makeup|perfume|belleza|cosmetica|تجميل|عطور|مكياج|عناية/gi,
+  dental_health: /dental|clinic|teeth|medical|clinica|أسنان|عيادة|طبي|تبييض/gi,
+  electronics: /electronic|phone|laptop|gadget|electronica|telefono|إلكترون|هاتف|لابتوب/gi,
+  sports: /sport|fitness|gym|football|deporte|رياضة|لياقة|كرة/gi,
 };
+
+function foldAccents(text: string): string {
+  return text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+}
 
 export function activityFamilyOf(text: string | null | undefined): ActivityFamily | null {
   if (!text) return null;
+  const folded = foldAccents(text);
+  // Most keyword hits wins, so a description mentioning another family once
+  // does not outvote the item's own category/name vocabulary.
+  let best: ActivityFamily | null = null;
+  let bestCount = 0;
   for (const [family, pattern] of Object.entries(FAMILY_KEYWORDS) as Array<
     [ActivityFamily, RegExp]
   >) {
-    if (pattern.test(text)) return family;
+    const count = folded.match(pattern)?.length ?? 0;
+    if (count > bestCount) {
+      bestCount = count;
+      best = family;
+    }
   }
-  return null;
+  return best;
 }
 
 export type ActivityMismatch = {

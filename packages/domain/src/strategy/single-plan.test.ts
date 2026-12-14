@@ -3,6 +3,7 @@ import { buildPlanWorkRequestDrafts, pillarSourceKey } from './plan-work-request
 import {
   organicPlanInputSchema,
   organicPlanIssues,
+  correctLegacyCadence,
   distributePostsPerWeek,
   pillarKeyFromLabel,
   planExpandedContentCount,
@@ -25,6 +26,41 @@ describe('DEC-029 4.1 single organic plan model', () => {
     expect(distributePostsPerWeek(12, 4)).toEqual([3, 3, 3, 3]);
     expect(distributePostsPerWeek(3, 1)).toEqual([3]);
     expect(distributePostsPerWeek(3, 0)).toEqual([]);
+  });
+
+  it('corrects legacy repeated-total cadence on read, keeps genuine plans (OMA-006)', () => {
+    const seeded = (n: number, info = 'AI_PROPOSAL') =>
+      ['instagram', 'facebook', 'tiktok', 'x'].map((channel) => ({
+        channel,
+        formats: ['reel', 'post'],
+        posts_per_week: n,
+        info_class: info,
+        source: 'AI_ESTIMATE',
+      }));
+    // Legacy: total 3 repeated per channel -> redistributed total 3.
+    expect(
+      correctLegacyCadence(seeded(3), '3 posts per week').map((r) => r.posts_per_week),
+    ).toEqual([1, 1, 1, 0]);
+    // Legacy with no stored frequency: ASSUMPTION default 3 repeated.
+    expect(
+      correctLegacyCadence(seeded(3, 'ASSUMPTION'), null).map((r) => r.posts_per_week),
+    ).toEqual([1, 1, 1, 0]);
+    // Genuine 12/week: frequency total equals the row sum, rows stay 3 each.
+    expect(
+      correctLegacyCadence(seeded(3), '12 posts per week').map((r) => r.posts_per_week),
+    ).toEqual([3, 3, 3, 3]);
+    // Genuine distributed plan and manual rows are untouched.
+    const distributed = seeded(0).map((r, i) => ({ ...r, posts_per_week: [1, 1, 1, 0][i]! }));
+    expect(correctLegacyCadence(distributed, '3 posts per week')).toEqual(distributed);
+    const manual = seeded(3).map((r) => ({ ...r, source: 'MANUAL', info_class: 'USER_AUTHORED' }));
+    expect(correctLegacyCadence(manual, '3 posts per week')).toEqual(manual);
+    // No stored frequency (old seeder never persisted it): still legacy.
+    expect(correctLegacyCadence(seeded(3), null).map((r) => r.posts_per_week)).toEqual([
+      1, 1, 1, 0,
+    ]);
+    // Genuine AI-proposal cadence with per-channel formats is untouched.
+    const proposal = seeded(3).map((r, i) => ({ ...r, formats: [`format-${i}`] }));
+    expect(correctLegacyCadence(proposal, null)).toEqual(proposal);
   });
 
   it('counts exact expanded content for selected plan items (OMA-006)', () => {

@@ -44,6 +44,52 @@ export function resolveAiAvailability(input: {
   return 'NOT_CONFIGURED';
 }
 
+export type AiEngineReason =
+  'live' | 'test_adapter' | 'live_flag_off' | 'provider_key_missing' | 'budget_exhausted';
+
+export type AiEngineStatus = {
+  availability: AiServiceAvailability;
+  /** Why the engine is in this state — the single reason every surface shows. */
+  reason: AiEngineReason;
+  provider: string;
+  providerConfigured: boolean;
+  liveEnabled: boolean;
+  testAdapter: boolean;
+};
+
+/**
+ * Single source of AI engine status (OMA-013). API status, analysis enqueue
+ * and the worker all resolve through here so no surface can claim a provider
+ * is enabled while another says AI is unavailable without naming the reason
+ * (live flag off vs provider key missing vs budget).
+ */
+export function resolveAiEngineStatus(
+  env: AiRuntimeEnv = process.env,
+  opts?: { budgetExhausted?: boolean },
+): AiEngineStatus {
+  const provider = env.AI_PROVIDER?.trim().toLowerCase() || 'openai';
+  const providerConfigured = isAiProviderConfigured(env);
+  const liveEnabled = isAiLiveEnabled(env);
+  const testAdapter = testAdapterAllowed(env);
+  const availability = resolveAiAvailability({
+    liveEnabled,
+    providerConfigured,
+    testAdapter,
+    budgetExhausted: opts?.budgetExhausted,
+  });
+  const reason: AiEngineReason =
+    availability === 'BUDGET_EXHAUSTED'
+      ? 'budget_exhausted'
+      : testAdapter && !liveEnabled
+        ? 'test_adapter'
+        : liveEnabled
+          ? 'live'
+          : providerConfigured
+            ? 'live_flag_off'
+            : 'provider_key_missing';
+  return { availability, reason, provider, providerConfigured, liveEnabled, testAdapter };
+}
+
 export function defaultAiModels(
   env: {
     AI_DEFAULT_MODEL?: string;

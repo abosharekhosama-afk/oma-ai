@@ -18,6 +18,8 @@ import {
   addContentComment,
   approveContent,
   getContentDetail,
+  requestContentChanges,
+  resolveContentComment,
   type ContentRowExtra,
 } from '../../lib/content-api';
 import { pickCopy } from '../../lib/demo/use-demo-api';
@@ -101,7 +103,7 @@ export function ApprovalReviewFlow({
   const [busy, setBusy] = useState(false);
   const [postingComment, setPostingComment] = useState(false);
   const [transitionState, setTransitionState] = useState<
-    'idle' | 'skipping' | 'approving' | 'sliding-next' | 'sliding-prev'
+    'idle' | 'skipping' | 'approving' | 'requesting-changes' | 'sliding-next' | 'sliding-prev'
   >('idle');
   const timerRef = useRef<number | null>(null);
 
@@ -196,6 +198,38 @@ export function ApprovalReviewFlow({
       setTransitionState('approving');
       timerRef.current = window.setTimeout(() => {
         toast.push(t('approvals.approved_toast'), 'success');
+        setComment('');
+        setTransitionState('idle');
+        setBusy(false);
+        if (index >= activeQueue.length - 1) {
+          onClose();
+        } else {
+          setIndex((i) => Math.min(i + 1, activeQueue.length - 1));
+        }
+      }, 420);
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : t('errors.http'), 'danger');
+      setBusy(false);
+      setTransitionState('idle');
+    }
+  }, [item, busy, transitionState, comment, index, activeQueue.length, onClose, t, toast]);
+
+  // Request changes (OMA-009): the composer text is the mandatory reason.
+  // Server returns the post to draft (CHANGES_REQUESTED), records the decision
+  // in the approval history and notifies via the audit hook.
+  const requestChanges = useCallback(async () => {
+    if (!item || busy || transitionState !== 'idle') return;
+    const reason = comment.trim();
+    if (!reason) {
+      toast.push(t('approvals.request_changes_reason_required'), 'danger');
+      return;
+    }
+    setBusy(true);
+    try {
+      await requestContentChanges(item.id, { en: reason, ar: reason });
+      setTransitionState('requesting-changes');
+      timerRef.current = window.setTimeout(() => {
+        toast.push(t('approvals.changes_requested_toast'), 'success');
         setComment('');
         setTransitionState('idle');
         setBusy(false);
@@ -336,6 +370,18 @@ export function ApprovalReviewFlow({
               </div>
             ) : null}
 
+            {transitionState === 'requesting-changes' ? (
+              <div
+                className="oma-plx-approvals-review__overlay oma-plx-approvals-review__overlay--skipped"
+                data-testid="approvals-changes-requested-overlay"
+              >
+                <span className="oma-plx-approvals-review__overlay-circle">
+                  <CloseOutlined />
+                </span>
+                <strong>{t('preview.approval.changes_requested')}</strong>
+              </div>
+            ) : null}
+
             {transitionState === 'approving' ? (
               <div
                 className="oma-plx-approvals-review__overlay oma-plx-approvals-review__overlay--approved"
@@ -387,15 +433,45 @@ export function ApprovalReviewFlow({
                       </span>
                       <div className="oma-plx-approvals-review__comment-body">
                         <div className="oma-plx-approvals-review__comment-head">
-                          <strong>{userName || 'You'}</strong>
+                          <strong>{userName || t('content.you')}</strong>
                           <time>
-                            {new Date(c.at).toLocaleDateString(locale, {
+                            {new Date(c.at).toLocaleString(locale, {
                               month: 'short',
                               day: 'numeric',
+                              hour: 'numeric',
+                              minute: '2-digit',
+                              timeZoneName: 'short',
                             })}
                           </time>
                         </div>
                         <p>{pickCopy(c.body, locale)}</p>
+                        <button
+                          type="button"
+                          className="oma-plx-approvals-review__comment-resolve"
+                          data-testid={`approvals-comment-resolve-${c.id}`}
+                          data-resolved={c.resolved_at ? 'true' : 'false'}
+                          onClick={() => {
+                            void resolveContentComment(item.id, c.id, !c.resolved_at)
+                              .then((updated) =>
+                                setComments((prev) =>
+                                  prev.map((row) => (row.id === updated.id ? updated : row)),
+                                ),
+                              )
+                              .catch((err) =>
+                                toast.push(
+                                  err instanceof Error ? err.message : t('errors.http'),
+                                  'danger',
+                                ),
+                              );
+                          }}
+                        >
+                          {c.resolved_at ? t('comments.reopen') : t('comments.resolve')}
+                        </button>
+                        {c.resolved_at ? (
+                          <span className="oma-plx-approvals-review__comment-resolved">
+                            {t('comments.resolved')}
+                          </span>
+                        ) : null}
                       </div>
                       <span className="oma-plx-approvals-review__comment-smile" aria-hidden>
                         <SmileOutlined />
@@ -429,6 +505,7 @@ export function ApprovalReviewFlow({
                       }
                     }}
                     placeholder={t('approvals.say_something')}
+                    aria-label={t('approvals.request_changes_hint')}
                     data-testid="approvals-comment-input"
                   />
                 </div>
@@ -462,6 +539,17 @@ export function ApprovalReviewFlow({
             data-testid="approvals-skip-btn"
           >
             {t('approvals.skip')}
+          </button>
+          <button
+            type="button"
+            className="oma-plx-approvals-review__btn oma-plx-approvals-review__btn--changes"
+            disabled={busy || transitionState !== 'idle'}
+            onClick={() => void requestChanges()}
+            data-testid="approvals-request-changes-btn"
+            title={t('approvals.request_changes_hint')}
+          >
+            <CloseOutlined />
+            <span>{t('preview.request_changes')}</span>
           </button>
           <button
             type="button"

@@ -6,6 +6,7 @@ import {
   isAiAnalysisAvailable,
   isAiLiveEnabled,
   resolveAiAvailability,
+  resolveAiEngineStatus,
   resolveAiPublicState,
   computeCostUsd,
 } from '@oma/domain';
@@ -96,5 +97,37 @@ describe('AI availability and cost', () => {
       outputTokens: 10,
     });
     expect(denied.ok).toBe(false);
+  });
+});
+
+describe('single-source AI engine status (OMA-013)', () => {
+  it('names the reason instead of contradicting surfaces', () => {
+    // Groq key present but live flag off: configured, not available, reason named.
+    expect(resolveAiEngineStatus({ AI_PROVIDER: 'groq', GROQ_API_KEY: 'groq-test' })).toMatchObject(
+      {
+        availability: 'NOT_CONFIGURED',
+        reason: 'live_flag_off',
+        provider: 'groq',
+        providerConfigured: true,
+        liveEnabled: false,
+      },
+    );
+    expect(resolveAiEngineStatus({ AI_PROVIDER: 'groq', AI_LIVE_ENABLED: 'true' })).toMatchObject({
+      availability: 'NOT_CONFIGURED',
+      reason: 'provider_key_missing',
+    });
+    expect(
+      resolveAiEngineStatus({
+        AI_PROVIDER: 'groq',
+        AI_LIVE_ENABLED: 'true',
+        GROQ_API_KEY: 'groq-test',
+      }),
+    ).toMatchObject({ availability: 'AVAILABLE', reason: 'live', liveEnabled: true });
+    expect(
+      resolveAiEngineStatus(
+        { AI_PROVIDER: 'groq', AI_LIVE_ENABLED: 'true', GROQ_API_KEY: 'groq-test' },
+        { budgetExhausted: true },
+      ),
+    ).toMatchObject({ availability: 'BUDGET_EXHAUSTED', reason: 'budget_exhausted' });
   });
 });

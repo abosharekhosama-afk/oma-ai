@@ -30,7 +30,7 @@ export async function getStrategyById(
 export type ApiStrategyWithBrand = ApiStrategyListItem & { brandId: string };
 
 export async function listStrategiesForBrands(brandIds: string[]): Promise<ApiStrategyWithBrand[]> {
-  const batches = await mapLimit(brandIds, 2, async (id) => {
+  const batches = await mapLimit(brandIds, 4, async (id) => {
     const rows = await listStrategiesForBrand(id).catch(() => [] as ApiStrategyListItem[]);
     return rows.map((s) => ({ ...s, brandId: id }));
   });

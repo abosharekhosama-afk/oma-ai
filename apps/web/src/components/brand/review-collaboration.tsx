@@ -2,7 +2,7 @@
 import { Button, TextArea } from '@oma/ui/controls';
 
 import { FormEvent, useState } from 'react';
-import { useT } from '../../lib/use-locale';
+import { useLocale, useT } from '../../lib/use-locale';
 
 type HistoryItem = {
   id: string;
@@ -27,6 +27,7 @@ export function ReviewCollaboration({
   onSaveNote,
 }: ReviewCollaborationProps) {
   const t = useT();
+  const locale = useLocale();
   const terminalProfile = status === 'APPROVED' || status === 'SUPERSEDED' || status === 'REJECTED';
   const activeBlocking = terminalProfile ? [] : blockingReasons;
   const needsAttention = activeBlocking.length > 0;
@@ -114,7 +115,13 @@ export function ReviewCollaboration({
             {reviewHistory.map((item) => (
               <li key={item.id}>
                 <span className="oma-badge">{item.kind}</span> {item.action}{' '}
-                <span className="oma-muted">{new Date(item.created_at).toLocaleString()}</span>
+                <span className="oma-muted">
+                  {new Date(item.created_at).toLocaleString(locale, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                    timeZoneName: 'short',
+                  })}
+                </span>
               </li>
             ))}
           </ul>

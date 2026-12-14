@@ -70,6 +70,32 @@ describe('i18n audit (EN/AR)', () => {
     expect(missing).toEqual([]);
   });
 
+  it('dynamic keys (invite roles, activity categories/verbs) exist in both catalogs', () => {
+    // t(`members.role.${r}`) / t(`team.roleDesc.${r}`) in the invite dialog and
+    // t(`activity.filter.${category}`) in the feed are invisible to the literal scan;
+    // a missing one paints the raw key (team.roleDesc.billing, activity.filter.other).
+    const invite = readFileSync(join(WEB, 'components/team/team-invite-dialog.tsx'), 'utf8');
+    const roles = /ROLE_OPTIONS = \[([^\]]+)\]/
+      .exec(invite)![1]!
+      .split(',')
+      .map((r) => r.trim().replace(/'/g, '').toLowerCase())
+      .filter(Boolean);
+    const missing: string[] = [];
+    for (const role of roles) {
+      for (const key of [`members.role.${role}`, `team.roleDesc.${role}`]) {
+        if (!(key in en) || !(key in ar)) missing.push(key);
+      }
+    }
+    for (const category of ['members', 'approvals', 'content', 'settings', 'other']) {
+      const key = `activity.filter.${category}`;
+      if (!(key in en) || !(key in ar)) missing.push(key);
+    }
+    if (!('activity.verb.fallback' in en) || !('activity.verb.fallback' in ar)) {
+      missing.push('activity.verb.fallback');
+    }
+    expect(missing).toEqual([]);
+  });
+
   it('Arabic values are translated (not copied English)', () => {
     const same = Object.keys(en).filter((k) => en[k] === ar[k] && !SAME_ALLOW.has(k));
     expect(same).toEqual([]);
