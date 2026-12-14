@@ -12,7 +12,9 @@ import Redis from 'ioredis';
  * or whenever Redis errors — an in-process LRU map.
  */
 export const ANALYTICS_CACHE_TTL_S = 60;
-const PREFIX = 'oma:analytics:v1';
+// Bump when the cached response shape changes, so a deploy never serves a
+// pre-deploy shape to a newer client (OMA-001: social overview shape).
+const PREFIX = 'oma:analytics:v2';
 const MAX_MEMORY_ENTRIES = 500;
 
 export interface CacheStore {

@@ -223,7 +223,11 @@ export type ProfileDetail = {
   };
   insights: InsightItem[];
   coverage_snapshot: Record<string, unknown> | null;
-  eligibility: { approvable: boolean; blocking_reasons: string[] };
+  eligibility: {
+    approvable: boolean;
+    blocking_reasons: string[];
+    blocking_details?: Array<{ code: string; field_keys: string[] }>;
+  };
   review_history?: Array<{
     id: string;
     kind: string;

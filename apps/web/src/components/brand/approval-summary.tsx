@@ -4,6 +4,7 @@ import { Button, CheckboxField, TextArea } from '@oma/ui/controls';
 import { useId, useState } from 'react';
 import type { ProfileDetail } from '../../lib/brand-types';
 import { useT } from '../../lib/use-locale';
+import { fieldLabel } from './profile-sections';
 
 type ApprovalSummaryProps = {
   profile: ProfileDetail;
@@ -85,9 +86,21 @@ export function ApprovalSummary({
         <div role="alert">
           <p>{t('brand.approval.blocking')}</p>
           <ul>
-            {serverBlocking.map((r) => (
-              <li key={r}>{t(`brand.blocking.${r}`)}</li>
-            ))}
+            {serverBlocking.map((r) => {
+              const fields =
+                profile.eligibility.blocking_details?.find((d) => d.code === r)?.field_keys ?? [];
+              return (
+                <li key={r}>
+                  {t(`brand.blocking.${r}`)}
+                  {fields.length ? (
+                    <>
+                      {' — '}
+                      {fields.map((f) => fieldLabel(t, f)).join('، ')}
+                    </>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : null}

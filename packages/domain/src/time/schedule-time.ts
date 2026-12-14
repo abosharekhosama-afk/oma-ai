@@ -53,6 +53,45 @@ export function wallTimeToIso(
   return new Date(t).toISOString();
 }
 
+/** Wall-clock "HH:mm" of an instant in the given timezone, or null when unparseable. */
+export function wallClockTimeInTimezone(
+  iso: string | null | undefined,
+  timeZone: string,
+): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hourCycle: 'h23',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).formatToParts(d);
+    const hour = parts.find((p) => p.type === 'hour')?.value;
+    const minute = parts.find((p) => p.type === 'minute')?.value;
+    if (!hour || !minute) return null;
+    return `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Move an instant to another calendar day (`YYYY-MM-DD`) keeping its wall-clock
+ * time in the brand timezone. Dragging a post across days must never change
+ * the time of day it was planned/scheduled for (OMA-008). Falls back to the
+ * `wallTimeToIso` default time when there is no existing instant to preserve.
+ */
+export function moveInstantToDayPreservingWallTime(
+  existingIso: string | null | undefined,
+  dayKey: string,
+  timeZone: string,
+): string | null {
+  const time = wallClockTimeInTimezone(existingIso, timeZone);
+  return wallTimeToIso(time ? `${dayKey}T${time}` : dayKey, timeZone);
+}
+
 /** Parse schedule input: absolute ISO (Z/offset) or wall time in brand TZ. */
 export function parseScheduleInstant(raw: string, timeZone: string): Date | null {
   const value = raw.trim();

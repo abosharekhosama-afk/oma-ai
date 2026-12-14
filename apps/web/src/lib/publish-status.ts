@@ -239,11 +239,13 @@ export function formatScheduleWhen(
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   try {
-    return new Intl.DateTimeFormat(locale.startsWith('ar') ? 'ar' : 'en', {
+    const formatted = new Intl.DateTimeFormat(locale.startsWith('ar') ? 'ar' : 'en', {
       timeZone: timeZone || 'UTC',
       dateStyle: 'medium',
       timeStyle: 'short',
     }).format(d);
+    // Name the zone so calendar/schedule times cannot be misread (OMA-008).
+    return `${formatted} · ${timeZone || 'UTC'}`;
   } catch {
     return iso;
   }

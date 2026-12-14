@@ -3,8 +3,8 @@ import { getPrisma, tenantWhere } from '@oma/db';
 import {
   DomainError,
   canApproveProfile,
+  buildApprovalEligibilityInput,
   evaluateApprovalEligibility,
-  isRequiredForApproval,
   newId,
 } from '@oma/domain';
 import { AuditService } from '../audit/audit.service';
@@ -66,29 +66,15 @@ export class ApprovalService {
         })
       : null;
 
-    const requiredMissing = insights
-      .filter(
-        (i) => isRequiredForApproval(i.fieldKey) && (i.reviewStatus === 'REJECTED' || !i.textValue),
-      )
-      .map((i) => i.fieldKey);
-
-    const eligibility = evaluateApprovalEligibility({
-      profileStatus: version.status,
-      scanStatus: (scan?.status ?? 'FAILED') as never,
-      requiredFieldsPresent: insights
-        .filter((i) => isRequiredForApproval(i.fieldKey) && i.reviewStatus !== 'REJECTED')
-        .map((i) => i.fieldKey),
-      requiredFieldsMissing: requiredMissing,
-      claimsWithoutEvidence: insights
-        .filter((i) => isRequiredForApproval(i.fieldKey) && !i.evidenceId)
-        .map((i) => i.fieldKey),
-      unresolvedAiInferred: insights
-        .filter((i) => i.infoState === 'AI_INFERRED' && i.reviewStatus === 'PENDING')
-        .map((i) => i.fieldKey),
-      acknowledgeIncomplete: input.acknowledge_incomplete,
-      confirmSummary: input.confirm_summary,
-      isPartialScan: scan?.status === 'PARTIAL',
-    });
+    const eligibility = evaluateApprovalEligibility(
+      buildApprovalEligibilityInput({
+        profileStatus: version.status,
+        scanStatus: (scan?.status ?? 'FAILED') as never,
+        insights,
+        acknowledgeIncomplete: input.acknowledge_incomplete,
+        confirmSummary: input.confirm_summary,
+      }),
+    );
 
     if (!eligibility.approvable) {
       throw new DomainError(
@@ -96,7 +82,7 @@ export class ApprovalService {
         'Approval blocked',
         422,
         'errors.approval_ineligible',
-        eligibility.blockingReasons.map((r) => ({ code: r })),
+        eligibility.blockingDetails.map((d) => ({ code: d.code, field_keys: d.fieldKeys })),
       );
     }
 

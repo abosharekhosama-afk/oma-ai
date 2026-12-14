@@ -7889,7 +7889,10 @@ html[data-plx-filter-open='true'] .oma-plx-workspace-surface {
 .oma-ml-overlay {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  /* Above the compose overlay (1050) and post-detail modal: the picker is
+     opened from inside the composer, so it must receive the clicks meant
+     for it instead of the composer closing underneath (OMA-007). */
+  z-index: 1300;
   display: flex;
 }
 .oma-ml-overlay .oma-ml {

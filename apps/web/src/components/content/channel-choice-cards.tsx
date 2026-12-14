@@ -304,6 +304,15 @@ export function ChannelChoiceCards({
           const page = accounts.find((p) => p.status === 'CONNECTED') ?? accounts[0];
           const isSelected = selected.has(network);
           const name = page?.name || LABELS[network][isAr ? 'ar' : 'en'];
+          // A selected-but-unconnected channel is a target only; say so
+          // explicitly instead of looking like a connected account (OMA-002).
+          const stateLabel = connected
+            ? isAr
+              ? 'حساب متصل'
+              : 'connected account'
+            : isAr
+              ? 'قناة مستهدفة — لا حساب متصل'
+              : 'target channel — no connected account';
           return (
             <button
               key={network}
@@ -311,8 +320,8 @@ export function ChannelChoiceCards({
               className="oma-channel-strip__item"
               role={multiple ? 'checkbox' : 'radio'}
               aria-checked={isSelected}
-              aria-label={name}
-              title={name}
+              aria-label={`${name} (${stateLabel})`}
+              title={`${name} — ${stateLabel}`}
               data-selected={isSelected ? 'true' : 'false'}
               data-connected={connected ? 'true' : 'false'}
               disabled={loading}

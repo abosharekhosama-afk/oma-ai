@@ -5,7 +5,9 @@
 export {
   FALLBACK_SCHEDULE_TZ,
   isValidIanaTimezone,
+  moveInstantToDayPreservingWallTime,
   parseScheduleInstant,
+  wallClockTimeInTimezone,
   wallTimeToIso,
 } from './time/schedule-time';
 export {

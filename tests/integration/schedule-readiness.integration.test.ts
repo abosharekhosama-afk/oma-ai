@@ -51,6 +51,18 @@ describe('schedule readiness, connected accounts, Planned vs Scheduled (DEC-023)
     });
   });
 
+  it('publish-now without a connected account reports the same reason as scheduling (OMA-002)', async () => {
+    const { brandId, api } = await setup();
+    const post = (await api.create(brandId)).body.data;
+    expect((await api.attachTestMedia(brandId, post.id)).status).toBe(200);
+
+    const blocked = await api.act(post.id, 'publish-now');
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error?.code).toBe('SCHEDULE_BLOCKED');
+    const blockers = blocked.body.error?.details[0]?.blockers as Array<{ code: string }>;
+    expect(blockers.map((b) => b.code)).toEqual(expect.arrayContaining(['NO_CONNECTED_ACCOUNT']));
+  });
+
   it('shows CANNOT_SCHEDULE with a reason when an account disconnects after scheduling', async () => {
     const { seed, brandId, api } = await setup();
     const page = await seedSocialPage(seed, brandId);
