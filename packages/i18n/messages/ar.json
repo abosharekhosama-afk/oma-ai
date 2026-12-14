@@ -4781,5 +4781,11 @@
   "automation.runs.status.SUCCEEDED": "نجحت",
   "automation.runs.status.FAILED": "فشلت",
   "shell.notification.automation.rule": "تم تشغيل قاعدة أتمتة",
-  "shell.notificationBody.automation.rule": "تم تفعيل قاعدة أتمتة في مساحة عملك."
+  "shell.notificationBody.automation.rule": "تم تفعيل قاعدة أتمتة في مساحة عملك.",
+  "brand.coverage.siteCoverage": "تغطية الموقع",
+  "brand.coverage.siteCoverageDetail": "{percent}% — مُسحت {scanned} من {discovered} رابطاً مكتشفاً ({unchanged} دون تغيير، {failed} فاشلة، {robots} محجوبة بـrobots، {deduped} مكررة أُزيلت، {remaining} متبقية).",
+  "brand.coverage.siteCoverageComplete": "أنهى الزحف كل الروابط المكتشفة.",
+  "brand.coverage.siteCoverageIncomplete": "توقف الزحف قبل إنهاء الروابط — الروابط المتبقية لم تُمسح.",
+  "brand.coverage.differential": "التغييرات منذ الفحص السابق",
+  "brand.coverage.differentialDetail": "{added} جديدة، {changed} متغيرة، {removed} محذوفة، {unchanged} دون تغيير."
 }

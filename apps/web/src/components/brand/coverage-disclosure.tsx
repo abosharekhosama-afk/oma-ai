@@ -53,6 +53,23 @@ type CoverageSnapshot = {
   js_render_error_details?: string[];
   js_render_launch_detail?: string | null;
   js_render_mode?: string;
+  coverage_report?: {
+    discovered: number;
+    scanned: number;
+    unchanged: number;
+    failed: number;
+    deduped: number;
+    skipped_robots: number;
+    remaining: number;
+    coverage_percent: number;
+    complete: boolean;
+  } | null;
+  differential?: {
+    added: number;
+    changed: number;
+    removed: number;
+    unchanged: number;
+  } | null;
 } | null;
 
 /**
@@ -82,6 +99,37 @@ export function CoverageDisclosure({
       <h3 id="coverage-disclosure-title">{t('brand.coverage.title')}</h3>
       <p className="oma-muted">{t('brand.coverage.subsetBody')}</p>
       <dl className="oma-detail-dl">
+        {coverage?.coverage_report ? (
+          <div>
+            <dt>{t('brand.coverage.siteCoverage')}</dt>
+            <dd data-testid="coverage-site-coverage">
+              {t('brand.coverage.siteCoverageDetail')
+                .replace('{percent}', String(coverage.coverage_report.coverage_percent))
+                .replace('{scanned}', String(coverage.coverage_report.scanned))
+                .replace('{discovered}', String(coverage.coverage_report.discovered))
+                .replace('{unchanged}', String(coverage.coverage_report.unchanged))
+                .replace('{failed}', String(coverage.coverage_report.failed))
+                .replace('{robots}', String(coverage.coverage_report.skipped_robots))
+                .replace('{deduped}', String(coverage.coverage_report.deduped))
+                .replace('{remaining}', String(coverage.coverage_report.remaining))}{' '}
+              {coverage.coverage_report.complete
+                ? t('brand.coverage.siteCoverageComplete')
+                : t('brand.coverage.siteCoverageIncomplete')}
+            </dd>
+          </div>
+        ) : null}
+        {coverage?.differential ? (
+          <div>
+            <dt>{t('brand.coverage.differential')}</dt>
+            <dd data-testid="coverage-differential">
+              {t('brand.coverage.differentialDetail')
+                .replace('{added}', String(coverage.differential.added))
+                .replace('{changed}', String(coverage.differential.changed))
+                .replace('{removed}', String(coverage.differential.removed))
+                .replace('{unchanged}', String(coverage.differential.unchanged))}
+            </dd>
+          </div>
+        ) : null}
         {coverage?.pages_fetched != null && coverage.scan_max_pages != null ? (
           <div>
             <dt>{t('brand.coverage.pageBudget')}</dt>

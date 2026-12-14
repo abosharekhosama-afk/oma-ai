@@ -90,6 +90,26 @@ export type ScanDetail = {
     sitemap_urls_queued?: number;
     sitemap_documents_fetched?: number;
     urls_from_home_bootstrap?: number;
+    coverage_report?: {
+      discovered: number;
+      scanned: number;
+      unchanged: number;
+      failed: number;
+      deduped: number;
+      skipped_robots: number;
+      remaining: number;
+      coverage_percent: number;
+      complete: boolean;
+    } | null;
+    differential?: {
+      added: number;
+      changed: number;
+      removed: number;
+      unchanged: number;
+    } | null;
+    inventory_urls?: number;
+    pages_unchanged?: number;
+    frontier_remaining?: number;
   } | null;
   job_run_id: string;
   error_code: string | null;
