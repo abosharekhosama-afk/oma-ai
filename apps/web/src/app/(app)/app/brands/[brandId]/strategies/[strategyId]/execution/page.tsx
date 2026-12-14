@@ -21,6 +21,7 @@ import { StrategyExecutionPanel } from '../../../../../../../../components/strat
 import { StrategyPaidExecutionPanel } from '../../../../../../../../components/strategy/strategy-paid-execution-panel';
 import { StrategyKpiPanel } from '../../../../../../../../components/strategy/strategy-kpi-panel';
 import { StrategyMonthlyReviewPanel } from '../../../../../../../../components/strategy/strategy-monthly-review-panel';
+import { StrategyContentGapsPanel } from '../../../../../../../../components/strategy/strategy-content-gaps-panel';
 import { useT } from '../../../../../../../../lib/use-locale';
 
 type VersionRow = {
@@ -119,6 +120,7 @@ export default function StrategyExecutionPage() {
             startedAt={approved.approved_at ?? null}
             onDraftCreated={() => void load()}
           />
+          <StrategyContentGapsPanel brandId={brandId} />
         </div>
       ) : (
         <div className="oma-card" data-testid="strategy-execution-empty-tab">

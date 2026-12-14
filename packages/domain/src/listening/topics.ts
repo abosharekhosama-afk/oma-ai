@@ -314,6 +314,11 @@ function stemSet(...texts: Array<string | null | undefined>): Set<string> {
   return out;
 }
 
+/** Arabic/English-normalized stems of free text (same stemming as cluster terms). */
+export function textStems(...texts: Array<string | null | undefined>): Set<string> {
+  return stemSet(...texts);
+}
+
 /** Relevance of a cluster to a product: product-name terms count double, category terms once. */
 export function clusterRelevance(
   cluster: Pick<ClusterLike, 'terms'>,

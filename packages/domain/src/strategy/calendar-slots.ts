@@ -1,5 +1,6 @@
 import { zonedWallInstant } from '../analytics/publish-queue';
 import type { ChannelCadenceInput, ContentPillarInput } from './tracks-v2';
+import { preferredTimesFor, type PreferredTimes } from './optimal-plan-times';
 
 /** DEC-029 4.2: approved plan → dated calendar slots (cadence × pillar share). */
 export const STRATEGY_CALENDAR_LIMITS = {
@@ -78,6 +79,8 @@ export type CalendarSlot = {
   format: string | null;
   pillar_key: string | null;
   planned_at: string;
+  /** Phase 4: 'optimal' when the time came from the brand's measured best times. */
+  time_source?: 'optimal' | 'default';
 };
 
 export type CalendarPlan = {
@@ -129,6 +132,11 @@ export function buildCalendarSlots(input: {
   weeks: number;
   timezone: string;
   maxSlots?: number;
+  /**
+   * Phase 4: measured best local times per channel + weekday (brand's own engagement data).
+   * They are tried first; the default hours stay as the fallback. Null/omitted = default hours.
+   */
+  preferredTimes?: PreferredTimes | null;
 }): CalendarPlan {
   const weeks = Math.max(
     STRATEGY_CALENDAR_LIMITS.minWeeks,
@@ -143,13 +151,26 @@ export function buildCalendarSlots(input: {
       for (let i = 0; i < n; i += 1) {
         const day = Math.floor((i * 7) / n);
         const dateKey = addDays(input.startDate, w * 7 + day);
-        const at = nextFreeSlotTime({ dateKey, timezone: input.timezone, taken });
+        const optimal = preferredTimesFor(input.preferredTimes, row.channel, dateKey);
+        const at = nextFreeSlotTime({
+          dateKey,
+          timezone: input.timezone,
+          taken,
+          ...(optimal.length ? { preferred: [...optimal, ...SLOT_HOURS] } : {}),
+        });
+        const iso = at.toISOString();
+        const usedOptimal = optimal.some(
+          (time) => zonedWallInstant(dateKey, time, input.timezone).toISOString() === iso,
+        );
         raw.push({
           slot_key: `${w}:${row.channel.trim().toLowerCase()}:${i}`,
           week: w,
           channel: row.channel,
           format: row.formats.length ? row.formats[i % row.formats.length]! : null,
-          planned_at: at.toISOString(),
+          planned_at: iso,
+          ...(input.preferredTimes
+            ? { time_source: usedOptimal ? ('optimal' as const) : ('default' as const) }
+            : {}),
           sort: at.getTime(),
         });
       }

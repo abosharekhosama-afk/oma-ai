@@ -20,6 +20,13 @@ type KpiRow = {
   note: string | null;
   progress_pct: number | null;
   status: string;
+  /** Phase 4: where the target came from (dynamic baseline, typed, plan default). */
+  target_source?: 'dynamic' | 'fixed' | 'static_fallback' | 'default' | 'none';
+  target_mode?: 'AUTO' | 'FIXED';
+  static_target?: number | null;
+  baseline?: number | null;
+  history_windows?: number;
+  uplift_pct?: number | null;
 };
 
 type Scorecard = { kpis: KpiRow[] };
@@ -106,6 +113,30 @@ export function StrategyKpiPanel({
     }
   };
 
+  const setMode = async (kpiId: string, mode: 'AUTO' | 'FIXED') => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`${base}/kpis/${kpiId}/target-mode`, {
+        method: 'POST',
+        body: JSON.stringify({ mode }),
+      });
+      load();
+    } catch (err) {
+      setError(getApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sourceText = (k: KpiRow) => {
+    if (k.source !== 'measured' || !k.target_source) return null;
+    return t(`strategy.kpi.targetSource.${k.target_source}`)
+      .replace('{baseline}', k.baseline != null ? fmt(k.baseline, k.unit) : '—')
+      .replace('{uplift}', String(k.uplift_pct ?? 0))
+      .replace('{windows}', String(k.history_windows ?? 0));
+  };
+
   const fmt = (v: number | null, unit: string | null) =>
     v == null ? '—' : unit === 'percent' || unit === '%' ? `${v}%` : v.toLocaleString();
 
@@ -159,6 +190,27 @@ export function StrategyKpiPanel({
                       {k.target_number != null
                         ? fmt(k.target_number, k.unit)
                         : (k.target_value ?? '—')}
+                      {sourceText(k) ? (
+                        <div className="oma-muted" data-testid={`strategy-kpi-source-${k.id}`}>
+                          {sourceText(k)}
+                        </div>
+                      ) : null}
+                      {k.source === 'measured' &&
+                      (k.target_mode === 'FIXED' || k.static_target != null) ? (
+                        <button
+                          type="button"
+                          className="oma-button oma-button--ghost"
+                          disabled={busy}
+                          data-testid={`strategy-kpi-mode-${k.id}`}
+                          onClick={() =>
+                            void setMode(k.id, k.target_mode === 'FIXED' ? 'AUTO' : 'FIXED')
+                          }
+                        >
+                          {k.target_mode === 'FIXED'
+                            ? t('strategy.kpi.useAutoTarget')
+                            : t('strategy.kpi.pinTarget')}
+                        </button>
+                      ) : null}
                     </td>
                     <td>
                       {fmt(k.actual, k.unit)}

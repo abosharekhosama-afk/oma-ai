@@ -523,6 +523,30 @@ export class StrategyController {
     );
   }
 
+  /** Phase 4: AUTO (dynamic target from the brand's history) or FIXED (typed target). */
+  @Post('strategies/:strategyId/versions/:versionId/kpis/:kpiId/target-mode')
+  @HttpCode(200)
+  @UseGuards(CsrfGuard)
+  async setKpiTargetMode(
+    @Req() req: Request,
+    @Param('brandId') brandId: string,
+    @Param('strategyId') strategyId: string,
+    @Param('versionId') versionId: string,
+    @Param('kpiId') kpiId: string,
+    @Body() body: { mode?: string },
+  ) {
+    this.requireTenant(req);
+    return strategyKpiScorecardService.setTargetMode(
+      req.oma!.tenantId!,
+      req.oma!.userId!,
+      brandId,
+      strategyId,
+      versionId,
+      kpiId,
+      body ?? {},
+    );
+  }
+
   @Delete('strategies/:strategyId/versions/:versionId/kpis/:kpiId')
   @UseGuards(CsrfGuard)
   async deleteKpi(
@@ -1035,7 +1059,7 @@ export class StrategyController {
         due_at?: string | null;
         campaign_id?: string | null;
       };
-      calendar?: { start_date?: string; weeks?: number } | null;
+      calendar?: { start_date?: string; weeks?: number; use_optimal_times?: boolean } | null;
     },
   ) {
     this.requireTenant(req);

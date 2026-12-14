@@ -20,6 +20,8 @@ import { MetaAdsService } from './strategy/meta-ads.service';
 import { StrategyKpiScorecardService } from './strategy/strategy-kpi-scorecard.service';
 import { StrategyPlanService } from './strategy/strategy-plan.service';
 import { StrategyMonthlyReviewService } from './strategy/strategy-monthly-review.service';
+import { StrategyReviewApplyService } from './strategy/strategy-review-apply.service';
+import { ContentGapsService } from './strategy/content-gaps.service';
 import { BriefService } from './brief/brief.service';
 import { StrategyPlanRequestsService } from './strategy/strategy-plan-requests.service';
 import { CampaignService } from './content/campaign.service';
@@ -64,6 +66,8 @@ export const strategyMonthlyReviewService = new StrategyMonthlyReviewService(
   strategyKpiScorecardService,
   paidExecutionService,
 );
+export const strategyReviewApplyService = new StrategyReviewApplyService(auditService);
+export const contentGapsService = new ContentGapsService(auditService);
 export const briefService = new BriefService(auditService);
 export const seoService = new SeoService(auditService, briefService);
 export const campaignService = new CampaignService(auditService);

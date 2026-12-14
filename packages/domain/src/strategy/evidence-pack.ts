@@ -12,6 +12,7 @@ import { groupScores, type ScoredPost, type ScoreGroupBy } from '../analytics/no
 import { competitorEvidenceText, type EvidenceCompetitors } from '../listening/competitors';
 import type { EvidenceTrend } from '../listening/trends';
 import { evidenceHooksText, type EvidenceHooks } from '../analytics/hook-stats';
+import { contentGapsText } from './content-gaps';
 
 export const EVIDENCE_PACK_VERSION = 1;
 export const EVIDENCE_PACK_DEFAULT_DAYS = 60;
@@ -102,6 +103,15 @@ export type StrategyEvidencePack = {
   trends?: EvidenceTrend[];
   /** Best hook / CTA types by D7 score per platform (only when a winner exists). */
   hooks?: EvidenceHooks;
+  /** Phase 4: audience demand with little or no brand content (only when gaps exist). */
+  content_gaps?: EvidenceContentGap[];
+};
+
+export type EvidenceContentGap = {
+  topic: string;
+  kind: 'question' | 'topic' | 'trend';
+  status: 'gap' | 'thin' | 'covered';
+  mentions: number | null;
 };
 
 type Labels = ReadonlyMap<string, string> | Record<string, string> | undefined;
@@ -270,6 +280,7 @@ export type EvidencePackInput = {
   competitors?: EvidenceCompetitors | null;
   trends?: ReadonlyArray<EvidenceTrend> | null;
   hooks?: EvidenceHooks | null;
+  contentGaps?: ReadonlyArray<EvidenceContentGap> | null;
 };
 
 /** Builds the pack; null when there is nothing measured at all. */
@@ -305,6 +316,10 @@ export function buildStrategyEvidencePack(input: EvidencePackInput): StrategyEvi
   const competitors = input.competitors ?? null;
   const trends = (input.trends ?? []).slice(0, 4);
   const hooks = input.hooks ?? null;
+  const contentGaps = (input.contentGaps ?? [])
+    .filter((g) => g.status !== 'covered')
+    .slice(0, 5)
+    .map((g) => ({ ...g, topic: clean(g.topic, 60) }));
   if (
     !scored.length &&
     !bestTimes.length &&
@@ -312,7 +327,8 @@ export function buildStrategyEvidencePack(input: EvidencePackInput): StrategyEvi
     !listening &&
     !competitors &&
     !trends.length &&
-    !hooks
+    !hooks &&
+    !contentGaps.length
   ) {
     return null;
   }
@@ -333,6 +349,7 @@ export function buildStrategyEvidencePack(input: EvidencePackInput): StrategyEvi
     ...(competitors ? { competitors } : {}),
     ...(trends.length ? { trends } : {}),
     ...(hooks ? { hooks } : {}),
+    ...(contentGaps.length ? { content_gaps: contentGaps } : {}),
   };
 }
 
@@ -430,6 +447,7 @@ export function evidencePackText(
       : null,
     competitorEvidenceText(pack.competitors),
     evidenceHooksText(pack.hooks),
+    contentGapsText(pack.content_gaps ?? []),
   ];
   let out = '';
   for (const line of lines) {
