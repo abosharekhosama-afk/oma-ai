@@ -1,0 +1,166 @@
+/*
+  Workspace settings panel layout fixes (owner report 2026-12-14):
+  overlapping elements, side-nav labels wrapping, panel not scrollable.
+
+  Root causes in the cascade: the desktop nav column was squeezed to 152px
+  (oma-workspace-surfaces.css) so Arabic labels wrapped; the panel grid had
+  no row constraint while .oma-settings-panel .oma-ws-panel-main forced
+  min-height:520px against max-height:min(82vh,640px), so long sections
+  (SSO) overflowed the clipped panel instead of scrolling.
+
+  Imported last from the root layout; html body specificity + !important is
+  deliberate to win over the layered cascade files above.
+*/
+
+html body .oma-ws-overlay {
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 24px !important;
+}
+
+html body .oma-ws-overlay .oma-ws-panel {
+  display: grid !important;
+  grid-template-columns: 232px minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+  width: min(960px, calc(100vw - 48px)) !important;
+  max-width: min(960px, calc(100vw - 48px)) !important;
+  height: min(86dvh, 780px) !important;
+  max-height: calc(100dvh - 48px) !important;
+  margin: auto !important;
+  overflow: hidden !important;
+  background: var(--oma-surface);
+  color: var(--oma-ink);
+}
+
+/* Side navigation: own scroll, single-line labels */
+html body .oma-ws-overlay .oma-ws-panel-nav {
+  min-height: 0 !important;
+  min-width: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
+  background: var(--oma-workspace-bg-subtle);
+  border-inline-end: 1px solid var(--oma-border);
+}
+html body .oma-ws-overlay .oma-ws-panel-nav-item {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+  min-width: 0 !important;
+  min-height: 38px !important;
+  padding-block: 6px !important;
+  padding-inline: 10px !important;
+  margin-bottom: 2px !important;
+  color: var(--oma-ink);
+}
+html body .oma-ws-overlay .oma-ws-panel-nav-item span {
+  display: block !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  line-height: 1.4 !important;
+}
+html body .oma-ws-overlay .oma-ws-panel-nav-item svg {
+  flex: 0 0 auto !important;
+}
+html body .oma-ws-overlay .oma-ws-panel-nav-item:hover {
+  background: var(--oma-workspace-bg-hover);
+}
+html body .oma-ws-overlay .oma-ws-panel-nav-item.is-active {
+  background: var(--oma-primary-soft);
+  color: var(--oma-ink);
+}
+html body .oma-ws-overlay .oma-ws-panel-nav-group {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  color: var(--oma-muted);
+}
+
+/* Content: the one scrolling region, reachable to the last element */
+html body .oma-ws-overlay .oma-ws-panel-main,
+html body .oma-ws-overlay .oma-settings-panel .oma-ws-panel-main {
+  position: relative !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  height: auto !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 28px 32px 40px !important;
+  scroll-padding-bottom: 40px;
+}
+html body .oma-ws-overlay .oma-ws-panel-close {
+  z-index: 5 !important;
+  background: var(--oma-surface) !important;
+  color: var(--oma-muted);
+}
+html body .oma-ws-overlay .oma-ws-section-title {
+  padding-inline-end: 44px !important;
+  color: var(--oma-ink);
+}
+
+/* No overlap: section content cannot force the column wider than the panel */
+html body .oma-ws-overlay .oma-ws-panel-main :where(div, section, form, ul, li, table) {
+  min-width: 0;
+  max-width: 100%;
+}
+html body .oma-ws-overlay .oma-ws-panel-main :where(input, select, textarea, img, pre, code) {
+  max-width: 100%;
+}
+html body .oma-ws-overlay .oma-ws-panel-main :where(pre, code) {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+html body .oma-ws-overlay .oma-ws-panel-main table {
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+html body .oma-ws-overlay .oma-ws-section {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+html body .oma-ws-overlay .oma-ws-field {
+  max-width: 520px;
+}
+
+/* Mobile: keep side nav (single-line, ellipsised), panel nearly full-screen */
+@media (max-width: 767px) {
+  html body .oma-ws-overlay {
+    padding: 10px !important;
+    align-items: center !important;
+  }
+  html body .oma-ws-overlay .oma-ws-panel {
+    grid-template-columns: 140px minmax(0, 1fr) !important;
+    width: calc(100vw - 20px) !important;
+    max-width: calc(100vw - 20px) !important;
+    height: min(92dvh, 780px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    border-radius: 14px !important;
+  }
+  html body .oma-ws-overlay .oma-ws-panel-nav {
+    padding: 14px 8px !important;
+  }
+  html body .oma-ws-overlay .oma-ws-panel-nav-item {
+    min-height: 36px !important;
+    padding-inline: 8px !important;
+    gap: 6px !important;
+    font-size: 12.5px !important;
+  }
+  html body .oma-ws-overlay .oma-ws-panel-main {
+    padding: 20px 16px 32px !important;
+  }
+}
+
+@media (max-width: 420px) {
+  html body .oma-ws-overlay .oma-ws-panel {
+    grid-template-columns: 116px minmax(0, 1fr) !important;
+  }
+  html body .oma-ws-overlay .oma-ws-panel-nav-item svg {
+    display: none !important;
+  }
+}

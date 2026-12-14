@@ -1,7 +1,7 @@
 'use client';
 
 import { AntdRegistry } from '@ant-design/nextjs-registry';
-import { App, ConfigProvider } from 'antd';
+import { App, ConfigProvider, theme as antdTheme } from 'antd';
 import arEG from 'antd/locale/ar_EG';
 import enUS from 'antd/locale/en_US';
 import dayjs from 'dayjs';
@@ -16,6 +16,17 @@ export function OmaAntdProvider({ locale, children }: { locale: string; children
   const ar = locale.toLowerCase().startsWith('ar');
   const [reducedMotion, setReducedMotion] = useState(false);
   const [mobileCompact, setMobileCompact] = useState(false);
+  const [dark, setDark] = useState(false);
+
+  // Dark theme (OMA-026): follow the resolved data-theme on <html>.
+  useEffect(() => {
+    const root = document.documentElement;
+    const apply = () => setDark(root.getAttribute('data-theme') === 'dark');
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
   dayjs.locale(ar ? 'ar' : 'en');
 
   useEffect(() => {
@@ -48,23 +59,45 @@ export function OmaAntdProvider({ locale, children }: { locale: string; children
       : {};
     return {
       ...omaAntdTheme,
+      algorithm: dark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
       token: {
         ...omaAntdTheme.token,
+        ...(dark
+          ? {
+              colorPrimary: '#4C9AFF',
+              colorBgLayout: '#101216',
+              colorBgContainer: '#171A1F',
+              colorBgElevated: '#1D2128',
+              colorText: '#E6E8EB',
+              colorTextSecondary: '#9AA1AB',
+              colorTextTertiary: '#7D8590',
+              colorBorder: '#2A2F37',
+              colorBorderSecondary: '#23272F',
+            }
+          : {}),
         fontFamily: ar ? omaArabicFontFamily : omaAntdTheme.token.fontFamily,
         motion: !reducedMotion,
         ...mobileTokens,
       },
-      components: mobileCompact
-        ? {
-            ...base,
-            Button: { ...base.Button, controlHeight: 30, paddingInline: 10, fontSize: 12 },
-            Input: { ...base.Input, paddingBlock: 2 },
-            Select: { ...base.Select, controlHeight: 30 },
-            Tabs: { ...base.Tabs, titleFontSize: 12, horizontalItemPadding: '6px 8px' },
-          }
-        : omaAntdTheme.components,
+      components: {
+        ...base,
+        ...(dark
+          ? {
+              Modal: { ...base.Modal, contentBg: '#1D2128', headerBg: '#1D2128' },
+              Drawer: { ...base.Drawer, colorBgElevated: '#1D2128' },
+            }
+          : {}),
+        ...(mobileCompact
+          ? {
+              Button: { ...base.Button, controlHeight: 30, paddingInline: 10, fontSize: 12 },
+              Input: { ...base.Input, paddingBlock: 2 },
+              Select: { ...base.Select, controlHeight: 30 },
+              Tabs: { ...base.Tabs, titleFontSize: 12, horizontalItemPadding: '6px 8px' },
+            }
+          : {}),
+      },
     };
-  }, [ar, mobileCompact, reducedMotion]);
+  }, [ar, dark, mobileCompact, reducedMotion]);
 
   return (
     <AntdRegistry>

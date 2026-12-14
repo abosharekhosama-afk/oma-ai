@@ -471,6 +471,13 @@ const routeRequirements: Record<string, string[]> = {
   'POST /api/v1/billing/confirm': ['billing.manage', 'platform.support.access'],
   'POST /api/v1/billing/subscription/cancel': ['billing.manage', 'platform.support.access'],
   'POST /api/v1/billing/subscription/resume': ['billing.manage', 'platform.support.access'],
+  // Global search (OMA-025): brand.read opens the route; each result group is
+  // additionally filtered by its own read capability in SearchService.
+  'GET /api/v1/search': ['brand.read'],
+  // Exports (OMA-028): calendar follows content reads; the analytics report
+  // follows analytics reads and the analytics plan feature.
+  'GET /api/v1/exports/calendar': ['content.read'],
+  'GET /api/v1/exports/analytics': ['analytics.read'],
 };
 
 export function matchRequirements(method: string, path: string): string[] | null {

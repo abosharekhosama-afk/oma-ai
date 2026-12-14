@@ -20,6 +20,7 @@ export const NOTIFICATION_TYPES = [
   'deliverable.comment',
   'task.assigned',
   'task.comment',
+  'automation.rule',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

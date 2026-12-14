@@ -4171,3 +4171,91 @@ button.oma-breadcrumb-workspace:hover {
 .oma-ws-row {
   min-width: 0;
 }
+
+/* Command palette groups + active row (OMA-025) */
+.oma-command-group {
+  margin: 8px 0 2px;
+  padding: 0 12px;
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  color: var(--oma-muted);
+}
+.oma-command-group-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.oma-command-results .oma-menu-item.is-active {
+  background: var(--oma-primary-soft);
+}
+
+/* Export actions (OMA-028) */
+.oma-export-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.oma-export-actions__error {
+  color: var(--status-danger);
+  font-size: 13px;
+}
+.oma-export-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Proactive plan-limit banner (OMA-030) */
+.oma-plan-limit-banner {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: 8px var(--space-4);
+  background: color-mix(in srgb, var(--status-warning) 14%, var(--oma-surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--status-warning) 32%, var(--oma-border));
+  color: var(--oma-ink);
+  font-size: 13px;
+  line-height: 20px;
+}
+.oma-plan-limit-banner[data-severity='reached'] {
+  background: color-mix(in srgb, var(--status-danger) 12%, var(--oma-surface));
+  border-bottom-color: color-mix(in srgb, var(--status-danger) 32%, var(--oma-border));
+}
+.oma-plan-limit-banner__body {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.oma-plan-limit-banner__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.oma-plan-limit-banner__cta {
+  color: var(--oma-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.oma-plan-limit-banner__dismiss {
+  margin-inline-start: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--oma-muted);
+  font: inherit;
+  cursor: pointer;
+}

@@ -82,6 +82,7 @@ import {
   type ScheduleView,
 } from '../../../../lib/demo/stage6-schedule';
 import { useLocale, useT } from '../../../../lib/use-locale';
+import { CalendarExportButtons } from '../../../../components/export/export-buttons';
 import {
   approvalPolicyOf,
   scheduleBlockedHint,
@@ -849,11 +850,14 @@ export default function SchedulePage() {
             <h1 className="oma-plx-listening__title">{t('demo.schedule.title')}</h1>
             <p className="oma-plx-deliv__subtitle">{t('demo.schedule.subtitle')}</p>
           </div>
-          {!loading && !unavailable && !error ? (
-            <p className="oma-plx-listening__next-check">
-              {filtered.length} / {rows.length}
-            </p>
-          ) : null}
+          <div className="oma-export-header-actions">
+            <CalendarExportButtons brandId={activeBrandId} />
+            {!loading && !unavailable && !error ? (
+              <p className="oma-plx-listening__next-check">
+                {filtered.length} / {rows.length}
+              </p>
+            ) : null}
+          </div>
         </header>
 
         {unavailable ? <p className="oma-muted">{t('demo.unavailable')}</p> : null}

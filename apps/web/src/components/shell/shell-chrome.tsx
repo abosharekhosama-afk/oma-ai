@@ -12,6 +12,7 @@ import dynamic from 'next/dynamic';
 import { SessionInvalidOverlay } from './session-invalid';
 import { SessionKeeper } from './session-keeper';
 import { OfflineBanner } from '../ui/offline-banner';
+import { PlanLimitBanner } from '../billing/plan-limit-banner';
 import { OPEN_SETTINGS_EVENT } from '../../lib/settings-dialog';
 import { openTeamInvite } from '../../lib/team-invite';
 import { isSettingsSection } from '../settings/settings-sections';
@@ -645,6 +646,9 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             )}
           </header>
           <OfflineBanner />
+          <PlanLimitBanner />
+          {/* Ctrl/Cmd+K works on every workspace, including those without a header search button. */}
+          <CommandSearch trigger="none" hotkey />
           <main id="main" className="oma-container">
             {children}
           </main>

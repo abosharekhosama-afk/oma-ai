@@ -201,6 +201,7 @@ export function WorkspacePathMenu({ onOpenSettings }: { onOpenSettings: () => vo
                     role="menuitem"
                     className="oma-ws-menu-item oma-path-ws-menu__ws"
                     data-active={active ? 'true' : 'false'}
+                    aria-current={active ? 'true' : undefined}
                     data-testid={`shell-workspace-option-${membership.tenant_id}`}
                     disabled={busyTenant}
                     onClick={() => {
@@ -213,8 +214,11 @@ export function WorkspacePathMenu({ onOpenSettings }: { onOpenSettings: () => vo
                     </span>
                     <span className="oma-path-ws-menu__ws-name">{membership.tenant_name}</span>
                     {active ? (
-                      <span className="oma-path-ws-menu__check" aria-hidden>
-                        <CheckOutlined width={16} height={16} />
+                      <span className="oma-path-ws-menu__check">
+                        <CheckOutlined width={16} height={16} aria-hidden />
+                        <span className="oma-muted">
+                          {t('workspaceSwitch.current') || 'Current'}
+                        </span>
                       </span>
                     ) : null}
                   </button>

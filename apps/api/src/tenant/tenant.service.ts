@@ -10,6 +10,8 @@ import {
   resolveMembershipRoute,
   slugifyCompanyName,
   uniquifySlug,
+  canCreateWorkspace,
+  MAX_OWNED_WORKSPACES,
 } from '@oma/domain';
 import { AuditService } from '../audit/audit.service';
 import { billingService } from '../billing/billing.service';
@@ -24,29 +26,46 @@ export class TenantService {
       where: { userId: actorUserId, status: 'ACTIVE' },
       include: { grants: { where: { revokedAt: null } } },
     });
-    const distinctActiveTenants = new Set(activeMemberships.map((m) => m.tenantId));
-    if (distinctActiveTenants.size > 0) {
+    const grantedCaps = activeMemberships.flatMap((m) => m.grants.map((g) => g.capabilityCode));
+    let hasPlatformTenantCreate = grantedCaps.includes('platform.tenant.create');
+    if (!hasPlatformTenantCreate) {
+      const platformGrant = await prisma.capabilityGrant.findFirst({
+        where: {
+          capabilityCode: 'platform.tenant.create',
+          revokedAt: null,
+          membership: { userId: actorUserId, status: 'ACTIVE' },
+        },
+      });
+      hasPlatformTenantCreate = Boolean(platformGrant);
+    }
+    // OMA-029: an account may own several workspaces (agency per client).
+    // Only owned workspaces (COMPANY_OWNER grants) count toward the cap;
+    // memberships in other people's workspaces never block creation.
+    // Tenant isolation is unchanged: the new tenant gets its own membership,
+    // grants, plan subscription, and session activation below.
+    type MembershipWithGrants = {
+      tenantId: string;
+      grants: Array<{ sourceProfileCode: string | null }>;
+    };
+    const ownedTenantIds = new Set(
+      (activeMemberships as MembershipWithGrants[])
+        .filter((m) => m.grants.some((g) => g.sourceProfileCode === 'COMPANY_OWNER'))
+        .map((m) => m.tenantId),
+    );
+    if (
+      !canCreateWorkspace({
+        ownedWorkspaceCount: ownedTenantIds.size,
+        hasPlatformTenantCreate,
+      })
+    ) {
       throw new DomainError(
         'WORKSPACE_LIMIT_REACHED',
-        'Each account can have only one workspace.',
+        `Workspace limit reached (${MAX_OWNED_WORKSPACES} owned workspaces).`,
         409,
         'errors.workspace_limit_reached',
       );
     }
-    const grantedCaps = activeMemberships.flatMap((m) => m.grants.map((g) => g.capabilityCode));
-    if (grantedCaps.includes('platform.tenant.create')) {
-      return 'platform';
-    }
-    const platformGrant = await prisma.capabilityGrant.findFirst({
-      where: {
-        capabilityCode: 'platform.tenant.create',
-        revokedAt: null,
-        membership: { userId: actorUserId, status: 'ACTIVE' },
-      },
-    });
-    if (platformGrant) return 'platform';
-
-    return 'self_serve';
+    return hasPlatformTenantCreate ? 'platform' : 'self_serve';
   }
 
   async createTenant(
@@ -115,7 +134,7 @@ export class TenantService {
 
     // The workspace and its owner membership are committed above. Everything below is
     // best-effort follow-up: a failure here must not turn into a 500 that leaves the user with a
-    // half-created workspace (a retry would then hit WORKSPACE_LIMIT_REACHED). Billing rows are
+    // half-created workspace (a retry would create a duplicate). Billing rows are
     // also created lazily on first use, as the default plan for a workspace this young.
     if (sessionToken) {
       try {

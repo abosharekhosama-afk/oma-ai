@@ -65,6 +65,7 @@ import {
   type ApprovalReset,
 } from './content-lock';
 import { rollupToLegacyPublishState } from '@oma/domain';
+import { runAutomationRules } from '../automation/automation-executor';
 
 function mapComment(c: {
   id: string;
@@ -1449,6 +1450,19 @@ export class ContentService {
         : {}),
     });
     if (next.approvalState === 'APPROVED') {
+      // Automation (OMA-027): only a fully approved post fires post_approved,
+      // not partial level approvals. Best-effort; never blocks approval.
+      await runAutomationRules({
+        tenantId,
+        actorUserId,
+        event: {
+          trigger: 'post_approved',
+          entityType: 'ContentItem',
+          entityId: contentId,
+          brandId: current.brandId,
+          title: current.titleEn || current.titleAr || contentId,
+        },
+      });
       const cfg = await this.approvalConfig(tenantId, current.brandId);
       const when = current.plannedAt ?? current.scheduledAt;
       if (cfg.scheduleOnApproval && when) {
@@ -2099,6 +2113,17 @@ export class ContentService {
       targetType: 'ContentItem',
       targetId: contentId,
       correlationId,
+    });
+    await runAutomationRules({
+      tenantId,
+      actorUserId,
+      event: {
+        trigger: 'post_scheduled',
+        entityType: 'ContentItem',
+        entityId: contentId,
+        brandId: current.brandId,
+        title: current.titleEn || current.titleAr || contentId,
+      },
     });
     return { data: mapContent(refreshed, policy) };
   }

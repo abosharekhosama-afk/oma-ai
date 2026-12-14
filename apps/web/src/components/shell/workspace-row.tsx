@@ -179,6 +179,9 @@ export function WorkspaceRow({ collapsed = false, onOpenSettings }: WorkspaceRow
                       role="menuitem"
                       className="oma-ws-menu-item"
                       data-active={membership.tenant_id === me?.active_tenant_id ? 'true' : 'false'}
+                      aria-current={
+                        membership.tenant_id === me?.active_tenant_id ? 'true' : undefined
+                      }
                       onClick={() => {
                         setMenuOpen(false);
                         void activateWorkspace(membership.tenant_id);
@@ -186,6 +189,11 @@ export function WorkspaceRow({ collapsed = false, onOpenSettings }: WorkspaceRow
                     >
                       <AppstoreOutlined width={16} height={16} />
                       <span>{membership.tenant_name}</span>
+                      {membership.tenant_id === me?.active_tenant_id ? (
+                        <span className="oma-muted">
+                          · {t('workspaceSwitch.current') || 'Current'}
+                        </span>
+                      ) : null}
                     </button>
                   ))}
                   <button

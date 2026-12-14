@@ -18,6 +18,8 @@ import '../styles/oma-shimmer-mobile.css';
 import '../styles/oma-mobile-feed-surfaces.css';
 import '../styles/oma-content-calendar-mobile.css';
 import '../styles/oma-list-virtualization.css';
+import '../styles/theme-dark.css';
+import '../styles/settings-panel.css';
 
 const siteUrl = resolvePublicSiteUrl();
 
@@ -58,9 +60,27 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const localeCookie = cookieStore.get('oma_locale')?.value;
   const locale: Locale = resolveLocale(localeCookie ?? hdrs.get('accept-language'));
   const dir = resolveDir(locale);
+  // Theme (OMA-026): cookie mirrors localStorage so SSR can paint the right
+  // theme; `system` is resolved by the beforeInteractive script below.
+  const themeCookie = cookieStore.get('oma_theme')?.value;
+  const themePref =
+    themeCookie === 'light' || themeCookie === 'dark' || themeCookie === 'system'
+      ? themeCookie
+      : 'system';
+  const serverTheme = themePref === 'system' ? undefined : themePref;
   return (
-    <html lang={locale} dir={dir} data-oma-typeface="oma-system-ui" suppressHydrationWarning>
+    <html
+      lang={locale}
+      dir={dir}
+      data-oma-typeface="oma-system-ui"
+      data-theme={serverTheme}
+      data-theme-preference={themePref}
+      suppressHydrationWarning
+    >
       <body data-oma-font="oma-system-ui">
+        <Script id="oma-theme-bootstrap" strategy="beforeInteractive">
+          {`(function(){try{var p=null;try{p=window.localStorage.getItem('oma.theme');}catch(e){}if(p!=='light'&&p!=='dark'&&p!=='system'){var m=document.cookie.match(/(?:^|; )oma_theme=([^;]*)/);p=m?decodeURIComponent(m[1]):'system';}if(p!=='light'&&p!=='dark'&&p!=='system')p='system';var dark=p==='dark'||(p==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',dark?'dark':'light');r.setAttribute('data-theme-preference',p);r.style.colorScheme=dark?'dark':'light';}catch(e){}})();`}
+        </Script>
         <Script id="oma-mobile-ops-bootstrap" strategy="beforeInteractive">
           {`(function(){try{var m=window.matchMedia('(max-width: 767px)');var k='${MOBILE_OPS_ATTR}';var v='${MOBILE_OPS_VALUE}';var r=document.documentElement;var s=function(){if(m.matches)r.setAttribute(k,v);else r.removeAttribute(k);};s();if(m.addEventListener)m.addEventListener('change',s);else if(m.addListener)m.addListener(s);}catch(e){}})();`}
         </Script>
