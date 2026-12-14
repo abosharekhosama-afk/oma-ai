@@ -8,6 +8,14 @@ import {
   marketingSeedDeferThreshold,
   marketingSeedPathsEnabled,
   clampScanMaxPages,
+  clampScanMaxDurationSeconds,
+  computeScanCoverage,
+  CrawlFrontier,
+  diffPageHashes,
+  frontierKey,
+  scanMaxSitemapDocuments,
+  scanRequestsPerSecond,
+  staticDataSufficient,
   canonicalHash,
   canonicalizeUrl,
   contentHash,
@@ -15,11 +23,7 @@ import {
   extractPageContent,
   inferCrawlStopReason,
   isBrandFixtureConnectorEnabled,
-  isCatalogLikePath,
   isInCrawlScope,
-  isLowValueCrawlPath,
-  isProductDetailUrl,
-  isProductLikePathname,
   maxJsRenderPagesFromEnv,
   maxProductMediaFromEnv,
   newId,
@@ -65,41 +69,8 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function enqueueCrawlUrl(
-  queue: { url: string; depth: number }[],
-  url: string,
-  depth: number,
-  priority = false,
-  productPagesFirst = true,
-) {
-  const entry = { url, depth };
-  if (priority) {
-    queue.unshift(entry);
-    return;
-  }
-  try {
-    // Single-product pages carry the product's own gallery and facts — crawl them first.
-    const path = new URL(url).pathname;
-    if (isLowValueCrawlPath(path)) {
-      queue.push(entry);
-      return;
-    }
-    if (
-      productPagesFirst &&
-      (isProductDetailUrl(url) || isProductLikePathname(path) || isCatalogLikePath(path))
-    ) {
-      queue.unshift(entry);
-      return;
-    }
-    if (isCatalogLikePath(path) || isProductLikePathname(path)) {
-      // After product pages, before everything else.
-      const firstOther = queue.findIndex((q) => !isProductDetailUrl(q.url));
-      if (firstOther < 0) queue.push(entry);
-      else queue.splice(firstOther, 0, entry);
-    } else queue.push(entry);
-  } catch {
-    queue.push(entry);
-  }
+function enqueueCrawlUrl(frontier: CrawlFrontier, url: string, depth: number) {
+  frontier.push(url, depth);
 }
 
 export type CatalogScanStats = {
@@ -263,6 +234,9 @@ export type ScanExtractionProgress = {
   pagesSkipped?: number;
   sitemapUrlsQueued?: number;
   sitemapDocumentsFetched?: number;
+  frontierRemaining?: number;
+  urlsDiscovered?: number;
+  coveragePercent?: number;
 };
 
 async function ensureScanNotAborted(shouldAbort?: () => Promise<boolean>) {
@@ -282,18 +256,17 @@ export async function runExtractionForScan(input: {
   shouldAbort?: () => Promise<boolean>;
 }) {
   const maxPages = clampScanMaxPages(input.config?.max_pages, process.env);
-  const maxDepth = input.config?.max_depth ?? Number(process.env.BRAND_MAX_DEPTH ?? 3);
+  const maxDepth = input.config?.max_depth ?? Number(process.env.BRAND_MAX_DEPTH ?? 10);
   const maxBytes = Number(process.env.BRAND_MAX_BYTES ?? 1_000_000);
-  const configuredMaxSitemap = Number(process.env.BRAND_MAX_SITEMAP_DOCUMENTS ?? 12);
-  const maxSitemapDocuments = Math.max(configuredMaxSitemap, Math.min(32, Math.ceil(maxPages / 6)));
-  const sitemapUrlParseLimit = Math.min(Math.max(maxPages * 4, 200), 5000);
+  const maxSitemapDocuments = scanMaxSitemapDocuments(process.env);
+  const sitemapUrlParseLimit = maxPages;
+  let politenessIntervalMs = Math.round(1000 / scanRequestsPerSecond(process.env));
 
   const mediaCap = maxProductMediaFromEnv();
-  const maxProducts = Math.max(1, Number(process.env.BRAND_MAX_PRODUCTS ?? 1000) || 1000);
+  const maxProducts = Math.max(1, Number(process.env.BRAND_MAX_PRODUCTS ?? 10000) || 10000);
   const catalog = new ProductCatalogAccumulator(maxProducts);
   const pageIdByKey = new Map<string, string>();
   let platformChecked = false;
-  let productPagesFirst = true;
   const catalogStats: CatalogScanStats = {
     platform: null,
     platformEvidence: null,
@@ -308,8 +281,13 @@ export async function runExtractionForScan(input: {
   const visited = new Set<string>();
   const seenCanonicalHashes = new Set<string>();
   const rateLimitRetries = new Map<string, number>();
-  const queue: { url: string; depth: number }[] = [];
-  enqueueCrawlUrl(queue, canonicalizeUrl(input.startUrl), 0, true);
+  const frontier = new CrawlFrontier();
+  enqueueCrawlUrl(frontier, canonicalizeUrl(input.startUrl), 0);
+  const sitemapLastmod = new Map<string, string>();
+  let pagesUnchanged = 0;
+  let pagesSkippedRobots = 0;
+  let inventoryUrls = 0;
+  const currentPageHashes = new Map<string, string>();
   const fixtureCrawl = isBrandFixtureConnectorEnabled();
   let pagesFetched = 0;
   let pagesFailed = 0;
@@ -319,13 +297,58 @@ export async function runExtractionForScan(input: {
   const resuming = checkpoint.priorPageCount > 0;
   if (resuming) {
     for (const hash of checkpoint.visited) visited.add(hash);
+    frontier.markSeen(checkpoint.visitedUrls);
+    pagesSkippedRobots = checkpoint.pagesSkippedRobots;
     pagesFetched = checkpoint.pagesFetched;
     pagesFailed = checkpoint.pagesFailed;
     pagesSkipped = checkpoint.pagesSkipped;
     platformChecked = checkpoint.platformChecked;
   }
 
-  const durationSec = input.config?.max_duration_seconds ?? 600;
+  // Differential rescan: previous finished scan of this brand supplies page
+  // hashes (changed/new/removed report) and copy-forward rows for pages whose
+  // sitemap lastmod predates that scan (unchanged — no refetch needed).
+  const previousScan = await getPrisma().scanAttempt.findFirst({
+    where: {
+      tenantId: input.tenantId,
+      brandId: input.brandId,
+      id: { not: input.scanAttemptId },
+      finishedAt: { not: null },
+    },
+    orderBy: { finishedAt: 'desc' },
+    select: { id: true, finishedAt: true },
+  });
+  const previousPageHashes = new Map<string, string>();
+  const previousPageByKey = new Map<
+    string,
+    { id: string; title: string | null; classification: string }
+  >();
+  if (previousScan) {
+    const [prevPages, prevEvidence] = await Promise.all([
+      getPrisma().discoveredPage.findMany({
+        where: { scanAttemptId: previousScan.id, fetchStatus: 'FETCHED' },
+        select: { id: true, canonicalUrl: true, title: true, classification: true },
+      }),
+      getPrisma().evidenceExcerpt.findMany({
+        where: { scanAttemptId: previousScan.id },
+        select: { canonicalUrl: true, contentHash: true },
+      }),
+    ]);
+    for (const page of prevPages) {
+      try {
+        previousPageByKey.set(frontierKey(page.canonicalUrl), {
+          id: page.id,
+          title: page.title,
+          classification: page.classification,
+        });
+      } catch {
+        // skip malformed stored URL
+      }
+    }
+    for (const ev of prevEvidence) previousPageHashes.set(ev.canonicalUrl, ev.contentHash);
+  }
+
+  const durationSec = clampScanMaxDurationSeconds(input.config?.max_duration_seconds, process.env);
   const deadline = Date.now() + durationSec * 1000;
   let pagesJsRendered = 0;
   let pagesJsRenderAttempted = 0;
@@ -379,6 +402,12 @@ export async function runExtractionForScan(input: {
   await ensureScanNotAborted(input.shouldAbort);
   try {
     const robotsInfo = await input.connector.inspectRobots(startHost);
+    if (robotsInfo.crawlDelaySeconds && robotsInfo.crawlDelaySeconds > 0) {
+      politenessIntervalMs = Math.max(
+        politenessIntervalMs,
+        Math.min(robotsInfo.crawlDelaySeconds * 1000, 30_000),
+      );
+    }
     const seedTargets = fixtureCrawl
       ? [...robotsInfo.sitemaps]
       : [...new Set([...robotsInfo.sitemaps, ...buildSitemapSeedUrls(input.startUrl)])];
@@ -418,21 +447,19 @@ export async function runExtractionForScan(input: {
             sitemapDocs.push(nested);
           }
         }
-        for (const loc of parsed.urls) {
-          if (isInCrawlScope(input.startUrl, loc)) {
-            const next = canonicalizeUrl(loc);
-            let urgent = false;
-            try {
-              const nextPath = new URL(next).pathname;
-              urgent =
-                isProductDetailUrl(next) ||
-                isProductLikePathname(nextPath) ||
-                isCatalogLikePath(nextPath);
-            } catch {
-              // keep default priority
+        for (const entry of parsed.entries) {
+          if (isInCrawlScope(input.startUrl, entry.url)) {
+            const next = canonicalizeUrl(entry.url);
+            if (entry.lastmod) {
+              try {
+                sitemapLastmod.set(frontierKey(next), entry.lastmod);
+              } catch {
+                // keep inventory without lastmod
+              }
             }
-            enqueueCrawlUrl(queue, next, 1, urgent, productPagesFirst);
+            enqueueCrawlUrl(frontier, next, 1);
             urlsFromSitemap += 1;
+            inventoryUrls += 1;
           }
         }
         await emitProgress({
@@ -456,7 +483,7 @@ export async function runExtractionForScan(input: {
   if (
     !fixtureCrawl &&
     urlsFromSitemap < marketingSeedDeferThreshold() &&
-    queue.length <= 1 &&
+    frontier.size <= 1 &&
     Date.now() < deadline
   ) {
     await ensureScanNotAborted(input.shouldAbort);
@@ -479,7 +506,6 @@ export async function runExtractionForScan(input: {
           catalogStats.platformError = platform.error;
           catalogStats.platformProducts = platform.products.length;
           for (const product of platform.products) catalog.add(product);
-          if (platform.products.length > 0) productPagesFirst = false;
         }
         const extracted = extractPageContent(fetched.finalUrl, fetched.body);
         for (const link of extracted.links) {
@@ -487,12 +513,7 @@ export async function runExtractionForScan(input: {
           try {
             const next = canonicalizeUrl(new URL(link.href, fetched.finalUrl).toString());
             if (!isInCrawlScope(input.startUrl, next)) continue;
-            const nextPath = new URL(next).pathname;
-            const urgent =
-              isProductDetailUrl(next) ||
-              isProductLikePathname(nextPath) ||
-              isCatalogLikePath(nextPath);
-            enqueueCrawlUrl(queue, next, 1, urgent, productPagesFirst);
+            enqueueCrawlUrl(frontier, next, 1);
             urlsFromHomeBootstrap += 1;
           } catch {
             // skip bad links
@@ -507,11 +528,11 @@ export async function runExtractionForScan(input: {
   const deferMarketing =
     urlsFromSitemap >= marketingSeedDeferThreshold() ||
     urlsFromHomeBootstrap >= 8 ||
-    queue.length >= 12;
+    frontier.size >= 12;
   if (!fixtureCrawl && !deferMarketing && marketingSeedPathsEnabled()) {
     for (const seedUrl of buildMarketingSeedUrls(input.startUrl)) {
       if (isInCrawlScope(input.startUrl, seedUrl)) {
-        enqueueCrawlUrl(queue, canonicalizeUrl(seedUrl), 1, false);
+        enqueueCrawlUrl(frontier, canonicalizeUrl(seedUrl), 1);
       }
     }
   }
@@ -524,14 +545,15 @@ export async function runExtractionForScan(input: {
     pagesSkipped,
   });
 
+  let lastFetchStartedAt = 0;
   while (
-    queue.length > 0 &&
+    frontier.size > 0 &&
     pagesFetched < maxPages &&
     pagesFetched + pagesFailed < maxFetchAttempts &&
     Date.now() < deadline
   ) {
     await ensureScanNotAborted(input.shouldAbort);
-    const current = queue.shift();
+    const current = frontier.shift();
     if (!current) break;
     let normalizedUrl = current.url;
     try {
@@ -550,10 +572,115 @@ export async function runExtractionForScan(input: {
       continue;
     }
 
+    // Unchanged by sitemap lastmod: copy the previous scan's page, evidence,
+    // observations and catalog rows forward instead of refetching.
+    const lastmod = sitemapLastmod.get(frontierKey(normalizedUrl));
+    const previousPage = previousPageByKey.get(frontierKey(normalizedUrl));
+    if (
+      previousScan?.finishedAt &&
+      previousPage &&
+      lastmod &&
+      Date.parse(lastmod) <= previousScan.finishedAt.getTime() &&
+      !resuming
+    ) {
+      try {
+        const pageId = newId();
+        await getPrisma().discoveredPage.create({
+          data: {
+            id: pageId,
+            tenantId: input.tenantId,
+            brandId: input.brandId,
+            scanAttemptId: input.scanAttemptId,
+            url: normalizedUrl,
+            canonicalUrl: normalizedUrl,
+            canonicalHash: hash,
+            title: previousPage.title,
+            classification: previousPage.classification as never,
+            fetchStatus: 'FETCHED',
+          },
+        });
+        const prevEvidence = await getPrisma().evidenceExcerpt.findFirst({
+          where: { scanAttemptId: previousScan.id, discoveredPageId: previousPage.id },
+        });
+        let evidenceId: string | null = null;
+        if (prevEvidence) {
+          evidenceId = newId();
+          await getPrisma().evidenceExcerpt.create({
+            data: {
+              id: evidenceId,
+              tenantId: input.tenantId,
+              brandId: input.brandId,
+              scanAttemptId: input.scanAttemptId,
+              sourceUrl: prevEvidence.sourceUrl,
+              canonicalUrl: prevEvidence.canonicalUrl,
+              pageTitle: prevEvidence.pageTitle,
+              excerptText: prevEvidence.excerptText,
+              contentHash: prevEvidence.contentHash,
+              extractionMethod: prevEvidence.extractionMethod,
+              discoveredPageId: pageId,
+            },
+          });
+          currentPageHashes.set(prevEvidence.canonicalUrl, prevEvidence.contentHash);
+          const prevObservations = await getPrisma().extractedObservation.findMany({
+            where: { scanAttemptId: previousScan.id, evidenceId: prevEvidence.id },
+          });
+          for (const obs of prevObservations) {
+            await getPrisma().extractedObservation.create({
+              data: {
+                id: newId(),
+                tenantId: input.tenantId,
+                brandId: input.brandId,
+                scanAttemptId: input.scanAttemptId,
+                fieldKey: obs.fieldKey,
+                discoveryTier: obs.discoveryTier,
+                valueJson: obs.valueJson,
+                isUnknown: obs.isUnknown,
+                infoState: obs.infoState,
+                confidence: obs.confidence,
+                evidenceId,
+              },
+            });
+          }
+        }
+        const prevProducts = await getPrisma().discoveredProductService.findMany({
+          where: { scanAttemptId: previousScan.id, sourcePageId: previousPage.id },
+        });
+        for (const prod of prevProducts) {
+          catalog.add(
+            {
+              kind: prod.kind,
+              name: prod.name,
+              description: prod.description ?? undefined,
+              category: prod.category ?? undefined,
+              skuPublic: prod.skuPublic ?? undefined,
+              priceAmount: prod.priceAmount ?? undefined,
+              priceCurrency: prod.priceCurrency ?? undefined,
+              compareAtPrice: prod.compareAtPrice ?? undefined,
+              availability: prod.availability ?? undefined,
+              sourceUrl: prod.sourceUrl ?? undefined,
+              platformId: prod.platformId ?? undefined,
+              variantCount: prod.variantCount ?? undefined,
+              extractionSource: prod.extractionSource ?? undefined,
+              confidence: prod.confidence ?? undefined,
+            } as ExtractedProduct,
+            normalizedUrl,
+          );
+        }
+        const key = productUrlKey(normalizedUrl);
+        if (key && !pageIdByKey.has(key)) pageIdByKey.set(key, pageId);
+        pagesUnchanged += 1;
+        pagesFetched += 1;
+        continue;
+      } catch {
+        // copy-forward is best-effort; fall through to a normal fetch
+      }
+    }
+
     const host = new URL(normalizedUrl).host;
     const robots = await input.connector.evaluateRobots(host, pagePath(normalizedUrl));
     if (robots === 'DISALLOW') {
       pagesSkipped += 1;
+      pagesSkippedRobots += 1;
       await getPrisma().discoveredPage.create({
         data: {
           id: newId(),
@@ -572,6 +699,9 @@ export async function runExtractionForScan(input: {
     }
 
     try {
+      const waitMs = lastFetchStartedAt + politenessIntervalMs - Date.now();
+      if (waitMs > 0) await sleep(waitMs);
+      lastFetchStartedAt = Date.now();
       const fetched = await input.connector.fetchPublic({
         url: normalizedUrl,
         maxBytes,
@@ -582,7 +712,7 @@ export async function runExtractionForScan(input: {
           if (rateTries < 3) {
             rateLimitRetries.set(hash, rateTries + 1);
             visited.delete(hash);
-            enqueueCrawlUrl(queue, normalizedUrl, current.depth, false);
+            enqueueCrawlUrl(frontier, normalizedUrl, current.depth);
             await sleep(2000 * (rateTries + 1));
             continue;
           }
@@ -668,11 +798,16 @@ export async function runExtractionForScan(input: {
         catalogStats.platformProducts = platform.products.length;
         for (const product of platform.products) catalog.add(product);
         // Optional boost only: empty platform API must not reduce page-crawl priority.
-        if (platform.products.length > 0) productPagesFirst = false;
       }
       let extracted = extractPageContent(fetched.finalUrl, htmlBody);
       let pageUsedRendered = false;
       const wantsJsRender =
+        !staticDataSufficient({
+          html: htmlBody,
+          productCount: extracted.products.length,
+          productMediaCount: productMediaUrlCount(extracted.products),
+          knownFieldCount: extracted.fields.filter((f) => !f.isUnknown).length,
+        }) &&
         shouldUseJsRender({
           mode: jsRenderMode,
           html: htmlBody,
@@ -744,6 +879,7 @@ export async function runExtractionForScan(input: {
         },
       });
 
+      currentPageHashes.set(pageCanonical, contentHash(extracted.excerpt));
       const evidenceId = newId();
       await getPrisma().evidenceExcerpt.create({
         data: {
@@ -787,12 +923,28 @@ export async function runExtractionForScan(input: {
       }
 
       pagesFetched += 1;
+      const liveCoverage = computeScanCoverage({
+        discovered: frontier.discovered,
+        scanned: pagesFetched - pagesUnchanged,
+        unchanged: pagesUnchanged,
+        failed: pagesFailed,
+        deduped: frontier.deduped,
+        skippedRobots: pagesSkippedRobots,
+        skippedOther: Math.max(0, pagesSkipped - pagesSkippedRobots),
+        remaining: frontier.size,
+      });
       await emitProgress({
-        progressPercent: scanCrawlProgressPercent(pagesFetched, maxPages),
+        progressPercent:
+          frontier.discovered > 0
+            ? Math.min(96, Math.max(8, Math.round(liveCoverage.accounted_percent * 0.88)))
+            : scanCrawlProgressPercent(pagesFetched, maxPages),
         status: 'CRAWLING',
         pagesFetched,
         pagesFailed,
         pagesSkipped,
+        frontierRemaining: frontier.size,
+        urlsDiscovered: liveCoverage.discovered,
+        coveragePercent: liveCoverage.coverage_percent,
       });
 
       if (current.depth < maxDepth && !extracted.nofollow) {
@@ -801,12 +953,7 @@ export async function runExtractionForScan(input: {
           try {
             const next = canonicalizeUrl(new URL(link.href, fetched.finalUrl).toString());
             if (isInCrawlScope(input.startUrl, next)) {
-              const nextPath = new URL(next).pathname;
-              const urgent =
-                isProductDetailUrl(next) ||
-                isProductLikePathname(nextPath) ||
-                isCatalogLikePath(nextPath);
-              enqueueCrawlUrl(queue, next, current.depth + 1, urgent, productPagesFirst);
+              enqueueCrawlUrl(frontier, next, current.depth + 1);
             }
           } catch {
             // skip bad links
@@ -851,8 +998,32 @@ export async function runExtractionForScan(input: {
     scanAttemptId: input.scanAttemptId,
   });
 
+  const coverageReport = computeScanCoverage({
+    discovered: frontier.discovered,
+    scanned: pagesFetched - pagesUnchanged,
+    unchanged: pagesUnchanged,
+    failed: pagesFailed,
+    deduped: frontier.deduped,
+    skippedRobots: pagesSkippedRobots,
+    skippedOther: Math.max(0, pagesSkipped - pagesSkippedRobots),
+    remaining: frontier.size,
+  });
+  const differential = previousScan
+    ? (() => {
+        const diff = diffPageHashes(previousPageHashes, currentPageHashes);
+        return {
+          previous_scan_id: previousScan.id,
+          changed: diff.changed.length,
+          added: diff.added.length,
+          removed: diff.removed.length,
+          unchanged: diff.unchanged.length,
+          removed_sample: diff.removed.slice(0, 24),
+        };
+      })()
+    : null;
+
   const stopReason = inferCrawlStopReason({
-    queueLength: queue.length,
+    queueLength: frontier.size,
     pagesFetched,
     maxPages,
     deadlineMs: deadline,
@@ -875,6 +1046,11 @@ export async function runExtractionForScan(input: {
     jsRenderMode,
     scanEngine: scanEngineCoverageLabel(scanRenderEngine),
     stopReason,
+    coverageReport,
+    differential,
+    inventoryUrls,
+    pagesUnchanged,
+    frontierRemaining: frontier.size,
     catalog: catalogStats,
   };
 }

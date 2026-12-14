@@ -4781,5 +4781,11 @@
   "automation.runs.status.SUCCEEDED": "Succeeded",
   "automation.runs.status.FAILED": "Failed",
   "shell.notification.automation.rule": "Automation rule ran",
-  "shell.notificationBody.automation.rule": "An automation rule in your workspace was triggered."
+  "shell.notificationBody.automation.rule": "An automation rule in your workspace was triggered.",
+  "brand.coverage.siteCoverage": "Site coverage",
+  "brand.coverage.siteCoverageDetail": "{percent}% — {scanned} scanned of {discovered} discovered URLs ({unchanged} unchanged, {failed} failed, {robots} blocked by robots, {deduped} duplicates removed, {remaining} remaining).",
+  "brand.coverage.siteCoverageComplete": "The crawl finished the whole discovered frontier.",
+  "brand.coverage.siteCoverageIncomplete": "The crawl stopped before finishing the frontier — remaining URLs were not scanned.",
+  "brand.coverage.differential": "Changes since previous scan",
+  "brand.coverage.differentialDetail": "{added} new, {changed} changed, {removed} removed, {unchanged} unchanged pages."
 }

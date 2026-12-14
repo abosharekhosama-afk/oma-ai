@@ -59,7 +59,9 @@ export async function fetchPlatformCatalog(input: {
   }
   const origin = new URL(input.startUrl).origin;
   const maxBytes = envNumber('BRAND_PLATFORM_API_MAX_BYTES', 16_000_000);
-  const maxPages = envNumber('BRAND_PLATFORM_API_MAX_PAGES', 8);
+  // Paginate until the catalog is exhausted (empty page) or maxProducts is
+  // reached; the page ceiling is loop protection, not a catalog sample.
+  const maxPages = envNumber('BRAND_PLATFORM_API_MAX_PAGES', 200);
   let requests = 0;
   let detection = detectStorefrontPlatform(input.homeHtml);
 

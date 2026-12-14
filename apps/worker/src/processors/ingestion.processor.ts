@@ -278,6 +278,9 @@ export function startIngestionProcessor(
           pagesSkipped?: number;
           sitemapUrlsQueued?: number;
           sitemapDocumentsFetched?: number;
+          frontierRemaining?: number;
+          urlsDiscovered?: number;
+          coveragePercent?: number;
         }) => {
           const now = Date.now();
           const statusChange = patch.status !== undefined;
@@ -289,6 +292,15 @@ export function startIngestionProcessor(
           }
           if (patch.sitemapDocumentsFetched !== undefined) {
             liveCoverage.sitemap_documents_fetched = patch.sitemapDocumentsFetched;
+          }
+          if (patch.frontierRemaining !== undefined) {
+            liveCoverage.frontier_remaining = patch.frontierRemaining;
+          }
+          if (patch.urlsDiscovered !== undefined) {
+            liveCoverage.urls_discovered = patch.urlsDiscovered;
+          }
+          if (patch.coveragePercent !== undefined) {
+            liveCoverage.coverage_percent = patch.coveragePercent;
           }
           if (
             !statusChange &&
@@ -370,7 +382,7 @@ export function startIngestionProcessor(
           pages_fetched: counts.pagesFetched,
           pages_failed: counts.pagesFailed,
           pages_skipped: counts.pagesSkipped,
-          scan_max_pages: data.config?.max_pages ?? Number(process.env.BRAND_MAX_PAGES ?? 50),
+          scan_max_pages: data.config?.max_pages ?? null,
           pages_discovered: pagesDiscovered,
           products_discovered: productsDiscovered,
           services_discovered: servicesDiscovered,
@@ -401,6 +413,11 @@ export function startIngestionProcessor(
                 ? liveCoverage.sitemap_documents_fetched
                 : 0,
           failed_pages: counts.failedPageSamples ?? [],
+          coverage_report: counts.coverageReport ?? null,
+          differential: counts.differential ?? null,
+          inventory_urls: counts.inventoryUrls ?? 0,
+          pages_unchanged: counts.pagesUnchanged ?? 0,
+          frontier_remaining: counts.frontierRemaining ?? 0,
           required_missing: usable
             ? []
             : observations

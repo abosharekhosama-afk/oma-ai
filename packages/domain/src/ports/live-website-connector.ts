@@ -1,4 +1,5 @@
 import dns from 'node:dns/promises';
+import { gunzipSync } from 'node:zlib';
 import net from 'node:net';
 import { Agent, errors as undiciErrors, fetch as undiciFetch } from 'undici';
 import { decodeTextBytes } from '../brand/html-charset';
@@ -30,6 +31,9 @@ const XML_TYPES = new Set([
   'application/xhtml+xml',
   'application/rss+xml',
   'application/atom+xml',
+  // Gzipped sitemap files (sitemap.xml.gz) — decompressed after fetch.
+  'application/gzip',
+  'application/x-gzip',
 ]);
 
 export type LiveWebsiteConnectorOptions = {
@@ -489,7 +493,19 @@ export function createLiveWebsiteConnector(
           `Unexpected content type ${result.contentType ?? 'unknown'}`,
         );
       }
-      const body = init.method === 'HEAD' ? '' : decodeTextBytes(result.bytes, result.contentType);
+      let bytes = result.bytes;
+      if (bytes.length > 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+        // Gzipped file body (e.g. sitemap.xml.gz), not transport encoding.
+        try {
+          bytes = gunzipSync(bytes, { maxOutputLength: init.maxBytes });
+        } catch {
+          throw new LiveWebsiteFetchError(
+            'WEBSITE_GZIP_INVALID',
+            'Gzipped body failed to decompress',
+          );
+        }
+      }
+      const body = init.method === 'HEAD' ? '' : decodeTextBytes(bytes, result.contentType);
       return {
         url: inputUrl,
         finalUrl: parsed.url.toString(),

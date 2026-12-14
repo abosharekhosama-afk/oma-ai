@@ -22,3 +22,17 @@ describe('sitemap-parser', () => {
     expect(parsed.sitemaps).toEqual(['https://example.test/site.xml?a=1&b=2']);
   });
 });
+
+describe('sitemap-parser lastmod', () => {
+  it('captures lastmod per entry for differential rescans', () => {
+    const parsed = parseSitemapXml(`
+<urlset>
+  <url><loc>https://example.test/a</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://example.test/b</loc></url>
+</urlset>`);
+    expect(parsed.entries).toEqual([
+      { url: 'https://example.test/a', lastmod: '2026-12-01' },
+      { url: 'https://example.test/b' },
+    ]);
+  });
+});

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import type { Browser, Route } from 'playwright';
-import { classifyJsRenderError } from '@oma/domain';
+import { classifyJsRenderError, contentHasSettled, type SettleSample } from '@oma/domain';
 import { RenderedPageFetchError } from './rendered-page-fetch.errors';
 
 export { RenderedPageFetchError } from './rendered-page-fetch.errors';
@@ -147,9 +147,36 @@ export async function fetchRenderedPageHtml(url: string): Promise<string> {
         // Grid selectors vary by site; settle delay still applies.
       }
     }
-    const settleMs = Number(process.env.BRAND_SCANNER_JS_SETTLE_MS ?? 1_500);
-    if (settleMs > 0) {
-      await page.waitForTimeout(Math.min(settleMs, Math.max(400, Math.floor(timeoutMs / 6))));
+    // Adaptive settle: sample content size until it stops changing (light
+    // pages exit in ~one sample window, heavy SPAs get their full budget).
+    // BRAND_SCANNER_JS_SETTLE_MS is now the maximum settle wait, not a fixed sleep.
+    const maxSettleMs = Number(process.env.BRAND_SCANNER_JS_SETTLE_MS ?? 4_000);
+    if (maxSettleMs > 0) {
+      const settleDeadline =
+        Date.now() + Math.min(maxSettleMs, Math.max(800, Math.floor(timeoutMs / 3)));
+      const samples: SettleSample[] = [];
+      while (Date.now() < settleDeadline) {
+        const sample = await page
+          .evaluate(() => {
+            const doc = (
+              globalThis as {
+                document?: {
+                  documentElement?: { outerHTML: string };
+                  body?: { innerText?: string };
+                };
+              }
+            ).document;
+            return {
+              contentLength: doc?.documentElement?.outerHTML.length ?? 0,
+              textLength: doc?.body?.innerText?.length ?? 0,
+            };
+          })
+          .catch(() => null);
+        if (!sample) break;
+        samples.push({ atMs: Date.now(), ...sample });
+        if (contentHasSettled(samples)) break;
+        await page.waitForTimeout(400);
+      }
     }
 
     const html = await page.content();
