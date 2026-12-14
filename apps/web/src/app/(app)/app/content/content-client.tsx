@@ -243,6 +243,7 @@ import {
   FALLBACK_SCHEDULE_TZ,
   formatCommentTime,
   monthCursorFromKey,
+  moveInstantToDayPreservingWallTime,
   todayKey,
   wallTimeToIso,
 } from '../../../../lib/calendar-today';
@@ -2448,6 +2449,25 @@ export default function ContentPage() {
   );
   const selectedClientVisible =
     selected == null ? true : (selected as ContentRowExtra).clientVisible !== false;
+  // Publish-now is disabled up front (with the reason) when no connected
+  // account can receive the post, instead of failing after the click (OMA-002).
+  const publishAccountBlocker =
+    selected == null
+      ? null
+      : (((selected as ContentRowExtra).scheduleReadiness?.blockers ?? []).find((b) =>
+          ['NO_CONNECTED_ACCOUNT', 'ACCOUNT_NOT_CONNECTED', 'CHANNEL_NOT_CONNECTED'].includes(
+            b.code,
+          ),
+        ) ?? null);
+  const publishBlockedTitle = publishAccountBlocker
+    ? t(
+        publishAccountBlocker.code === 'NO_CONNECTED_ACCOUNT'
+          ? 'approvalFlow.check.no_account'
+          : publishAccountBlocker.code === 'ACCOUNT_NOT_CONNECTED'
+            ? 'approvalFlow.check.account_disconnected'
+            : 'approvalFlow.check.channel_not_connected',
+      )
+    : null;
   const clientVisibilityMenuLabel = selectedClientVisible
     ? t('content.hide_from_clients')
     : t('content.show_to_clients');
@@ -2635,12 +2655,21 @@ export default function ContentPage() {
     const when = item.scheduledAt || item.plannedAt;
     if (!when) return t('preview.no_date');
     const d = new Date(String(when));
+    // Same brand timezone as the schedule views (not the browser's), with the
+    // zone named so the time cannot be misread (OMA-008).
+    const tz = brandScheduleTimezone(
+      item.brandId,
+      brandRowsForTz,
+      (item as ContentRow & { timezone?: string }).timezone,
+    );
     return new Intl.DateTimeFormat(isAr ? 'ar' : 'en', {
       weekday: 'long',
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
+      timeZone: tz,
+      timeZoneName: 'short',
     }).format(d);
   }
 
@@ -3099,7 +3128,9 @@ export default function ContentPage() {
       brandRowsForTz,
       (row as ContentRow & { timezone?: string }).timezone,
     );
-    const when = wallTimeToIso(dayKey, tz);
+    // Dragging changes the day only: keep the post's wall-clock time in the
+    // brand timezone instead of resetting it to the 10:00 default (OMA-008).
+    const when = moveInstantToDayPreservingWallTime(row.scheduledAt || row.plannedAt, dayKey, tz);
     if (!when) {
       toast.push(t('content.scheduling_unavailable'), 'danger');
       return;
@@ -5327,7 +5358,13 @@ export default function ContentPage() {
                       </button>
                       <button
                         type="button"
-                        title={t('content.publish_post_now') || (isAr ? 'نشر الآن' : 'Publish now')}
+                        disabled={Boolean(publishAccountBlocker)}
+                        data-testid="publish-now-rail"
+                        title={
+                          publishBlockedTitle ??
+                          t('content.publish_post_now') ??
+                          (isAr ? 'نشر الآن' : 'Publish now')
+                        }
                         onClick={() => {
                           if (!selectedId) return;
                           void publishContentNow(selectedId)
@@ -5688,6 +5725,9 @@ export default function ContentPage() {
                         <button
                           type="button"
                           role="menuitem"
+                          disabled={Boolean(publishAccountBlocker)}
+                          data-testid="publish-now-menu"
+                          title={publishBlockedTitle ?? undefined}
                           onClick={() => {
                             if (!selectedId) return;
                             void publishContentNow(selectedId)

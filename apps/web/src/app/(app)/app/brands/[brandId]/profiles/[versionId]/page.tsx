@@ -190,15 +190,26 @@ export default function ProfileEditorPage() {
     reason?: string;
   }) {
     if (!profile) return;
-    await apiMutate(`/api/v1/brands/${brandId}/profiles/${versionId}/approve`, {
-      method: 'POST',
-      body: JSON.stringify({
-        row_version: profile.row_version,
-        ...payload,
-      }),
-    });
-    router.refresh();
-    await loadProfile();
+    setBusy(true);
+    setActionError(null);
+    try {
+      await apiMutate(`/api/v1/brands/${brandId}/profiles/${versionId}/approve`, {
+        method: 'POST',
+        body: JSON.stringify({
+          row_version: profile.row_version,
+          ...payload,
+        }),
+      });
+      router.refresh();
+      await loadProfile();
+    } catch (err) {
+      // Surface the exact blocking reason instead of failing silently (OMA-003),
+      // and reload so the checklist reflects the server's current state.
+      setActionError(getApiError(err).message);
+      await loadProfile().catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleAnalyze() {
@@ -221,11 +232,20 @@ export default function ProfileEditorPage() {
 
   async function handleRejectVersion(reason?: string) {
     if (!profile) return;
-    await apiMutate(`/api/v1/brands/${brandId}/profiles/${versionId}/reject`, {
-      method: 'POST',
-      body: JSON.stringify({ row_version: profile.row_version, reason }),
-    });
-    await loadProfile();
+    setBusy(true);
+    setActionError(null);
+    try {
+      await apiMutate(`/api/v1/brands/${brandId}/profiles/${versionId}/reject`, {
+        method: 'POST',
+        body: JSON.stringify({ row_version: profile.row_version, reason }),
+      });
+      await loadProfile();
+    } catch (err) {
+      setActionError(getApiError(err).message);
+      await loadProfile().catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (denied) return <PermissionDenied message={t('errors.permission')} />;

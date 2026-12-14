@@ -30,3 +30,8 @@ export function discoveryTierForField(fieldKey: string): DiscoveryTier {
 export function isRequiredForApproval(fieldKey: string): boolean {
   return discoveryTierForField(fieldKey) === 'REQUIRED_FOR_APPROVAL';
 }
+
+/** Every field that must be present before a profile can be approved. */
+export const REQUIRED_APPROVAL_FIELDS: readonly string[] = Object.keys(FIELD_TIER_MAP).filter(
+  (fieldKey) => isRequiredForApproval(fieldKey),
+);

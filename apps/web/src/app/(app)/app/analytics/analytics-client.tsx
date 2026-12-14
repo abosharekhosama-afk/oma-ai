@@ -9,6 +9,7 @@ import {
   HookPerformanceSection,
 } from '../../../../components/analytics/hook-performance-section';
 import { SocialMetricsSection } from '../../../../components/analytics/social-metrics-section';
+import { SectionErrorBoundary } from '../../../../components/analytics/section-error-boundary';
 import { ErrorState, errorKindOf, type ErrorKind } from '../../../../components/ui/error-state';
 import {
   getActiveBrandId,
@@ -79,13 +80,16 @@ export default function AnalyticsPage() {
     setError(null);
     try {
       const params = { period, from, to, brandId };
-      const [overview, workData] = await Promise.all([
+      // Decoupled (OMA-001): a failing work-analytics call must not blank
+      // the content overview, and vice versa.
+      const [overviewRes, workRes] = await Promise.allSettled([
         getContentOverview({ ...params, channels, granularity }),
         getWorkAnalytics(params),
       ]);
       if (id !== reqId.current) return;
-      setData(overview);
-      setWork(workData);
+      if (overviewRes.status === 'rejected') throw overviewRes.reason;
+      setData(overviewRes.value);
+      setWork(workRes.status === 'fulfilled' ? workRes.value : null);
     } catch (err) {
       if (id !== reqId.current) return;
       // Stale brand id from another workspace → fall back to all brands.
@@ -470,11 +474,13 @@ export default function AnalyticsPage() {
                 </table>
               </section>
 
-              <SocialMetricsSection
-                social={data.social}
-                rtl={rtl}
-                bucketLabel={(b) => dayFmt.format(new Date(`${b}T00:00:00Z`))}
-              />
+              <SectionErrorBoundary>
+                <SocialMetricsSection
+                  social={data.social}
+                  rtl={rtl}
+                  bucketLabel={(b) => dayFmt.format(new Date(`${b}T00:00:00Z`))}
+                />
+              </SectionErrorBoundary>
 
               <section
                 className="oma-pa-card oma-pa-social"
@@ -594,13 +600,23 @@ export default function AnalyticsPage() {
                 />
               </section>
 
-              <ContentPerformanceSection brandId={brandId} />
+              <SectionErrorBoundary>
+                <ContentPerformanceSection brandId={brandId} />
+              </SectionErrorBoundary>
 
-              <HookPerformanceSection brandId={brandId} />
+              <SectionErrorBoundary>
+                <HookPerformanceSection brandId={brandId} />
+              </SectionErrorBoundary>
 
-              <AbTestsList brandId={brandId} />
+              <SectionErrorBoundary>
+                <AbTestsList brandId={brandId} />
+              </SectionErrorBoundary>
 
-              {work ? <WorkflowCard work={work} locale={locale} nf={nf} t={t} /> : null}
+              {work ? (
+                <SectionErrorBoundary>
+                  <WorkflowCard work={work} locale={locale} nf={nf} t={t} />
+                </SectionErrorBoundary>
+              ) : null}
             </div>
           )}
         </main>

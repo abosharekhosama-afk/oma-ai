@@ -79,7 +79,8 @@ export function analyticsQuery(p: AnalyticsParams): string {
 }
 
 export async function getWorkAnalytics(p: AnalyticsParams): Promise<WorkAnalytics> {
-  return (await api<{ data: WorkAnalytics }>(`/api/v1/analytics?${analyticsQuery(p)}`)).data;
+  const raw = (await api<{ data: unknown }>(`/api/v1/analytics?${analyticsQuery(p)}`)).data;
+  return normalizeWorkAnalytics(raw);
 }
 
 /** "3.5h" / "2.1d" for approval durations. */
@@ -217,8 +218,149 @@ export function overviewQuery(p: OverviewParams): string {
 }
 
 export async function getContentOverview(p: OverviewParams): Promise<ContentOverview> {
-  return (await api<{ data: ContentOverview }>(`/api/v1/analytics/content?${overviewQuery(p)}`))
-    .data;
+  const raw = (await api<{ data: unknown }>(`/api/v1/analytics/content?${overviewQuery(p)}`)).data;
+  return normalizeContentOverview(raw);
+}
+
+/* ── Payload normalization (OMA-001) ─────────────────────────────────────
+ * Web and API deploy separately, so a newer web bundle can meet an older
+ * API shape (e.g. the placeholder `social` object without kpis/series).
+ * Coerce partial payloads to honest empty shapes at this boundary instead
+ * of letting render dereference undefined and crash the whole page. */
+
+type Raw = Record<string, unknown>;
+const asRaw = (v: unknown): Raw => (v && typeof v === 'object' ? (v as Raw) : {});
+const asArray = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+const asNumber = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const asNullableNumber = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? v : null;
+
+const SOCIAL_KPI_KEYS = [
+  'reach',
+  'impressions',
+  'engagements',
+  'engagement_rate',
+  'views',
+  'followers',
+  'follower_growth',
+  'profile_views',
+] as const;
+
+export function normalizeSocialOverview(raw: unknown): SocialOverview {
+  const social = asRaw(raw);
+  const rawKpis = asRaw(social.kpis);
+  const kpis = Object.fromEntries(
+    SOCIAL_KPI_KEYS.map((key) => {
+      const kpi = asRaw(rawKpis[key]);
+      return [
+        key,
+        {
+          value: asNullableNumber(kpi.value),
+          previous: asNullableNumber(kpi.previous),
+          delta: asNullableNumber(kpi.delta),
+        },
+      ];
+    }),
+  ) as SocialOverview['kpis'];
+  return {
+    connected: social.connected === true,
+    connected_accounts: asNumber(social.connected_accounts),
+    source: 'measured',
+    unavailable: asArray<string>(social.unavailable),
+    posts_measured: asNumber(social.posts_measured),
+    kpis,
+    series: asArray<SocialOverview['series'][number]>(social.series),
+    by_network: asArray<SocialOverview['by_network'][number]>(social.by_network),
+  };
+}
+
+export function normalizeContentOverview(raw: unknown): ContentOverview {
+  const data = asRaw(raw);
+  const range = asRaw(data.range);
+  if (!data.kpis || typeof range.from !== 'string' || typeof range.to !== 'string') {
+    // Core shape missing entirely: surface the fetch error state with retry
+    // rather than rendering a fabricated overview.
+    throw new Error('Malformed analytics response');
+  }
+  const rawKpis = asRaw(data.kpis);
+  const kpis = Object.fromEntries(
+    OVERVIEW_METRICS.map((metric) => {
+      const kpi = asRaw(rawKpis[metric]);
+      return [
+        metric,
+        {
+          value: asNumber(kpi.value),
+          previous: asNumber(kpi.previous),
+          delta: asNullableNumber(kpi.delta),
+        },
+      ];
+    }),
+  ) as ContentOverview['kpis'];
+  const top = asRaw(data.top_content);
+  const content = asRaw(data.content);
+  const filters = asRaw(data.filters);
+  return {
+    ...(data as ContentOverview),
+    kpis,
+    series: asArray(data.series),
+    channels: asArray(data.channels),
+    top_content: {
+      comments: asArray(top.comments),
+      approvals: asArray(top.approvals),
+    },
+    content: {
+      rows: asArray(content.rows),
+      total_rows: asNumber(content.total_rows),
+      totals: {
+        comments: asNumber(asRaw(content.totals).comments),
+        approvals: asNumber(asRaw(content.totals).approvals),
+        changes_requested: asNumber(asRaw(content.totals).changes_requested),
+      },
+    },
+    social: normalizeSocialOverview(data.social),
+    filters: {
+      brand_id: typeof filters.brand_id === 'string' ? filters.brand_id : null,
+      channels: asArray(filters.channels),
+      brands: asArray(filters.brands),
+      available_channels: asArray(filters.available_channels),
+    },
+  };
+}
+
+const emptyApprovalStats = (): ApprovalStats => ({
+  submitted: 0,
+  approved: 0,
+  rejected: 0,
+  changes_requested: 0,
+  avg_hours_to_approval: null,
+  avg_revision_rounds: null,
+  rejection_rate: null,
+});
+
+export function normalizeWorkAnalytics(raw: unknown): WorkAnalytics {
+  const data = asRaw(raw);
+  if (!data.range || !data.content) throw new Error('Malformed analytics response');
+  const approvals = asRaw(data.approvals);
+  const onTime = asRaw(data.on_time);
+  return {
+    ...(data as WorkAnalytics),
+    approvals: {
+      content: { ...emptyApprovalStats(), ...asRaw(approvals.content) },
+      deliverables: { ...emptyApprovalStats(), ...asRaw(approvals.deliverables) },
+    },
+    on_time: {
+      overdue_posts: asNumber(onTime.overdue_posts),
+      overdue_tasks: asNumber(onTime.overdue_tasks),
+      tasks_completed_with_due: asNumber(onTime.tasks_completed_with_due),
+      tasks_on_time: asNumber(onTime.tasks_on_time),
+      task_on_time_rate: asNullableNumber(onTime.task_on_time_rate),
+      posts_due: asNumber(onTime.posts_due),
+      posts_approved_on_time: asNumber(onTime.posts_approved_on_time),
+      post_on_time_rate: asNullableNumber(onTime.post_on_time_rate),
+    },
+    team: asArray(data.team),
+    social: { connected: asRaw(data.social).connected === true },
+  };
 }
 
 export function numberFormat(locale: string, opts?: Intl.NumberFormatOptions) {

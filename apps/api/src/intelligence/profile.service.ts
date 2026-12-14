@@ -7,9 +7,9 @@ import {
   catalogOfferingsFromProfileSections,
   computeBrandIdentityCompleteness,
   discoveryTierForField,
+  buildApprovalEligibilityInput,
   evaluateApprovalEligibility,
   reconcileIdentitySectionsFromInsights,
-  isRequiredForApproval,
   mergeCatalogFieldValues,
   newId,
   parseCatalogFieldValue,
@@ -35,30 +35,18 @@ export class ProfileService {
           where: tenantWhere(tenantId, { id: version.scanAttemptId }),
         })
       : null;
-    const requiredMissing: string[] = [];
-    for (const insight of insights) {
-      if (isRequiredForApproval(insight.fieldKey) && insight.reviewStatus === 'REJECTED') {
-        requiredMissing.push(insight.fieldKey);
-      }
-    }
-    const eligibility = evaluateApprovalEligibility({
-      profileStatus: version.status,
-      scanStatus: (scan?.status ?? 'FAILED') as never,
-      requiredFieldsPresent: insights
-        .filter((i) => isRequiredForApproval(i.fieldKey) && i.reviewStatus !== 'REJECTED')
-        .map((i) => i.fieldKey),
-      requiredFieldsMissing: requiredMissing,
-      claimsWithoutEvidence: insights
-        .filter((i) => isRequiredForApproval(i.fieldKey) && !i.evidenceId)
-        .map((i) => i.fieldKey),
-      unresolvedAiInferred: insights
-        .filter((i) => i.infoState === 'AI_INFERRED' && i.reviewStatus === 'PENDING')
-        .map((i) => i.fieldKey),
-      // Client confirmation gates are enforced in the UI and on approve POST only.
-      acknowledgeIncomplete: scan?.status !== 'PARTIAL',
-      confirmSummary: true,
-      isPartialScan: scan?.status === 'PARTIAL',
-    });
+    // Shared per-field builder with the approve POST (OMA-003): GET and POST
+    // must never disagree about what blocks approval.
+    const eligibility = evaluateApprovalEligibility(
+      buildApprovalEligibilityInput({
+        profileStatus: version.status,
+        scanStatus: (scan?.status ?? 'FAILED') as never,
+        insights,
+        // Client confirmation gates are enforced in the UI and on approve POST only.
+        acknowledgeIncomplete: scan?.status !== 'PARTIAL',
+        confirmSummary: true,
+      }),
+    );
     const reviewDecisions = await getPrisma().reviewDecision.findMany({
       where: tenantWhere(tenantId, { profileVersionId: versionId }),
       orderBy: { createdAt: 'desc' },
@@ -104,6 +92,10 @@ export class ProfileService {
         eligibility: {
           approvable: eligibility.approvable,
           blocking_reasons: eligibility.blockingReasons,
+          blocking_details: eligibility.blockingDetails.map((d) => ({
+            code: d.code,
+            field_keys: d.fieldKeys,
+          })),
         },
         review_history: [
           ...reviewDecisions.map((d) => ({

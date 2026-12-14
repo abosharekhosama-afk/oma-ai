@@ -2639,16 +2639,19 @@ export class ContentService {
     }
     const policy = await this.policyForBrand(tenantId, current.brandId);
     assertCanPublish(workflowSource(current), policy);
+    // Publish-now is scheduling for "now": the same readiness gate applies
+    // (DEC-023) and runs first, so a post with no connected account reports
+    // NO_CONNECTED_ACCOUNT (the actionable reason, same as scheduling)
+    // instead of a generic validation error (OMA-002).
+    assertScheduleReady(await this.readinessFor(current, policy), policy);
     if (!current.publishTargets.length && !current.socialPageId) {
       throw new DomainError(
         'VALIDATION_FAILED',
         'Select at least one channel before publishing',
         400,
-        'errors.validation_failed',
+        'errors.publish_no_channel',
       );
     }
-    // Publish-now is scheduling for "now": the same readiness gate applies (DEC-023).
-    assertScheduleReady(await this.readinessFor(current, policy), policy);
     const now = new Date();
     await assertAbNotSimultaneous(tenantId, current, now);
     const tz = current.timezone || (await brandTimezone(tenantId, current.brandId));

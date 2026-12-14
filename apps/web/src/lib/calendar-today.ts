@@ -1,6 +1,10 @@
-import { FALLBACK_SCHEDULE_TZ, wallTimeToIso } from '@oma/domain/browser';
+import {
+  FALLBACK_SCHEDULE_TZ,
+  moveInstantToDayPreservingWallTime,
+  wallTimeToIso,
+} from '@oma/domain/browser';
 
-export { wallTimeToIso, FALLBACK_SCHEDULE_TZ };
+export { wallTimeToIso, moveInstantToDayPreservingWallTime, FALLBACK_SCHEDULE_TZ };
 
 /** Production calendar day keys use the brand timezone, not UTC midnight. */
 export function todayKey(timeZone: string = FALLBACK_SCHEDULE_TZ): string {

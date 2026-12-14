@@ -13,6 +13,7 @@ import {
   type ApiContent,
   type ContentRowExtra,
 } from '../../lib/content-api';
+import { openSettings } from '../../lib/settings-dialog';
 import { useLocale, useT } from '../../lib/use-locale';
 import { useToast } from '../ui/toast';
 
@@ -280,6 +281,15 @@ export function ApprovalWorkflowPanel({
               </li>
             ))}
           </ul>
+          {[...codes].some((c) => ACCOUNT_BLOCKERS.has(c)) ? (
+            <Button
+              size="small"
+              data-testid="schedule-connect-account"
+              onClick={() => openSettings('integrations')}
+            >
+              {t('approvalFlow.connect_account')}
+            </Button>
+          ) : null}
           {row.ai?.review_required ? (
             <Button
               size="small"
