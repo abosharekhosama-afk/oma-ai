@@ -17,6 +17,7 @@ import { useLocale, useT } from '../../lib/use-locale';
 import { useToast } from '../ui/toast';
 import { BarChartOutlined, ClockCircleOutlined, ReloadOutlined } from '../ui/lucide-icons';
 import { NetworkIcon } from './network-icon';
+import { AbResultBlock } from './ab-result-block';
 
 type Scope = 'all' | string;
 
@@ -645,6 +646,8 @@ export function PostAnalyticsPanel({
           </div>
         ) : null}
       </section>
+
+      <AbResultBlock contentId={contentId} />
 
       <Link href="/app/analytics" className="oma-post-analytics__link oma-post-analytics__all">
         {t('content.analytics.view_all')}

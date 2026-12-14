@@ -57,3 +57,17 @@ export {
   type StrategyDisplayStatus,
 } from './strategy/current-pointer';
 export { localizeSeoGapTopic } from './seo/gap-topic-label';
+export {
+  CTA_LABELS,
+  CTA_TYPES,
+  HOOK_LABELS,
+  HOOK_TYPES,
+  type CtaType,
+  type HookType,
+} from './content/hook-cta';
+export {
+  BRAND_AI_WARN_PCT,
+  DEFAULT_BRAND_WEEKLY_AI_CALLS,
+  MAX_BRAND_WEEKLY_AI_CALLS,
+  MIN_BRAND_WEEKLY_AI_CALLS,
+} from './ai/brand-budget';

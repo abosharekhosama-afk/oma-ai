@@ -145,3 +145,34 @@ describe('orderFormatsByEvidence (weekly plan)', () => {
     expect(orderFormatsByEvidence(['A', 'B'], null)).toEqual(['A', 'B']);
   });
 });
+
+describe('evidence pack hook / CTA winners', () => {
+  const hooks = {
+    overall: {
+      hook: { type: 'QUESTION', avg_score: 128, posts: 5, ab_wins: 1 },
+      cta: { type: 'DM', avg_score: 118, posts: 4, ab_wins: 0 },
+    },
+    platforms: [
+      {
+        platform: 'instagram',
+        hook: { type: 'QUESTION', avg_score: 130, posts: 4, ab_wins: 1 },
+        cta: null,
+      },
+    ],
+  };
+
+  it('carries the winners into the pack and its prompt text', () => {
+    const pack = buildStrategyEvidencePack({ now, windowDays: 60, scored, hooks })!;
+    expect(pack.hooks?.overall.hook?.type).toBe('QUESTION');
+    const text = evidencePackText(pack)!;
+    expect(text).toMatch(/question/i);
+    expect(text.length).toBeLessThanOrEqual(EVIDENCE_PACK_MAX_CHARS);
+  });
+
+  it('leaves the pack unchanged without hook data', () => {
+    const plain = buildStrategyEvidencePack({ now, windowDays: 60, scored })!;
+    const withNull = buildStrategyEvidencePack({ now, windowDays: 60, scored, hooks: null })!;
+    expect(evidencePackText(withNull)).toEqual(evidencePackText(plain));
+    expect(plain.hooks).toBeUndefined();
+  });
+});

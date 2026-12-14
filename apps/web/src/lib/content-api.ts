@@ -163,6 +163,11 @@ export type ContentRowExtra = ContentRow & {
   externalPostUrl?: string | null;
   timezone?: string;
   syncGroupId?: string | null;
+  /** A/B caption test this post belongs to (variantLabel A or B). */
+  variantGroupId?: string | null;
+  variantLabel?: string | null;
+  hookType?: string | null;
+  ctaType?: string | null;
   preferredAudience?: string | null;
   /** DEC-029 4.4: strategy context of plan posts. */
   strategyVersionId?: string | null;
@@ -223,6 +228,10 @@ export function toContentRow(c: ApiContent): ContentRowExtra {
     externalPostUrl: c.publishing?.external_post_url ?? null,
     timezone: c.timezone,
     syncGroupId: (c as { sync_group_id?: string | null }).sync_group_id ?? null,
+    variantGroupId: (c as { variant_group_id?: string | null }).variant_group_id ?? null,
+    variantLabel: (c as { variant_label?: string | null }).variant_label ?? null,
+    hookType: (c as { hook_type?: string | null }).hook_type ?? null,
+    ctaType: (c as { cta_type?: string | null }).cta_type ?? null,
     preferredAudience: (c as { preferred_audience?: string | null }).preferred_audience ?? null,
     strategyVersionId: (c as { strategy_version_id?: string | null }).strategy_version_id ?? null,
     pillarKey: (c as { pillar_key?: string | null }).pillar_key ?? null,

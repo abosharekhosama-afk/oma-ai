@@ -28,6 +28,16 @@ export {
 } from './strategy-propose';
 export { buildStrategyPlanPrompt } from './strategy-plan';
 export {
+  HOOK_CLASSIFY_BATCH_MAX,
+  POSTS_CLOSE,
+  POSTS_OPEN,
+  buildHookClassifyPrompt,
+  hookClassifySchema,
+  parseHookClassify,
+  type HookClassifyItem,
+  type HookClassifyResult,
+} from './hook-classify';
+export {
   MENTIONS_CLOSE,
   MENTIONS_OPEN,
   SENTIMENT_BATCH_MAX,

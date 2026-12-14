@@ -2,6 +2,8 @@ import {
   ANGLE_CLOSE,
   ANGLE_OPEN,
   TOP_EXAMPLES_CLOSE,
+  HOOK_CLOSE,
+  HOOK_OPEN,
   TOP_EXAMPLES_OPEN,
   AI_PROPOSAL_BANNER,
   POST_GENERATION_PROMPT_ID,
@@ -153,10 +155,13 @@ export function buildPostGenerationPrompt(input: {
   topExamples?: string | null;
   /** Content phase: weekly-pick reason + listening question text (null/empty → omitted). */
   contentAngle?: string | null;
+  /** Content phase 3: winning hook/CTA (or an A/B hook plan); null/empty → omitted. */
+  hookGuidance?: string | null;
 }): PromptSpec & { estimatedTokens: number } {
   const variantCount = clampPostVariantCount(input.variantCount);
   const examplesText = input.topExamples?.trim() || null;
   const angleText = input.contentAngle?.trim() || null;
+  const hookText = input.hookGuidance?.trim() || null;
   const strategyText = strategyContextText(input.strategy);
   const productRefOffered =
     input.brand.usedApprovedProfile &&
@@ -205,6 +210,9 @@ export function buildPostGenerationPrompt(input: {
     angleText
       ? 'CONTENT ANGLE: the angle block explains why this product is featured now and what the audience is asking. Let the pick reason shape the angle (e.g. trending, best seller, proven performer) without inventing facts, and when an audience question is given, answer it directly and early (within the product data you have). The recommended format is a hint only; the slot format is fixed.'
       : '',
+    hookText
+      ? 'HOOK GUIDANCE: the hook block is a preference learned from measured post performance (or an A/B test plan). Follow it for the opening line and the closing call to action when it fits the channel; never invent facts to satisfy it.'
+      : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -225,6 +233,7 @@ export function buildPostGenerationPrompt(input: {
     productText ? PRODUCT_DATA_OPEN + '\n' + productText + '\n' + PRODUCT_DATA_CLOSE : '',
     angleText ? ANGLE_OPEN + '\n' + angleText + '\n' + ANGLE_CLOSE : '',
     examplesText ? TOP_EXAMPLES_OPEN + '\n' + examplesText + '\n' + TOP_EXAMPLES_CLOSE : '',
+    hookText ? HOOK_OPEN + '\n' + hookText + '\n' + HOOK_CLOSE : '',
     USER_INPUT_OPEN,
     'title=' + (input.title ?? ''),
     'caption=' + (input.caption ?? ''),

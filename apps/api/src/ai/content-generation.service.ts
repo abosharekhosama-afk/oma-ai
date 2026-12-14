@@ -85,6 +85,8 @@ async function runGroundedContent(input: {
   correlationId?: string;
   caption?: string;
   metadata: Record<string, unknown>;
+  brandId?: string;
+  fresh?: boolean;
 }) {
   const contract = buildContractFor(input.kind, input.ctx);
   const run = await runStructuredGeneration<ContentGenerationV2>({
@@ -96,6 +98,8 @@ async function runGroundedContent(input: {
     sourceVersion: input.ctx.brand.profileVersionId ?? 'none',
     idempotencyKey: input.idempotencyKey,
     correlationId: input.correlationId,
+    brandId: input.brandId,
+    fresh: input.fresh,
     prompt: input.prompt,
     schema: contract.jsonSchema(),
     contractId: contract.contractId,
@@ -140,6 +144,10 @@ export async function generateBrandContent(input: {
   contentType?: string;
   idempotencyKey?: string;
   correlationId?: string;
+  /** Skip the short-lived result cache (the "regenerate" button). */
+  fresh?: boolean;
+  /** Overrides the measured hook guidance (A/B tests pin one hook per variant). */
+  hookGuidance?: string | null;
 }) {
   const baseBrand = await loadBrandContext(input.tenantId, input.brandId);
   const language = detectLanguage(input.language ?? baseBrand.languages[0]);
@@ -193,11 +201,15 @@ export async function generateBrandContent(input: {
     tone: input.tone,
     length: input.length,
     variantCount: input.variantCount,
+    hookGuidance:
+      input.hookGuidance !== undefined ? input.hookGuidance : generationContext.hookGuidance,
   });
 
   const { run, moderated } = await runGroundedContent({
     tenantId: input.tenantId,
     actorUserId: input.actorUserId,
+    brandId: input.brandId,
+    fresh: input.fresh,
     kind,
     ctx: {
       brand,
@@ -240,6 +252,8 @@ export async function generateBrandContent(input: {
     kind,
     run_id: run.runId,
     replayed: run.replayed,
+    cached: run.cached ?? false,
+    brand_budget: run.brandBudget ?? null,
     model: run.model,
     prompt_id: prompt.promptId,
     prompt_version: prompt.promptVersion,

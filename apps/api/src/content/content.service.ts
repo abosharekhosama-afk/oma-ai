@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { getPrisma, Prisma, tenantWhere } from '@oma/db';
+import { getPrisma, Prisma, tagContentItem, tenantWhere } from '@oma/db';
 import { billingService } from '../billing/billing.service';
 import { brandTimezone } from '../brand/brand.service';
 import { parseTimezone } from '../brand/brand-input';
 import {
   DomainError,
+  abScheduleConflict,
   newId,
   isValidIanaTimezone,
   parseScheduleInstant,
@@ -189,6 +190,73 @@ function localePair(input: LocaleInput | undefined, fallback = ''): { en: string
   return { en, ar };
 }
 
+/**
+ * A/B caption variants must not go to the same account at (nearly) the same time: refuse to
+ * schedule / publish a variant within 24h of its sibling on a shared account.
+ */
+async function assertAbNotSimultaneous(
+  tenantId: string,
+  current: {
+    id: string;
+    channel: string;
+    variantGroupId: string | null;
+    publishTargets?: Array<{ socialPageId: string }>;
+    socialPageId?: string | null;
+  },
+  at: Date,
+) {
+  if (!current.variantGroupId) return;
+  const siblings = await getPrisma().contentItem.findMany({
+    where: {
+      tenantId,
+      variantGroupId: current.variantGroupId,
+      id: { not: current.id },
+      archivedAt: null,
+    },
+    select: {
+      id: true,
+      channel: true,
+      scheduledAt: true,
+      publishedAt: true,
+      scheduleState: true,
+      socialPageId: true,
+      publishTargets: { select: { socialPageId: true } },
+    },
+  });
+  const pagesOf = (r: {
+    socialPageId?: string | null;
+    publishTargets?: Array<{ socialPageId: string }>;
+  }) => [
+    ...new Set([
+      ...(r.publishTargets ?? []).map((t) => t.socialPageId),
+      ...(r.socialPageId && !r.publishTargets?.length ? [r.socialPageId] : []),
+    ]),
+  ];
+  const members = siblings
+    .filter((s) => s.publishedAt || s.scheduleState === 'SCHEDULED')
+    .map((s) => ({
+      id: s.id,
+      channel: s.channel,
+      socialPageIds: pagesOf(s),
+      at: s.publishedAt ?? s.scheduledAt,
+    }));
+  const verdict = abScheduleConflict(members, {
+    id: current.id,
+    channel: current.channel,
+    socialPageIds: pagesOf(current),
+    at,
+  });
+  if (verdict.conflict) {
+    throw new DomainError(
+      'SCHEDULE_BLOCKED',
+      'This post is half of an A/B test: its other variant goes to the same account within 24 hours. Schedule them at least a day apart (a week apart is recommended) or on different platforms.',
+      409,
+      'errors.ab_variants_simultaneous',
+      [{ code: 'AB_VARIANTS_SAME_ACCOUNT', sibling_content_id: verdict.withId ?? null }],
+    );
+  }
+}
+
 function mapContent(
   row: {
     id: string;
@@ -212,6 +280,10 @@ function mapContent(
     approverApproved: number;
     previewAssetUrl: string | null;
     previewAssetId?: string | null;
+    hookType?: string | null;
+    ctaType?: string | null;
+    variantGroupId?: string | null;
+    variantLabel?: string | null;
     mediaAssetIds?: string[];
     labels: string[];
     assigneeUserId: string | null;
@@ -320,6 +392,10 @@ function mapContent(
     assignee_user_id: row.assigneeUserId,
     client_visible: row.clientVisible,
     sync_group_id: row.syncGroupId ?? null,
+    hook_type: row.hookType ?? null,
+    cta_type: row.ctaType ?? null,
+    variant_group_id: row.variantGroupId ?? null,
+    variant_label: row.variantLabel ?? null,
     preferred_audience: row.preferredAudience ?? null,
     strategy_version_id: row.strategyVersionId ?? null,
     pillar_key: row.pillarKey ?? null,
@@ -912,6 +988,8 @@ export class ContentService {
       },
     });
 
+    if (caption) await tagContentItem(tenantId, row.id);
+
     await this.audit.write({
       actorUserId,
       tenantId,
@@ -1025,6 +1103,8 @@ export class ContentService {
         ...(aiRunIds ? applyAiOutput(current, aiRunIds) : {}),
       },
     });
+
+    if (caption || aiRunIds) await tagContentItem(tenantId, row.id, { captionChanged: true });
 
     await this.audit.write({
       actorUserId,
@@ -1973,6 +2053,7 @@ export class ContentService {
         'errors.validation_failed',
       );
     }
+    await assertAbNotSimultaneous(tenantId, current, when);
     if (!current.scheduledAt) {
       await billingService.consumeUsage(tenantId, 'scheduled_posts_per_month', 1);
     }
@@ -2569,6 +2650,7 @@ export class ContentService {
     // Publish-now is scheduling for "now": the same readiness gate applies (DEC-023).
     assertScheduleReady(await this.readinessFor(current, policy), policy);
     const now = new Date();
+    await assertAbNotSimultaneous(tenantId, current, now);
     const tz = current.timezone || (await brandTimezone(tenantId, current.brandId));
     await getPrisma().contentItem.update({
       where: { id: contentId },

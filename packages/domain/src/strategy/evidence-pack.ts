@@ -11,6 +11,7 @@
 import { groupScores, type ScoredPost, type ScoreGroupBy } from '../analytics/normalized-score';
 import { competitorEvidenceText, type EvidenceCompetitors } from '../listening/competitors';
 import type { EvidenceTrend } from '../listening/trends';
+import { evidenceHooksText, type EvidenceHooks } from '../analytics/hook-stats';
 
 export const EVIDENCE_PACK_VERSION = 1;
 export const EVIDENCE_PACK_DEFAULT_DAYS = 60;
@@ -99,6 +100,8 @@ export type StrategyEvidencePack = {
   competitors?: EvidenceCompetitors;
   /** Rising Google Trends terms for the brand's categories/keywords (only when available). */
   trends?: EvidenceTrend[];
+  /** Best hook / CTA types by D7 score per platform (only when a winner exists). */
+  hooks?: EvidenceHooks;
 };
 
 type Labels = ReadonlyMap<string, string> | Record<string, string> | undefined;
@@ -266,6 +269,7 @@ export type EvidencePackInput = {
   listening?: ListeningSummary | null;
   competitors?: EvidenceCompetitors | null;
   trends?: ReadonlyArray<EvidenceTrend> | null;
+  hooks?: EvidenceHooks | null;
 };
 
 /** Builds the pack; null when there is nothing measured at all. */
@@ -300,13 +304,15 @@ export function buildStrategyEvidencePack(input: EvidencePackInput): StrategyEvi
   const listening = input.listening && input.listening.mentions > 0 ? input.listening : null;
   const competitors = input.competitors ?? null;
   const trends = (input.trends ?? []).slice(0, 4);
+  const hooks = input.hooks ?? null;
   if (
     !scored.length &&
     !bestTimes.length &&
     !audience.length &&
     !listening &&
     !competitors &&
-    !trends.length
+    !trends.length &&
+    !hooks
   ) {
     return null;
   }
@@ -326,6 +332,7 @@ export function buildStrategyEvidencePack(input: EvidencePackInput): StrategyEvi
     listening,
     ...(competitors ? { competitors } : {}),
     ...(trends.length ? { trends } : {}),
+    ...(hooks ? { hooks } : {}),
   };
 }
 
@@ -422,6 +429,7 @@ export function evidencePackText(
           .join('; ')
       : null,
     competitorEvidenceText(pack.competitors),
+    evidenceHooksText(pack.hooks),
   ];
   let out = '';
   for (const line of lines) {

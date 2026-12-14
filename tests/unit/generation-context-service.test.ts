@@ -10,11 +10,13 @@ const db = vi.hoisted(() => ({
   breakItems: false,
   clusters: null as null | Record<string, any>,
   breakClusters: false,
+  ab: [] as Array<Record<string, any>>,
 }));
 
 vi.mock('@oma/db', () => ({
   tenantWhere: (tenantId: string, where: Record<string, any>) => ({ tenantId, ...where }),
   loadD7ScoredPosts: async () => db.scored,
+  loadAbResultsForStats: async () => db.ab,
   loadBrandListeningClusters: async () => {
     if (db.breakClusters) throw new Error('clusters down');
     return db.clusters;
@@ -96,6 +98,7 @@ describe('loadGenerationContext', () => {
     db.breakItems = false;
     db.clusters = null;
     db.breakClusters = false;
+    db.ab = [];
   });
 
   it('returns nothing (prompt unchanged) when there is no data', async () => {
@@ -216,6 +219,22 @@ describe('loadGenerationContext', () => {
     db.pick = { weekStart: now, recommendedFormat: 'REEL', reasonJson: '[]' };
     const ctx = await loadGenerationContext({ ...base, product: null });
     expect(ctx.angle).toBeNull();
+  });
+
+  it('adds the measured winning hook for the channel as prompt guidance', async () => {
+    db.scored = [
+      ...[1, 2, 3].map((i) => scored('q' + i, 130, { hookType: 'QUESTION', ctaType: 'DM' })),
+      ...[1, 2, 3].map((i) => scored('s' + i, 80, { hookType: 'STATISTIC', ctaType: 'NONE' })),
+    ];
+    const ctx = await loadGenerationContext({ ...base, product: null });
+    expect(ctx.hookGuidance).toContain('question hook');
+    expect(ctx.hookGuidance).toContain('instagram');
+    expect(generationContextView(ctx, 'en').hook_guidance).toBe(ctx.hookGuidance);
+  });
+
+  it('has no hook guidance until a hook wins (prompt unchanged)', async () => {
+    db.scored = [scored('a', 130, { hookType: 'QUESTION' })];
+    expect((await loadGenerationContext({ ...base, product: null })).hookGuidance).toBeNull();
   });
 
   it('fails soft when the database throws', async () => {

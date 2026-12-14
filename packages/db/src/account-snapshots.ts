@@ -2,6 +2,9 @@ import {
   computeNormalizedScores,
   followersAt,
   selectD7Rows,
+  tagPostText,
+  isCtaType,
+  isHookType,
   type AccountInsights,
   type PerformanceMetricRow,
   type ScoredPost,
@@ -164,12 +167,70 @@ export async function loadD7ScoredPosts(input: {
     : [];
   const byPage = new Map<string, AccountSnapshotRow[]>();
   for (const s of snaps) byPage.set(s.socialPageId, [...(byPage.get(s.socialPageId) ?? []), s]);
+  const tags = await loadContentTags(
+    input.tenantId,
+    selected.map((r) => r.contentItemId).filter((x): x is string => Boolean(x)),
+  );
   return computeNormalizedScores(
     selected.map((r) => ({
       ...r,
+      ...(r.contentItemId ? (tags.get(r.contentItemId) ?? {}) : {}),
       followers: r.socialPageId
         ? followersAt(byPage.get(r.socialPageId) ?? [], r.publishedAt)
         : null,
     })),
   );
+}
+
+type ContentTags = {
+  hookType: string | null;
+  ctaType: string | null;
+  variantGroupId: string | null;
+  variantLabel: string | null;
+};
+
+/**
+ * Hook / CTA tags and A/B membership of the scored posts. Posts that were never tagged (published
+ * before tagging existed) are classified on the fly from their caption - read-only, nothing is
+ * written - so the stats work without running the backfill.
+ */
+async function loadContentTags(
+  tenantId: string,
+  contentIds: readonly string[],
+): Promise<Map<string, ContentTags>> {
+  const out = new Map<string, ContentTags>();
+  const ids = [...new Set(contentIds)];
+  const prisma = getPrisma();
+  for (let i = 0; i < ids.length; i += IN_CHUNK) {
+    const rows = await prisma.contentItem
+      .findMany({
+        where: { tenantId, id: { in: ids.slice(i, i + IN_CHUNK) } },
+        select: {
+          id: true,
+          hookType: true,
+          ctaType: true,
+          captionEn: true,
+          captionAr: true,
+          variantGroupId: true,
+          variantLabel: true,
+        },
+      })
+      .catch(() => []);
+    for (const r of rows) {
+      let hookType = isHookType(r.hookType) ? r.hookType : null;
+      let ctaType = isCtaType(r.ctaType) ? r.ctaType : null;
+      if (!hookType && !ctaType && (r.captionEn || r.captionAr)) {
+        const t = tagPostText({ captionEn: r.captionEn, captionAr: r.captionAr });
+        hookType = t.hookType;
+        ctaType = t.ctaType;
+      }
+      out.set(r.id, {
+        hookType,
+        ctaType,
+        variantGroupId: r.variantGroupId,
+        variantLabel: r.variantLabel,
+      });
+    }
+  }
+  return out;
 }

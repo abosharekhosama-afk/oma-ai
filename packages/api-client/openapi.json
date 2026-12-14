@@ -699,6 +699,20 @@
         ]
       }
     },
+    "/api/v1/brands/{brandId}/analytics/hooks": {
+      "get": {
+        "operationId": "BrandPerformanceController_hooks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BrandPerformance"
+        ]
+      }
+    },
     "/api/v1/brands/{brandId}/analytics/evidence-pack": {
       "get": {
         "operationId": "BrandPerformanceController_evidencePack",
@@ -4561,6 +4575,34 @@
         ]
       }
     },
+    "/api/v1/ai/brand-budget": {
+      "get": {
+        "operationId": "AiController_brandBudgets",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Ai"
+        ]
+      }
+    },
+    "/api/v1/ai/brand-budget/{brandId}": {
+      "put": {
+        "operationId": "AiController_setBrandBudget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Ai"
+        ]
+      }
+    },
     "/api/v1/ai/usage": {
       "get": {
         "operationId": "AiController_usage",
@@ -4766,6 +4808,46 @@
         },
         "tags": [
           "ContentGeneration"
+        ]
+      }
+    },
+    "/api/v1/content/{contentId}/ab-test": {
+      "post": {
+        "operationId": "AbTestController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "AbTest"
+        ]
+      },
+      "get": {
+        "operationId": "AbTestController_forContent",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "AbTest"
+        ]
+      }
+    },
+    "/api/v1/brands/{brandId}/ab-tests": {
+      "get": {
+        "operationId": "AbTestController_forBrand",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "AbTest"
         ]
       }
     },

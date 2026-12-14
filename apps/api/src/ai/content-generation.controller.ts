@@ -14,6 +14,7 @@ type GeneratePostBody = {
   language?: string;
   variant_count?: number;
   idempotency_key?: string;
+  regenerate?: boolean;
 };
 
 type GenerateBody = {
@@ -31,7 +32,14 @@ type GenerateBody = {
   /** POST | REEL | CAROUSEL | STATIC | STORY when there is no content_id. */
   content_type?: string;
   idempotency_key?: string;
+  /** Skip the short-lived result cache. */
+  regenerate?: boolean;
 };
+
+/** "Regenerate": the web sends x-oma-ai-fresh: 1 (or body.regenerate) to skip the AI result cache. */
+function wantsFresh(req: Request, body?: { regenerate?: boolean }): boolean {
+  return req.header('x-oma-ai-fresh') === '1' || body?.regenerate === true;
+}
 
 @Controller()
 @UseGuards(AuthGuard, CapabilitiesGuard)
@@ -85,6 +93,7 @@ export class ContentGenerationController {
       contentType: typeof body.content_type === 'string' ? body.content_type : undefined,
       idempotencyKey: this.idempotencyKey(req, body),
       correlationId: actor.correlationId,
+      fresh: wantsFresh(req, body),
     });
     return { data };
   }
@@ -165,6 +174,7 @@ export class ContentGenerationController {
       variantCount: typeof body?.variant_count === 'number' ? body.variant_count : undefined,
       idempotencyKey: req.header('idempotency-key') || body?.idempotency_key || undefined,
       correlationId: actor.correlationId,
+      fresh: wantsFresh(req, body),
     });
     return { data };
   }
