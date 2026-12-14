@@ -3,7 +3,8 @@
  * Sources: TikTok Content Posting API; Meta Graph API (IG/FB) common limits.
  */
 
-export type SocialNetworkKey = 'tiktok' | 'instagram' | 'facebook' | 'linkedin' | 'x' | 'whatsapp';
+export type SocialNetworkKey =
+  'tiktok' | 'instagram' | 'facebook' | 'linkedin' | 'x' | 'whatsapp' | 'reddit';
 
 export type MediaConstraint = {
   network: SocialNetworkKey;
@@ -110,6 +111,21 @@ export const NETWORK_MEDIA_CONSTRAINTS: Record<SocialNetworkKey, MediaConstraint
       ar: 'واجهة واتساب السحابية ترسل رسائل الصندوق (JPEG/PNG/WebP أو MP4) وليست منشورات التقويم.',
     },
   },
+  reddit: {
+    network: 'reddit',
+    photoMimes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
+    videoMimes: [],
+    maxPhotoBytes: 20 * 1024 * 1024,
+    maxVideoBytes: 0,
+    maxPhotoEdgePx: null,
+    maxPhotosPerPost: 1,
+    maxVideosPerPost: 0,
+    allowMixPhotoVideo: false,
+    notes: {
+      en: 'Reddit: one image (JPEG/PNG/GIF/WebP, ≤20 MB) per post, or a text / link post. Video is not supported yet.',
+      ar: 'ريديت: صورة واحدة (JPEG/PNG/GIF/WebP بحد 20 ميغابايت) لكل منشور، أو منشور نصي / رابط. الفيديو غير مدعوم بعد.',
+    },
+  },
 };
 
 export type MediaAssetInfo = {
@@ -139,6 +155,8 @@ export function validateMediaForNetwork(
   const c = NETWORK_MEDIA_CONSTRAINTS[key];
   if (!c) return [];
   const issues: MediaValidationIssue[] = [];
+  // Reddit text and link posts need no media.
+  if (!assets.length && key === 'reddit') return [];
   if (!assets.length) {
     issues.push({
       code: 'media_missing',
@@ -180,7 +198,8 @@ export function validateMediaForNetwork(
   if (photos.length > c.maxPhotosPerPost) {
     issues.push({
       code: 'photo_count',
-      severity: 'error',
+      // Reddit publishes the first image only (galleries not supported yet).
+      severity: key === 'reddit' ? 'warning' : 'error',
       message: {
         en: `At most ${c.maxPhotosPerPost} photos are allowed.`,
         ar: `يُسمح بحد أقصى ${c.maxPhotosPerPost} صور.`,

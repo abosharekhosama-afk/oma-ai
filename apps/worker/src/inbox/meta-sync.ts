@@ -2,6 +2,7 @@ import { getPrisma } from '@oma/db';
 import { decryptToken, tokenKeyFromEnv } from '@oma/domain';
 import { createLogger } from '@oma/observability';
 import { ingestInboundMessage } from './ingest-conversation';
+import { syncRedditPage } from './reddit-sync';
 
 const log = createLogger('inbox-meta-sync');
 
@@ -436,7 +437,7 @@ export async function runInboxSync(input: {
     where: {
       tenantId: input.tenantId,
       status: 'CONNECTED',
-      network: { in: ['FACEBOOK', 'INSTAGRAM', 'WHATSAPP', 'X', 'LINKEDIN', 'TIKTOK'] },
+      network: { in: ['FACEBOOK', 'INSTAGRAM', 'WHATSAPP', 'X', 'LINKEDIN', 'TIKTOK', 'REDDIT'] },
       ...(input.brandId ? { brandId: input.brandId } : {}),
     },
   });
@@ -501,6 +502,19 @@ export async function runInboxSync(input: {
         ingested += r.ingested;
         skipped += r.skipped;
         errors.push(...r.errors);
+      } else if (page.network === 'REDDIT') {
+        const r = await syncRedditPage({
+          tenantId: page.tenantId,
+          brandId: page.brandId,
+          socialPageId: page.id,
+          pageName: page.name,
+          accessToken,
+          meta,
+          sinceDays,
+        });
+        ingested += r.ingested;
+        skipped += r.skipped;
+        errors.push(...r.errors);
       } else {
         // WhatsApp Cloud API, LinkedIn, and TikTok deliver inbox events over webhooks.
         // There is no complete history list to backfill.
@@ -513,7 +527,10 @@ export async function runInboxSync(input: {
             ...meta,
             lastInboxSyncAt: new Date().toISOString(),
             inboxMode:
-              page.network === 'FACEBOOK' || page.network === 'INSTAGRAM' || page.network === 'X'
+              page.network === 'FACEBOOK' ||
+              page.network === 'INSTAGRAM' ||
+              page.network === 'X' ||
+              page.network === 'REDDIT'
                 ? 'pull_and_webhook'
                 : 'webhook_primary',
           }),

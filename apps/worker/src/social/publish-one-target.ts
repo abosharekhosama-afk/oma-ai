@@ -21,6 +21,17 @@ import {
 } from './social-jobs';
 import { syncContentPublishRollup } from './rollup-sync';
 
+/** Per-target network options (Reddit subreddit/title/flair); never throws on bad JSON. */
+export function parseTargetOptions(raw: string | null | undefined): Record<string, unknown> | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
 export type PublishTargetDeps = {
   now?: () => Date;
   adapterFor?: AdapterFactory;
@@ -148,7 +159,7 @@ export async function publishOneTarget(
     const mediaUrls =
       network === 'tiktok' ? prepared.map((p) => mediaProxyUrl(p.url)) : prepared.map((p) => p.url);
     const media =
-      prepared.length && (network === 'tiktok' || network === 'facebook')
+      prepared.length && (network === 'tiktok' || network === 'facebook' || network === 'reddit')
         ? prepared.map((p, i) => ({
             url: mediaUrls[i]!,
             mime: p.mime,
@@ -161,6 +172,7 @@ export async function publishOneTarget(
       mediaUrls,
       media,
       contentType: item.contentType,
+      options: parseTargetOptions(target.optionsJson),
     });
     await persistAdapterMeta(page.id, page.metaJson, adapterPage.meta);
     if (!res.externalId?.trim()) {

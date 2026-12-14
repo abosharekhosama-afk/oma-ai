@@ -42,6 +42,7 @@ export async function upsertAccountDailySnapshot(input: {
     profileViews: int(input.insights.profileViews),
     reach: int(input.insights.reach),
     impressions: int(input.insights.impressions),
+    karma: int(input.insights.karma),
   };
   const update: Record<string, number | Date> = { capturedAt: input.capturedAt };
   for (const [k, v] of Object.entries(values)) if (v != null) update[k] = v;
@@ -70,6 +71,7 @@ export type AccountSnapshotRow = {
   profileViews: number | null;
   reach: number | null;
   impressions: number | null;
+  karma: number | null;
 };
 
 /** Daily account snapshots for a tenant (optionally one brand) in [fromDay, toDay]. */
@@ -99,6 +101,7 @@ export async function loadAccountSnapshots(input: {
       profileViews: true,
       reach: true,
       impressions: true,
+      karma: true,
     },
   });
   return rows.map((r) => ({ ...r, network: String(r.network).toLowerCase() }));

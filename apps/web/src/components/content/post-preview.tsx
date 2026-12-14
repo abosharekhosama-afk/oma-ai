@@ -873,6 +873,7 @@ export type PreviewKind =
 export function previewKind(channel: string, type: PreviewContentType): PreviewKind {
   const n = resolveNetwork(channel);
   if (n === 'tiktok') return 'tiktok';
+  if (n === 'reddit') return 'generic';
   if (n === 'whatsapp' || n === 'generic') return n;
   if (resolveLayout(n, type) === 'vertical') return `${n}-vertical` as PreviewKind;
   return n;

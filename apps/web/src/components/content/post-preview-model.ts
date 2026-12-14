@@ -4,7 +4,7 @@
  * Kept framework-free so it is unit-testable.
  */
 export type PreviewNetwork =
-  'instagram' | 'facebook' | 'linkedin' | 'x' | 'tiktok' | 'whatsapp' | 'generic';
+  'instagram' | 'facebook' | 'linkedin' | 'x' | 'tiktok' | 'whatsapp' | 'reddit' | 'generic';
 export type PreviewContentType = 'REEL' | 'CAROUSEL' | 'STATIC' | 'STORY' | 'POST';
 export type PreviewLayout = 'feed' | 'vertical';
 
@@ -16,6 +16,7 @@ export function resolveNetwork(channel: string | null | undefined): PreviewNetwo
   if (c.includes('tiktok') || c === 'tt') return 'tiktok';
   if (c.includes('twitter') || c === 'x' || /(^|\W)x(\W|$)/.test(c)) return 'x';
   if (c.includes('whatsapp') || c === 'wa') return 'whatsapp';
+  if (c.includes('reddit') || c === 'rd') return 'reddit';
   return 'generic';
 }
 
@@ -51,6 +52,7 @@ export const CAPTION_LIMIT: Record<PreviewNetwork, number> = {
   x: 280,
   tiktok: 90,
   whatsapp: 240,
+  reddit: 300,
   generic: 240,
 };
 

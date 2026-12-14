@@ -5,6 +5,7 @@ export const SOCIAL_NETWORKS = [
   'tiktok',
   'x',
   'whatsapp',
+  'reddit',
 ] as const;
 export type SocialNetworkCode = (typeof SOCIAL_NETWORKS)[number];
 
@@ -49,6 +50,8 @@ export type PublishInput = {
   media?: Array<{ url: string; mime: string; sizeBytes?: number }>;
   /** Content type so adapters can pick Story / Reels / Carousel endpoints. */
   contentType?: 'POST' | 'REEL' | 'CAROUSEL' | 'STATIC' | 'STORY' | 'VIDEO' | string | null;
+  /** Per-target network options (e.g. Reddit subreddit / title / flair). */
+  options?: Record<string, unknown> | null;
 };
 export type PublishResult = { externalId: string; url: string | null; pending?: boolean };
 export type PublishStatusResult =
@@ -74,6 +77,10 @@ export type PostInsights = {
   saves?: number;
   /** Link / post clicks when the network reports them (LinkedIn). */
   clicks?: number;
+  /** Reddit net score (upvotes − downvotes). */
+  score?: number;
+  /** Reddit upvote ratio (0–1). */
+  upvoteRatio?: number;
   fetchedAt: string;
 };
 
@@ -89,6 +96,8 @@ export type AccountInsights = {
   reach?: number;
   /** Impressions over the last day. */
   impressions?: number;
+  /** Reddit total karma. */
+  karma?: number;
   fetchedAt: string;
 };
 

@@ -16,6 +16,8 @@ import {
   tokenKeyFromEnv,
   toSocialEnum,
   type SocialNetworkCode,
+  sanitizeRedditOptions,
+  type RedditAdapter,
 } from '@oma/domain';
 import { AuditService } from '../audit/audit.service';
 import { syncContentPublishRollup } from './publish-target-sync';
@@ -56,7 +58,9 @@ export function oauthRedirectUri(network: SocialNetworkCode, env = process.env):
               ? env.X_REDIRECT_URI
               : network === 'linkedin'
                 ? env.LINKEDIN_REDIRECT_URI
-                : undefined;
+                : network === 'reddit'
+                  ? env.REDDIT_REDIRECT_URI
+                  : undefined;
   if (explicit?.trim()) return explicit.trim();
 
   const base = (
@@ -72,6 +76,15 @@ function webBase(env = process.env) {
   return (env.WEB_BASE_URL || env.SOCIAL_OAUTH_REDIRECT_BASE || '').replace(/\/+$/, '');
 }
 
+function safeMeta(raw: string | null | undefined): Record<string, unknown> {
+  try {
+    const v = JSON.parse(raw || '{}') as unknown;
+    return v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function mapSocialPage(p: {
   id: string;
   brandId: string;
@@ -83,7 +96,9 @@ export function mapSocialPage(p: {
   tokenExpiresAt: Date | null;
   lastError: string | null;
   createdAt: Date;
+  metaJson?: string | null;
 }) {
+  const meta = p.network === 'REDDIT' ? safeMeta(p.metaJson) : {};
   return {
     id: p.id,
     brand_id: p.brandId,
@@ -95,6 +110,12 @@ export function mapSocialPage(p: {
     token_expires_at: p.tokenExpiresAt?.toISOString() ?? null,
     last_error: p.lastError,
     connected_at: p.createdAt.toISOString(),
+    ...(p.network === 'REDDIT'
+      ? {
+          username: typeof meta.username === 'string' ? meta.username : null,
+          karma: typeof meta.total_karma === 'number' ? meta.total_karma : null,
+        }
+      : {}),
   };
 }
 
@@ -283,7 +304,8 @@ export class SocialService {
           network === 'whatsapp' ||
           network === 'tiktok' ||
           network === 'linkedin' ||
-          network === 'x'
+          network === 'x' ||
+          network === 'reddit'
         ) {
           void enqueueInboxSync({
             tenantId: row.tenantId,
@@ -486,5 +508,202 @@ export class SocialService {
         })),
       },
     };
+  }
+  /* ── Reddit composer helpers ─────────────────────────────── */
+
+  private async redditContext(tenantId: string, pageId: string) {
+    const page = await getPrisma().socialPage.findFirst({
+      where: { id: pageId, tenantId, network: 'REDDIT', status: { not: 'DISCONNECTED' } },
+    });
+    if (!page) throw notFound();
+    const key = this.key();
+    const adapter = createSocialAdapter('reddit') as RedditAdapter;
+    if (!adapter.isConfigured()) {
+      throw new DomainError(
+        'PROVIDER_NOT_CONFIGURED',
+        'Reddit is not configured',
+        409,
+        'errors.social_unavailable',
+      );
+    }
+    const accessToken = decryptToken(page.accessTokenEnc, key);
+    const adapterPage = {
+      externalId: page.externalId,
+      name: page.name,
+      accessToken,
+      refreshToken: page.refreshTokenEnc ? decryptToken(page.refreshTokenEnc, key) : null,
+      meta: safeMeta(page.metaJson),
+    };
+    const done = async () => {
+      // The adapter refreshes an expired token on 401; persist it so the next call reuses it.
+      if (adapterPage.accessToken !== accessToken) {
+        await getPrisma().socialPage.update({
+          where: { id: page.id },
+          data: {
+            accessTokenEnc: encryptToken(adapterPage.accessToken, key),
+            tokenExpiresAt: new Date(Date.now() + 50 * 60_000),
+            lastRefreshedAt: new Date(),
+          },
+        });
+      }
+    };
+    return { page, adapter, adapterPage, done };
+  }
+
+  private redditError(e: unknown): never {
+    if (e instanceof DomainError) throw e;
+    if (e instanceof SocialProviderError) {
+      if (e.opts.reauth) {
+        throw new DomainError(
+          'CONFLICT_STATE',
+          'Reconnect the Reddit account',
+          409,
+          'errors.social_reauth',
+          [{ reason: safeSocialErrorMessage(e) }],
+        );
+      }
+      if (e.opts.status === 429 || e.opts.providerCode === 'RATELIMIT') {
+        throw new DomainError(
+          'RATE_LIMITED',
+          'Reddit rate limit, try again shortly',
+          429,
+          'errors.rate_limited',
+        );
+      }
+      throw new DomainError(
+        'SERVICE_UNAVAILABLE',
+        safeSocialErrorMessage(e),
+        502,
+        'errors.social_provider',
+        [{ reason: safeSocialErrorMessage(e) }],
+      );
+    }
+    throw e;
+  }
+
+  async redditSubreddits(tenantId: string, pageId: string) {
+    const ctx = await this.redditContext(tenantId, pageId);
+    try {
+      const subreddits = await ctx.adapter.listSubreddits(ctx.adapterPage);
+      await ctx.done();
+      return {
+        data: {
+          subreddits: subreddits.map((s) => ({
+            name: s.name,
+            title: s.title,
+            subscribers: s.subscribers,
+            over18: s.over18,
+            icon_url: s.iconUrl,
+            submission_type: s.submissionType,
+            moderator: s.moderator,
+            profile: s.profile,
+          })),
+        },
+      };
+    } catch (e) {
+      this.redditError(e);
+    }
+  }
+
+  async redditFlairs(tenantId: string, pageId: string, subreddit: string) {
+    const ctx = await this.redditContext(tenantId, pageId);
+    try {
+      const [flairs, requirements] = await Promise.all([
+        ctx.adapter.listFlairs(ctx.adapterPage, subreddit),
+        ctx.adapter.postRequirements(ctx.adapterPage, subreddit),
+      ]);
+      await ctx.done();
+      return {
+        data: {
+          flairs: flairs.map((f) => ({ id: f.id, text: f.text, text_editable: f.textEditable })),
+          requirements: requirements
+            ? {
+                flair_required: requirements.flairRequired,
+                title_min_length: requirements.titleMinLength,
+                title_max_length: requirements.titleMaxLength,
+                body_restriction: requirements.bodyRestriction,
+              }
+            : null,
+        },
+      };
+    } catch (e) {
+      this.redditError(e);
+    }
+  }
+
+  async getTargetOptions(tenantId: string, contentId: string) {
+    const item = await getPrisma().contentItem.findFirst({ where: { id: contentId, tenantId } });
+    if (!item) throw notFound();
+    const targets = await getPrisma().contentPublishTarget.findMany({
+      where: { tenantId, contentItemId: contentId },
+      select: { socialPageId: true, optionsJson: true, socialPage: { select: { network: true } } },
+    });
+    return {
+      data: {
+        targets: targets.map((t) => ({
+          social_page_id: t.socialPageId,
+          network: fromSocialEnum(t.socialPage.network),
+          options: safeMeta(t.optionsJson),
+        })),
+      },
+    };
+  }
+
+  async setTargetOptions(
+    tenantId: string,
+    contentId: string,
+    socialPageId: string,
+    body: unknown,
+    actorUserId: string,
+  ) {
+    const prisma = getPrisma();
+    const target = await prisma.contentPublishTarget.findFirst({
+      where: { tenantId, contentItemId: contentId, socialPageId },
+      include: { socialPage: { select: { network: true } } },
+    });
+    if (!target) throw notFound();
+    if (target.publishState === 'PUBLISHING' || target.publishState === 'PUBLISHED') {
+      throw new DomainError('CONFLICT_STATE', 'Already published', 409, 'errors.conflict_state');
+    }
+    const raw = (body as { options?: unknown } | null)?.options ?? body;
+    let options: Record<string, unknown>;
+    if (target.socialPage.network === 'REDDIT') {
+      try {
+        options = sanitizeRedditOptions(raw) as Record<string, unknown>;
+      } catch (e) {
+        const reason = e instanceof Error ? e.message : 'invalid';
+        throw new DomainError(
+          'VALIDATION_FAILED',
+          `Invalid Reddit options: ${reason}`,
+          400,
+          'errors.validation_failed',
+          [{ field: 'options', reason }],
+        );
+      }
+    } else {
+      throw new DomainError(
+        'VALIDATION_FAILED',
+        'This network has no publish options',
+        400,
+        'errors.validation_failed',
+      );
+    }
+    await prisma.contentPublishTarget.update({
+      where: { id: target.id },
+      data: {
+        optionsJson: JSON.stringify(options),
+        // A failed Reddit submit (e.g. flair required) can be fixed and retried.
+        ...(target.publishState === 'FAILED' ? { lastPublishError: null } : {}),
+      },
+    });
+    await this.audit.write({
+      actorUserId,
+      tenantId,
+      action: 'content.publish_target.options',
+      targetType: 'ContentItem',
+      targetId: contentId,
+      afterRef: `${socialPageId}:${String(options.subreddit ?? '')}`,
+    });
+    return { data: { social_page_id: socialPageId, options } };
   }
 }

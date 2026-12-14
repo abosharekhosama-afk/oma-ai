@@ -231,7 +231,9 @@ async function main() {
       const tenants = await prisma.socialPage.findMany({
         where: {
           status: 'CONNECTED',
-          network: { in: ['FACEBOOK', 'INSTAGRAM', 'WHATSAPP', 'X', 'LINKEDIN', 'TIKTOK'] },
+          network: {
+            in: ['FACEBOOK', 'INSTAGRAM', 'WHATSAPP', 'X', 'LINKEDIN', 'TIKTOK', 'REDDIT'],
+          },
         },
         select: { tenantId: true },
         distinct: ['tenantId'],

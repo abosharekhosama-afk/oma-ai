@@ -60,6 +60,7 @@ const NETWORK_LABEL: Record<string, string> = {
   tiktok: 'TikTok',
   x: 'X',
   whatsapp: 'WhatsApp',
+  reddit: 'Reddit',
 };
 
 export function networkLabel(network: string): string {

@@ -5109,6 +5109,62 @@
         ]
       }
     },
+    "/api/v1/social-pages/{pageId}/reddit/subreddits": {
+      "get": {
+        "operationId": "SocialController_redditSubreddits",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Social"
+        ]
+      }
+    },
+    "/api/v1/social-pages/{pageId}/reddit/flairs": {
+      "get": {
+        "operationId": "SocialController_redditFlairs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Social"
+        ]
+      }
+    },
+    "/api/v1/content/{contentId}/publish-target-options": {
+      "get": {
+        "operationId": "SocialController_targetOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Social"
+        ]
+      }
+    },
+    "/api/v1/content/{contentId}/publish-targets/{socialPageId}/options": {
+      "put": {
+        "operationId": "SocialController_setTargetOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Social"
+        ]
+      }
+    },
     "/api/v1/social-pages/{pageId}": {
       "delete": {
         "operationId": "SocialController_disconnect",

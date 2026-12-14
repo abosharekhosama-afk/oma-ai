@@ -541,6 +541,11 @@ function AccountsTab(p: BrandSettingsViewProps) {
                           >
                             {t(`brandSettings.accounts.status.${pg.status}`)}
                           </span>
+                          {typeof pg.karma === 'number' ? (
+                            <span className="oma-bs-hint" data-testid={`reddit-karma-${pg.id}`}>
+                              {t('reddit.karma')}: {pg.karma.toLocaleString()}
+                            </span>
+                          ) : null}
                         </div>
                         {pg.status === 'NEEDS_REAUTH' && available && p.canConnect ? (
                           <Button onClick={() => p.onConnect(n)}>

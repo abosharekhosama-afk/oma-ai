@@ -38,6 +38,8 @@ export const TIKTOK_STATUS_POLL_BACKOFF_MS = [10_000, 20_000, 40_000, 60_000];
 export const TIKTOK_STATUS_MAX_WAIT_MS = 30 * 60_000;
 /** Refresh tokens that expire within this window. */
 export const REFRESH_WINDOW_MS = 3 * 24 * 3600_000;
+/** Reddit tokens are short-lived; refresh within this window (> refresh tick interval). */
+export const REDDIT_REFRESH_WINDOW_MS = 30 * 60_000;
 
 export type AdapterFactory = (network: SocialNetworkCode) => SocialProviderAdapter;
 
@@ -322,7 +324,8 @@ export async function runPublishStatusTick(deps: Deps = {}) {
       publishState: 'PUBLISHING',
       externalPostId: { not: null },
       nextPublishAt: { lte: now },
-      socialPage: { network: 'TIKTOK' },
+      // TikTok publish ids + Reddit image posts (async websocket submit) resolve here.
+      socialPage: { network: { in: ['TIKTOK', 'REDDIT'] } },
     },
     include: { contentItem: true, socialPage: true },
     orderBy: { nextPublishAt: 'asc' },
@@ -490,7 +493,13 @@ export async function runTokenRefreshTick(deps: Deps = {}) {
     where: {
       status: 'CONNECTED',
       OR: [
-        { tokenExpiresAt: { lte: soon } },
+        // Reddit access tokens live 1–24h: refresh only when close to expiry so they do not
+        // crowd every tick (the adapter also refreshes on 401).
+        { network: { not: 'REDDIT' }, tokenExpiresAt: { lte: soon } },
+        {
+          network: 'REDDIT',
+          tokenExpiresAt: { lte: new Date(now.getTime() + REDDIT_REFRESH_WINDOW_MS) },
+        },
         // Long-lived tokens (no expiry): validate daily so revoked access is noticed.
         {
           tokenExpiresAt: null,

@@ -6,6 +6,7 @@ import { MetaAdapter } from './meta.adapter';
 import { TikTokAdapter } from './tiktok.adapter';
 import { WhatsAppAdapter } from './whatsapp.adapter';
 import { XAdapter } from './x.adapter';
+import { RedditAdapter } from './reddit.adapter';
 import { tokenKeyFromEnv } from './token-crypto';
 
 export function createSocialAdapter(
@@ -25,6 +26,8 @@ export function createSocialAdapter(
       return new XAdapter(env, fetchFn);
     case 'whatsapp':
       return new WhatsAppAdapter(env, fetchFn);
+    case 'reddit':
+      return new RedditAdapter(env, fetchFn);
   }
 }
 
@@ -91,5 +94,5 @@ export function socialReadiness(env: NodeJS.ProcessEnv = process.env): NetworkRe
 
 /** Prisma enum <-> API code. */
 export const toSocialEnum = (n: SocialNetworkCode) =>
-  n.toUpperCase() as 'FACEBOOK' | 'INSTAGRAM' | 'LINKEDIN' | 'TIKTOK' | 'X' | 'WHATSAPP';
+  n.toUpperCase() as 'FACEBOOK' | 'INSTAGRAM' | 'LINKEDIN' | 'TIKTOK' | 'X' | 'WHATSAPP' | 'REDDIT';
 export const fromSocialEnum = (n: string) => n.toLowerCase() as SocialNetworkCode;

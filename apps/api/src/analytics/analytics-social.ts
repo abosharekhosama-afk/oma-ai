@@ -24,7 +24,23 @@ export type SocialAccountRow = {
   day: string;
   followers: number | null;
   profileViews: number | null;
+  /** Reddit total karma (other networks: null / undefined). */
+  karma?: number | null;
 };
+
+/** Latest karma per account summed (Reddit); null when no account reports karma. */
+export function latestKarma(rows: readonly SocialAccountRow[]): number | null {
+  const last = new Map<string, { day: string; v: number }>();
+  for (const r of rows) {
+    if (r.karma == null || !Number.isFinite(r.karma)) continue;
+    const p = last.get(r.socialPageId);
+    if (!p || r.day >= p.day) last.set(r.socialPageId, { day: r.day, v: r.karma });
+  }
+  if (!last.size) return null;
+  let sum = 0;
+  for (const v of last.values()) sum += v.v;
+  return sum;
+}
 
 export const SOCIAL_METRICS = [
   'reach',
@@ -241,7 +257,9 @@ export function buildSocialOverview(input: {
     }),
     by_network: [...networks.entries()]
       .map(([network, t]) => {
-        const g = followerGrowth(curAccounts.filter((a) => a.network.toLowerCase() === network));
+        const netAccounts = curAccounts.filter((a) => a.network.toLowerCase() === network);
+        const g = followerGrowth(netAccounts);
+        const karma = latestKarma(netAccounts);
         return {
           network,
           posts: t.posts,
@@ -251,6 +269,7 @@ export function buildSocialOverview(input: {
           engagement_rate: engagementRateOf(t),
           followers: g.end,
           follower_growth: g.growth,
+          ...(karma != null ? { karma } : {}),
         };
       })
       .sort((a, b) => b.reach - a.reach || b.posts - a.posts),
