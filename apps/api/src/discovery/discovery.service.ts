@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { getPrisma, tenantWhere } from '@oma/db';
-import { catalogCoverage, DomainError, referenceTaxonomyFromInfoState } from '@oma/domain';
+import {
+  assessExtractedProduct,
+  catalogCoverage,
+  detectActivityMismatch,
+  DomainError,
+  referenceTaxonomyFromInfoState,
+} from '@oma/domain';
 
 function parseAttributes(raw: string | null): Array<{ label: string; value: string }> {
   if (!raw) return [];
@@ -112,6 +118,27 @@ export class DiscoveryService {
         extraction_source: p.extractionSource,
         confidence: p.confidence,
         media: mediaByProduct.get(p.id) ?? [],
+        quality: (() => {
+          const q = assessExtractedProduct({
+            kind: p.kind === 'SERVICE' ? 'SERVICE' : 'PRODUCT',
+            name: p.name,
+            description: p.description ?? undefined,
+            category: p.category ?? undefined,
+            priceAmount: p.priceAmount ?? undefined,
+            priceCurrency: p.priceCurrency ?? undefined,
+            sourceUrl: p.sourceUrl ?? undefined,
+            attributes: parseAttributes(p.attributesJson),
+            media: (mediaByProduct.get(p.id) ?? []).map((m: { kind?: string; url?: string }) => ({
+              kind: m.kind === 'VIDEO' ? ('VIDEO' as const) : ('IMAGE' as const),
+              url: m.url ?? '',
+            })),
+          });
+          return {
+            classification: q.classification,
+            complete: q.complete,
+            missing_fields: q.missingFields,
+          };
+        })(),
       })),
       page: { next_cursor: hasMore ? (data[data.length - 1]?.id ?? null) : null, limit },
       summary: query.cursor ? undefined : await this.catalogSummary(tenantId, scanId),
@@ -126,10 +153,14 @@ export class DiscoveryService {
       select: {
         id: true,
         kind: true,
+        name: true,
         description: true,
         priceAmount: true,
+        priceCurrency: true,
         category: true,
         availability: true,
+        sourceUrl: true,
+        attributesJson: true,
       },
     });
     const mediaCounts = await prisma.catalogProductMedia.groupBy({
@@ -145,7 +176,42 @@ export class DiscoveryService {
     const coverage = catalogCoverage(
       rows.map((r) => ({ ...r, mediaCount: countBy.get(r.id) ?? 0 })),
     );
+    const scan = await prisma.scanAttempt.findFirst({
+      where: tenantWhere(tenantId, { id: scanId }),
+      select: { brandId: true },
+    });
+    const brand = scan
+      ? await prisma.brandWorkspace.findFirst({
+          where: tenantWhere(tenantId, { id: scan.brandId }),
+          select: { name: true },
+        })
+      : null;
+    const mismatch = detectActivityMismatch({
+      brandText: brand?.name,
+      extractedTexts: rows.map((r) => `${r.category ?? ''} ${r.name}`),
+    });
+    const incomplete = rows.filter(
+      (r) =>
+        !assessExtractedProduct({
+          kind: r.kind === 'SERVICE' ? 'SERVICE' : 'PRODUCT',
+          name: r.name,
+          category: r.category ?? undefined,
+          priceAmount: r.priceAmount ?? undefined,
+          priceCurrency: r.priceCurrency ?? undefined,
+          sourceUrl: r.sourceUrl ?? undefined,
+          attributes: parseAttributes(r.attributesJson),
+          media: (countBy.get(r.id) ?? 0) > 0 ? [{ kind: 'IMAGE', url: 'x' }] : [],
+        }).complete,
+    ).length;
     return {
+      incomplete_products: incomplete,
+      activity_mismatch: mismatch.detected
+        ? {
+            detected: true,
+            brand_family: mismatch.brandFamily,
+            extracted_family: mismatch.extractedFamily,
+          }
+        : null,
       total: coverage.total,
       products: coverage.products,
       services: coverage.services,

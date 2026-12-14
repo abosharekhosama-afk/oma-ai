@@ -327,6 +327,13 @@ export default function DiscoveryProductsPage() {
             </ul>
           ) : null}
 
+          {coverage?.activity_mismatch?.detected ? (
+            <div className="oma-banner oma-banner-warning" role="alert" data-testid="discovery-activity-mismatch">
+              <strong>{t('brand.discovery.activityMismatchTitle')}</strong>
+              <p>{t('brand.discovery.activityMismatchBody')}</p>
+            </div>
+          ) : null}
+
           <DiscoveryCatalogMergeBar
             brandId={brandId}
             scanId={scanId ?? ''}

@@ -159,6 +159,11 @@ export type DiscoveredProduct = {
   extraction_source?: string | null;
   confidence?: number | null;
   media?: CatalogProductMedia[];
+  quality?: {
+    classification: 'PRODUCT' | 'SERVICE' | 'STORE_LOCATION' | 'INCOMPLETE_PRODUCT';
+    complete: boolean;
+    missing_fields: string[];
+  };
 };
 
 /** Whole-scan catalog coverage returned with the first products page. */
@@ -172,6 +177,12 @@ export type CatalogCoverageSummary = {
   with_category: number;
   with_availability: number;
   scan_media_total: number;
+  incomplete_products?: number;
+  activity_mismatch?: {
+    detected: true;
+    brand_family: string | null;
+    extracted_family: string | null;
+  } | null;
 };
 
 export type ProductsPage = Paginated<DiscoveredProduct> & { summary?: CatalogCoverageSummary };

@@ -26,6 +26,11 @@ const CONNECT_ERROR_CODES = new Set<string>([
   'WEBSITE_ROBOTS_DISALLOWED',
   'WEBSITE_TOO_MANY_REDIRECTS',
   'WEBSITE_TLS_ERROR',
+  'WEBSITE_BOT_BLOCKED',
+  'WEBSITE_RATE_LIMITED',
+  'WEBSITE_TIMEOUT',
+  'WEBSITE_DNS_ERROR',
+  'WEBSITE_HTTP_ERROR',
 ]);
 
 function throwConnectFailure(code: string | undefined, reason: string): never {
@@ -69,7 +74,7 @@ export class WebsiteSourceService {
     // When the live or fixture connector is enabled, probe the URL before marking VALID.
     // If the connector is disabled, URL shape + SSRF rules already ran above and we persist
     // the source so the profile can be saved without a crawl.
-    let validation: { ok: boolean; reason?: string; code?: string };
+    let validation: { ok: boolean; reason?: string; code?: string; resolvedUrl?: string };
     try {
       validation = await this.connector.validateSource({ url: normalizedUrl });
     } catch (err) {
@@ -79,6 +84,11 @@ export class WebsiteSourceService {
     if (!validation.ok) {
       throwConnectFailure(validation.code, validation.reason ?? 'Invalid source');
     }
+    // www/apex fallback succeeded on the alternate form: persist that URL/host
+    // so later scans fetch the host that actually answers.
+    const effective = validation.resolvedUrl
+      ? assertNormalizedUrl(validation.resolvedUrl)
+      : { normalizedUrl, host };
 
     const prisma = getPrisma();
     const existing = brand.primaryWebsiteSourceId
@@ -100,8 +110,8 @@ export class WebsiteSourceService {
           id: newId(),
           tenantId,
           brandId,
-          normalizedUrl,
-          host,
+          normalizedUrl: effective.normalizedUrl,
+          host: effective.host,
           attestationAcceptedAt: new Date(),
           attestedByUserId: actorUserId,
           validationStatus: 'VALID',

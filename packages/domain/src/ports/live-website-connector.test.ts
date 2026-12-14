@@ -4,8 +4,10 @@ import iconv from 'iconv-lite';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   LiveWebsiteFetchError,
+  alternateHostUrl,
   createLiveWebsiteConnector,
   sanitizeExtraHeaders,
+  websiteHttpErrorCode,
 } from './live-website-connector';
 
 type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => void;
@@ -113,9 +115,9 @@ describe('live-website-connector', () => {
       connectTimeoutMs: 150,
       maxRetries: 0,
     });
-    await expect(connector.fetchPublic({ url: `${server.url}/slow` })).rejects.toBeInstanceOf(
-      LiveWebsiteFetchError,
-    );
+    await expect(connector.fetchPublic({ url: `${server.url}/slow` })).rejects.toMatchObject({
+      code: 'WEBSITE_TIMEOUT',
+    });
   });
 
   it('parses robots.txt, sitemaps and applies 404 vs 5xx policy', async () => {
@@ -274,6 +276,64 @@ describe('live-website-connector', () => {
     } finally {
       process.env.NODE_ENV = previous;
     }
+  });
+});
+
+describe('website scan failure classification (OMA-004)', () => {
+  it('maps HTTP statuses to distinct actionable codes', () => {
+    expect(websiteHttpErrorCode(403)).toBe('WEBSITE_BOT_BLOCKED');
+    expect(websiteHttpErrorCode(401)).toBe('WEBSITE_BOT_BLOCKED');
+    expect(websiteHttpErrorCode(429)).toBe('WEBSITE_RATE_LIMITED');
+    expect(websiteHttpErrorCode(404)).toBe('WEBSITE_HTTP_ERROR');
+    expect(websiteHttpErrorCode(503)).toBe('WEBSITE_HTTP_ERROR');
+  });
+
+  it('computes www/apex alternate forms only for real hostnames', () => {
+    expect(alternateHostUrl('https://namshi.com/women')).toBe('https://www.namshi.com/women');
+    expect(alternateHostUrl('https://www.zara.com/')).toBe('https://zara.com/');
+    expect(alternateHostUrl('http://127.0.0.1:8080/')).toBeNull();
+    expect(alternateHostUrl('http://localhost/')).toBeNull();
+  });
+
+  it('falls back from a blocked HEAD to GET, and classifies a hard 403 as bot-blocked', async () => {
+    const headBlocked = await listen((req, res) => {
+      if (req.url === '/robots.txt') { res.writeHead(404); res.end(); return; }
+      if (req.method === 'HEAD') { res.writeHead(403); res.end(); return; }
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end('<html><title>Ok</title></html>');
+    });
+    servers.push(headBlocked.close);
+    await expect(
+      testConnector().validateSource({ url: `${headBlocked.url}/women/dresses` }),
+    ).resolves.toEqual({ ok: true });
+
+    const hardBlocked = await listen((req, res) => {
+      if (req.url === '/robots.txt') { res.writeHead(404); res.end(); return; }
+      res.writeHead(403, { 'content-type': 'text/html' });
+      res.end('<html><title>Attention Required</title></html>');
+    });
+    servers.push(hardBlocked.close);
+    await expect(
+      testConnector().validateSource({ url: `${hardBlocked.url}/` }),
+    ).resolves.toMatchObject({ ok: false, code: 'WEBSITE_BOT_BLOCKED' });
+  });
+
+  it('classifies 404 and 429 distinctly instead of generic unreachable', async () => {
+    const server = await listen((req, res) => {
+      if (req.url === '/robots.txt') { res.writeHead(404); res.end(); return; }
+      if (req.url === '/limited') { res.writeHead(429); res.end(); return; }
+      res.writeHead(404); res.end('missing');
+    });
+    servers.push(server.close);
+    const connector = createLiveWebsiteConnector({
+      allowPrivateHosts: true, delayMs: 0, timeoutMs: 1500, connectTimeoutMs: 500, maxRetries: 0,
+    });
+    await expect(connector.validateSource({ url: `${server.url}/nope` })).resolves.toMatchObject({
+      ok: false, code: 'WEBSITE_HTTP_ERROR',
+    });
+    await expect(
+      connector.validateSource({ url: `${server.url}/limited` }),
+    ).resolves.toMatchObject({ ok: false, code: 'WEBSITE_RATE_LIMITED' });
   });
 });
 

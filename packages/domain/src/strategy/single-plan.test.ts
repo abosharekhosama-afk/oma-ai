@@ -3,7 +3,9 @@ import { buildPlanWorkRequestDrafts, pillarSourceKey } from './plan-work-request
 import {
   organicPlanInputSchema,
   organicPlanIssues,
+  distributePostsPerWeek,
   pillarKeyFromLabel,
+  planExpandedContentCount,
   postsPerWeekFromText,
 } from './tracks-v2';
 import { deterministicStrategyPlanProposal, validateStrategyPlanProposal } from './plan-proposal';
@@ -16,6 +18,24 @@ describe('DEC-029 4.1 single organic plan model', () => {
     expect(postsPerWeekFromText('8 per month')).toBe(2);
     expect(postsPerWeekFromText('')).toBeNull();
     expect(postsPerWeekFromText('when possible')).toBeNull();
+  });
+
+  it('distributes a total cadence across channels instead of multiplying it (OMA-006)', () => {
+    expect(distributePostsPerWeek(3, 4)).toEqual([1, 1, 1, 0]);
+    expect(distributePostsPerWeek(12, 4)).toEqual([3, 3, 3, 3]);
+    expect(distributePostsPerWeek(3, 1)).toEqual([3]);
+    expect(distributePostsPerWeek(3, 0)).toEqual([]);
+  });
+
+  it('counts exact expanded content for selected plan items (OMA-006)', () => {
+    const items = [
+      { pillar_key: 'education' },
+      { pillar_key: 'offers' },
+      { pillar_key: null },
+      { pillar_key: 'education', already_created: true },
+    ];
+    expect(planExpandedContentCount(items, { education: 16, offers: 8 }, true)).toBe(25);
+    expect(planExpandedContentCount(items, { education: 16, offers: 8 }, false)).toBe(3);
   });
 
   it('builds unique slug pillar keys, falling back for non-latin labels', () => {

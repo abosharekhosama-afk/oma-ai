@@ -7,6 +7,7 @@ import {
   newId,
   pillarKeyFromLabel,
   postsPerWeekFromText,
+  distributePostsPerWeek,
   STRATEGY_PLAN_LIMITS,
   organicPlanInputSchema,
   mergeSeoProposalsIntoOrganicPlan,
@@ -338,12 +339,16 @@ export async function applyFoundationOrganicToPlan(
       .map((f) => f.trim().slice(0, 40))
       .filter(Boolean)
       .slice(0, 8);
+    const seededChannels = channels.slice(0, STRATEGY_PLAN_LIMITS.cadence);
+    // Frequency text is a TOTAL across channels; distributing keeps draft,
+    // plan and calendar on one cadence (OMA-006: 3/week, not 3 per channel).
+    const distributed = distributePostsPerWeek(perWeek ?? 3, seededChannels.length);
     await tx.strategyChannelCadence.createMany({
-      data: channels.slice(0, STRATEGY_PLAN_LIMITS.cadence).map((channel, i) => ({
+      data: seededChannels.map((channel, i) => ({
         ...base,
         id: newId(),
         channel,
-        postsPerWeek: perWeek ?? 3,
+        postsPerWeek: distributed[i] ?? 0,
         formats,
         infoClass: perWeek == null ? ('ASSUMPTION' as const) : ('AI_PROPOSAL' as const),
         source: 'AI_ESTIMATE' as const,

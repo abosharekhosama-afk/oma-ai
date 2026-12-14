@@ -95,12 +95,20 @@ describe('plan drafts with weekly picks (content loop phase 1)', () => {
 });
 
 describe('plan slot angles', () => {
-  it('differentiates extra slot posts and leaves the caption empty', () => {
-    const draft = { title: { en: 'S — Education', ar: 'S — تعليم' } };
+  it('differentiates extra slot posts and proposes a caption from the key message', () => {
+    const draft = {
+      title: { en: 'S — Education', ar: 'S — تعليم' },
+      brief: {
+        objective: { en: 'o', ar: 'o' },
+        audience: { en: 'a', ar: 'a' },
+        keyMessage: { en: 'Learn daily', ar: 'تعلّم يومياً' },
+      },
+    };
     const first = planSlotContentText(draft, 0);
     const second = planSlotContentText(draft, 1);
     expect(first.titleEn).not.toBe(second.titleEn);
-    expect(first.captionEn).toBeNull();
+    expect(first.captionEn).toContain('Learn daily');
+    expect(first.captionAr).toContain('تعلّم يومياً');
     expect(first.titleAr).toContain('·');
     expect(planSlotAngle(0).key).not.toBe('spotlight');
     expect(planSlotAngle(5).key).toBe('spotlight');

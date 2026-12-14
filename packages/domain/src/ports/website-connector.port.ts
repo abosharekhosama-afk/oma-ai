@@ -31,6 +31,8 @@ export type ValidateSourceResult = {
   ok: boolean;
   reason?: string;
   code?: string;
+  /** Set when validation succeeded on the www/apex alternate form; persist this URL. */
+  resolvedUrl?: string;
 };
 
 export interface WebsiteConnectorPort {

@@ -18,7 +18,9 @@ const MAX_CARD_ATTRIBUTES = 4;
 
 /** Store facts worth showing on the card (brand/tags first; long values are skipped). */
 function visibleAttributes(list: DiscoveredProduct['attributes']) {
-  return (list ?? []).filter((a) => a.value && a.value.length <= 140).slice(0, MAX_CARD_ATTRIBUTES);
+  return (list ?? [])
+    .filter((a) => a.label !== 'quality' && a.value && a.value.length <= 140)
+    .slice(0, MAX_CARD_ATTRIBUTES);
 }
 
 function attributeLabel(t: (key: string) => string, label: string) {
@@ -101,6 +103,14 @@ export function DiscoveryProductCard({
             {product.name}
           </h3>
           <StatusChip status={product.kind} label={statusLabel(t, product.kind)} />
+          {product.quality && !product.quality.complete ? (
+            <StatusChip
+              tone="warning"
+              label={`${t('brand.discovery.incompleteProduct')}: ${product.quality.missing_fields
+                .map((f) => t(`brand.discovery.missing.${f}`))
+                .join('، ')}`}
+            />
+          ) : null}
         </header>
 
         {price || availability ? (

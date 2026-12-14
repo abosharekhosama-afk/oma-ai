@@ -946,6 +946,7 @@ export class StrategyController {
     @Param('brandId') brandId: string,
     @Param('strategyId') strategyId: string,
     @Param('versionId') versionId: string,
+    @Query('weeks') weeks?: string,
   ) {
     this.requireTenant(req);
     return strategyPlanRequestsService.previewPlanToRequests(
@@ -953,6 +954,7 @@ export class StrategyController {
       brandId,
       strategyId,
       versionId,
+      weeks ? Number(weeks) : undefined,
     );
   }
 
@@ -1060,10 +1062,32 @@ export class StrategyController {
         campaign_id?: string | null;
       };
       calendar?: { start_date?: string; weeks?: number; use_optimal_times?: boolean } | null;
+      expected_content_count?: number;
     },
   ) {
     this.requireTenant(req);
     return strategyPlanRequestsService.commitPlanToRequests(
+      req.oma!.tenantId!,
+      req.oma!.userId!,
+      brandId,
+      strategyId,
+      versionId,
+      body,
+      req.oma!.correlationId,
+    );
+  }
+
+  @Post('strategies/:strategyId/versions/:versionId/plan-to-requests/undo')
+  @UseGuards(CsrfGuard)
+  async undoPlanCommit(
+    @Req() req: Request,
+    @Param('brandId') brandId: string,
+    @Param('strategyId') strategyId: string,
+    @Param('versionId') versionId: string,
+    @Body() body: { request_ids?: string[]; content_ids?: string[] },
+  ) {
+    this.requireTenant(req);
+    return strategyPlanRequestsService.undoPlanCommit(
       req.oma!.tenantId!,
       req.oma!.userId!,
       brandId,

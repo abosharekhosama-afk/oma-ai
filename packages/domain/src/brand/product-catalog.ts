@@ -1,5 +1,6 @@
 import { isProductDetailUrl, mergeProductRecords } from './product-detection';
 import { productNameKey, type ExtractedProduct } from './product-values';
+import { assessExtractedProduct, qualityAttribute } from './product-quality';
 
 const LOCALE_SEGMENT = /^[a-z]{2}(?:-[a-z]{2})?$/i;
 
@@ -86,6 +87,8 @@ export type CatalogEntry = {
  */
 export class ProductCatalogAccumulator {
   private readonly entries: Array<CatalogEntry & { keys: Keys }> = [];
+  /** Store locations rejected by the quality gate (OMA-005), never presented as products. */
+  rejectedStoreLocations = 0;
 
   constructor(private readonly maxProducts = 1000) {}
 
@@ -93,7 +96,22 @@ export class ProductCatalogAccumulator {
     return this.entries.length;
   }
 
-  add(product: ExtractedProduct, pageUrl?: string): CatalogEntry | null {
+  add(rawProduct: ExtractedProduct, pageUrl?: string): CatalogEntry | null {
+    const quality = assessExtractedProduct(rawProduct);
+    if (quality.classification === 'STORE_LOCATION') {
+      this.rejectedStoreLocations += 1;
+      return null;
+    }
+    const tag = qualityAttribute(quality);
+    const product: ExtractedProduct = tag
+      ? {
+          ...rawProduct,
+          attributes: [
+            ...(rawProduct.attributes ?? []).filter((a) => a.label !== 'quality'),
+            tag,
+          ],
+        }
+      : rawProduct;
     const keys = keysOf(product);
     const existing = this.entries.find((entry) => matches(entry.keys, keys));
     if (existing) {
