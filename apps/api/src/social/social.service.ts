@@ -56,20 +56,41 @@ export function oauthRedirectUri(network: SocialNetworkCode, env = process.env):
               ? env.X_REDIRECT_URI
               : network === 'linkedin'
                 ? env.LINKEDIN_REDIRECT_URI
-                : undefined;
+                : network === 'youtube'
+                  ? env.YOUTUBE_REDIRECT_URI
+                  : undefined;
   if (explicit?.trim()) return explicit.trim();
 
+  // The web origin proxies /api/* to the API, so callbacks must resolve to it. WEB_ORIGIN
+  // (already set for CORS) comes before API_PUBLIC_URL so a missing WEB_BASE_URL no longer
+  // leaks the Render host into the redirect URI (redirect_uri_mismatch).
   const base = (
     env.SOCIAL_OAUTH_REDIRECT_BASE ||
     env.WEB_BASE_URL ||
+    firstOrigin(env.WEB_ORIGIN) ||
     env.API_PUBLIC_URL ||
     ''
   ).replace(/\/+$/, '');
   return `${base}/api/v1/social/oauth/${network}/callback`;
 }
 
+/** First https origin of a comma-separated WEB_ORIGIN list (CORS may list several). */
+export function firstOrigin(raw: string | undefined): string {
+  return (
+    (raw ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .find(Boolean) ?? ''
+  );
+}
+
 function webBase(env = process.env) {
-  return (env.WEB_BASE_URL || env.SOCIAL_OAUTH_REDIRECT_BASE || '').replace(/\/+$/, '');
+  return (
+    env.WEB_BASE_URL ||
+    env.SOCIAL_OAUTH_REDIRECT_BASE ||
+    firstOrigin(env.WEB_ORIGIN) ||
+    ''
+  ).replace(/\/+$/, '');
 }
 
 export function mapSocialPage(p: {

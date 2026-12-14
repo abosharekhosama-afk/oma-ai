@@ -41,6 +41,7 @@ Vercel origin and keeps the signed-in session cookie first-party. Register exact
 | TikTok                              | `https://oma-ai-ecru.vercel.app/api/v1/social/oauth/tiktok/callback`                                                                               |
 | X                                   | `https://oma-ai-ecru.vercel.app/api/v1/social/oauth/x/callback`                                                                                    |
 | WhatsApp (same Meta app)            | `https://oma-ai-ecru.vercel.app/api/v1/social/oauth/whatsapp/callback`                                                                             |
+| YouTube (Google OAuth client)       | `https://oma-ai-ecru.vercel.app/api/v1/social/oauth/youtube/callback`                                                                              |
 
 Webhook callback URLs (no session cookie; signature-verified):
 
@@ -144,16 +145,42 @@ Scopes: `tweet.read tweet.write users.read offline.access dm.read dm.write` (PKC
 Posting requires an X API plan that allows `POST /2/tweets`. Text only. Direct Messages need
 the DM product on the developer app; reconnect existing X accounts after adding DM scopes.
 
+## YouTube
+
+| Variable                                    | Where       | Value                                                                                                            |
+| ------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | API, worker | Google OAuth Web client (shared with Google login). Override with `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET`. |
+| `YOUTUBE_REDIRECT_URI`                      | API         | Optional explicit callback; otherwise `SOCIAL_OAUTH_REDIRECT_BASE` → `WEB_BASE_URL` → `WEB_ORIGIN`.              |
+| `YOUTUBE_PRIVACY_STATUS`                    | worker      | `public` (default) / `unlisted` / `private`.                                                                     |
+| `YOUTUBE_CATEGORY_ID`                       | worker      | Default `22`.                                                                                                    |
+| `YOUTUBE_TITLE_SOURCE`                      | worker      | `caption` (default, first caption line) or `title` (post title).                                                 |
+
+Google Cloud: enable **YouTube Data API v3** and **YouTube Analytics API**; add the scopes
+`youtube.upload`, `youtube.readonly` and `yt-analytics.readonly` to the OAuth consent screen;
+register the redirect URL above. These scopes are sensitive/restricted: until Google verifies
+the app only test users can connect, and until the project passes the YouTube API audit every
+upload is locked to **private** (OMA flags this as `youtube_private_lock` on the account).
+An upload costs ~1,600 of the default 10,000 daily quota units (≈6 uploads/day per project);
+`quotaExceeded` is shown as a clear error and insights back off as rate-limited.
+
+Publishing: one video per post (MP4/MOV/WebM) via resumable upload; an optional JPEG/PNG
+(≤2 MB) becomes the custom thumbnail (needs a verified channel; failure never blocks the
+publish). Reel/Story content (or a vertical video ≤60s) gets `#Shorts` and a `/shorts/` URL.
+Hashtags become tags. Insights: Data API statistics (views, likes, comments) + YouTube
+Analytics (watch time, average view duration/percentage, subscribers gained, shares, thumbnail
+impressions/CTR when the channel has them). Daily channel snapshot: subscribers + daily views.
+
 ## Channel readiness (connect / publish / inbox / insights)
 
-| Network   | Connect (OAuth)                   | Feed publish                       | Inbox messages / comments                       | Engagement insights                      |
-| --------- | --------------------------------- | ---------------------------------- | ----------------------------------------------- | ---------------------------------------- |
-| Facebook  | `META_APP_ID` + `META_APP_SECRET` | Pages Graph posts                  | Webhooks + 14-day comment/DM pull               | Post impressions / engaged users         |
-| Instagram | Same Meta app                     | Professional account media publish | Webhooks + media comments / DMs                 | Media insights (reconnect for new scope) |
-| LinkedIn  | `LINKEDIN_CLIENT_ID` + secret     | Member (and org) posts             | Webhooks (partner messaging not in this phase)  | Social actions likes/comments            |
-| TikTok    | `TIKTOK_CLIENT_KEY` + secret      | Direct Post after `video.publish`  | Webhooks (business messaging not in this phase) | Video query counts when API allows       |
-| X         | `X_CLIENT_ID` + secret            | `POST /2/tweets`                   | Account Activity webhooks + DM/mention pull     | Tweet `public_metrics`                   |
-| WhatsApp  | Same Meta app + WhatsApp product  | **No** — messaging channel         | Cloud API webhooks + Inbox replies              | Not a feed post                          |
+| Network   | Connect (OAuth)                   | Feed publish                        | Inbox messages / comments                       | Engagement insights                      |
+| --------- | --------------------------------- | ----------------------------------- | ----------------------------------------------- | ---------------------------------------- |
+| Facebook  | `META_APP_ID` + `META_APP_SECRET` | Pages Graph posts                   | Webhooks + 14-day comment/DM pull               | Post impressions / engaged users         |
+| Instagram | Same Meta app                     | Professional account media publish  | Webhooks + media comments / DMs                 | Media insights (reconnect for new scope) |
+| LinkedIn  | `LINKEDIN_CLIENT_ID` + secret     | Member (and org) posts              | Webhooks (partner messaging not in this phase)  | Social actions likes/comments            |
+| TikTok    | `TIKTOK_CLIENT_KEY` + secret      | Direct Post after `video.publish`   | Webhooks (business messaging not in this phase) | Video query counts when API allows       |
+| X         | `X_CLIENT_ID` + secret            | `POST /2/tweets`                    | Account Activity webhooks + DM/mention pull     | Tweet `public_metrics`                   |
+| WhatsApp  | Same Meta app + WhatsApp product  | **No** — messaging channel          | Cloud API webhooks + Inbox replies              | Not a feed post                          |
+| YouTube   | `GOOGLE_CLIENT_ID` + secret       | Resumable `videos.insert` (+Shorts) | Not in this phase                               | Data API stats + YouTube Analytics       |
 
 Shared: `SOCIAL_TOKEN_ENCRYPTION_KEY` on **API and worker**, public `SOCIAL_OAUTH_REDIRECT_BASE` (or `WEB_BASE_URL`), and webhook URLs reachable from the internet (`API_PUBLIC_URL`). Leave a network's keys blank to keep the honest "Not available yet" chip.
 

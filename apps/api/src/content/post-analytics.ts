@@ -104,6 +104,34 @@ export function metricsFromInsightsJson(raw: string | null | undefined): {
   };
 }
 
+/** Video-only metrics (YouTube Analytics) kept in insightsJson; null when none are present. */
+export type VideoMetrics = {
+  watch_time_minutes: number | null;
+  avg_view_duration_sec: number | null;
+  avg_view_percentage: number | null;
+  subscribers_gained: number | null;
+  impressions_ctr: number | null;
+};
+
+export function videoMetricsFromInsightsJson(raw: string | null | undefined): VideoMetrics | null {
+  if (!raw) return null;
+  let v: Record<string, unknown>;
+  try {
+    v = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (!v || typeof v !== 'object') return null;
+  const out: VideoMetrics = {
+    watch_time_minutes: finite(v.watchTimeMinutes),
+    avg_view_duration_sec: finite(v.avgViewDurationSec),
+    avg_view_percentage: finite(v.avgViewPercentage),
+    subscribers_gained: finite(v.subscribersGained),
+    impressions_ctr: finite(v.impressionsCtr),
+  };
+  return Object.values(out).some((x) => x != null) ? out : null;
+}
+
 type HistoryRow = {
   window: 'H24' | 'D7' | 'D30';
   capturedAt: Date;
@@ -478,6 +506,7 @@ export async function loadPostAnalytics(
       external_post_url: t.externalPostUrl ?? null,
       status,
       metrics: latestMetrics,
+      video_metrics: videoMetricsFromInsightsJson(t.insightsJson),
       metrics_at: latestAt ? latestAt.toISOString() : null,
       windows,
       series: buildSeries(

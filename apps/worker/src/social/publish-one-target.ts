@@ -148,7 +148,7 @@ export async function publishOneTarget(
     const mediaUrls =
       network === 'tiktok' ? prepared.map((p) => mediaProxyUrl(p.url)) : prepared.map((p) => p.url);
     const media =
-      prepared.length && (network === 'tiktok' || network === 'facebook')
+      prepared.length && (network === 'tiktok' || network === 'facebook' || network === 'youtube')
         ? prepared.map((p, i) => ({
             url: mediaUrls[i]!,
             mime: p.mime,
@@ -158,6 +158,7 @@ export async function publishOneTarget(
     const adapterPage = pageForAdapter(page, key);
     const res = await adapter.publish(adapterPage, {
       text,
+      title: item.titleEn,
       mediaUrls,
       media,
       contentType: item.contentType,

@@ -18,7 +18,8 @@ export type BrandMemberCandidate = Pick<
   'user_id' | 'name' | 'email' | 'avatar_url'
 >;
 
-export type SocialNetwork = 'facebook' | 'instagram' | 'linkedin' | 'tiktok' | 'x' | 'whatsapp';
+export type SocialNetwork =
+  'facebook' | 'instagram' | 'linkedin' | 'tiktok' | 'x' | 'whatsapp' | 'youtube';
 export const SOCIAL_NETWORKS: SocialNetwork[] = [
   'facebook',
   'instagram',
@@ -26,6 +27,7 @@ export const SOCIAL_NETWORKS: SocialNetwork[] = [
   'tiktok',
   'x',
   'whatsapp',
+  'youtube',
 ];
 /** Calendar/feed compose — WhatsApp is inbox-only; X is not offered. */
 export const FEED_SOCIAL_NETWORKS: SocialNetwork[] = SOCIAL_NETWORKS.filter(
