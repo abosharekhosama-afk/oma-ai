@@ -1365,6 +1365,9 @@ model StrategyKpi {
   manualValueAt     DateTime?
   manualNote        String?
   manualBy          String?
+  /// Phase 4: AUTO = dynamic target from the brand's own history (falls back to targetNumber,
+  /// then a plan default for new brands) | FIXED = always targetNumber.
+  targetMode        String               @default("AUTO")
   version           StrategyVersion      @relation(fields: [strategyVersionId], references: [id])
 
   @@index([tenantId, strategyVersionId])
@@ -3725,6 +3728,24 @@ model StrategyMonthlyReview {
   createdAt       DateTime @default(now())
 
   @@unique([sourceVersionId, month])
+  @@index([tenantId, brandId, strategyId, createdAt])
+}
+
+/// Phase 4: a monthly review applied to one week of the plan (one-click). One row per review +
+/// week makes the apply idempotent; changesJson keeps exactly what changed (before → after).
+model StrategyPlanAdjustment {
+  id          String   @id
+  tenantId    String
+  brandId     String
+  strategyId  String
+  reviewId    String
+  /// YYYY-MM-DD (Monday, brand timezone) of the week that was changed.
+  weekStart   String
+  changesJson String
+  createdBy   String
+  createdAt   DateTime @default(now())
+
+  @@unique([reviewId, weekStart])
   @@index([tenantId, brandId, strategyId, createdAt])
 }
 

@@ -25,3 +25,4 @@ export * from './content-tagging';
 export * from './content-variants';
 export * from './ai-brand-budget';
 export * from './ai-cache';
+export * from './brand-optimal-times';

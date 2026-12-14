@@ -35,6 +35,8 @@ type CalendarSummary = {
   max_weeks?: number;
   slots_in_default?: number;
   by_pillar?: Record<string, number>;
+  /** Phase 4: channels with measured best posting times (used for slot times by default). */
+  optimal_time_channels?: string[];
 } | null;
 
 type ImpactItem = {
@@ -118,6 +120,7 @@ export function StrategyPlanRequestsPanel({ brandId, strategyId, versionId }: Pr
   const [page, setPage] = useState(0);
   const [startDate, setStartDate] = useState(daysFromToday(1));
   const [weeks, setWeeks] = useState('4');
+  const [useOptimalTimes, setUseOptimalTimes] = useState(true);
   const [showAllCatalog, setShowAllCatalog] = useState(false);
 
   const pick = useCallback(
@@ -232,7 +235,13 @@ export function StrategyPlanRequestsPanel({ brandId, strategyId, versionId }: Pr
             ...(calendarOn ? {} : { due_at: dueAt ? `${dueAt}T12:00:00.000Z` : null }),
             campaign_id: campaignId || null,
           },
-          calendar: calendarOn ? { start_date: startDate, weeks: Number(weeks) || 4 } : null,
+          calendar: calendarOn
+            ? {
+                start_date: startDate,
+                weeks: Number(weeks) || 4,
+                use_optimal_times: useOptimalTimes,
+              }
+            : null,
         }),
       });
       if (res.data.created_request_ids.length > 0) {
@@ -530,6 +539,24 @@ export function StrategyPlanRequestsPanel({ brandId, strategyId, versionId }: Pr
                     .replace('{perWeek}', String(calendar!.posts_per_week))
                     .replace('{total}', String(calendar!.posts_per_week * (Number(weeks) || 4)))}
                 </p>
+                <div className="oma-field-span" data-testid="strategy-plan-optimal-times">
+                  <CheckboxField
+                    checked={useOptimalTimes}
+                    disabled={busy}
+                    onChange={(e) => setUseOptimalTimes(e.target.checked)}
+                    data-testid="strategy-plan-optimal-times-toggle"
+                  >
+                    {t('strategy.review.calendar.optimalTimes')}
+                  </CheckboxField>
+                  <p className="oma-muted">
+                    {calendar?.optimal_time_channels?.length
+                      ? t('strategy.review.calendar.optimalTimesOn').replace(
+                          '{channels}',
+                          calendar.optimal_time_channels.join(', '),
+                        )
+                      : t('strategy.review.calendar.optimalTimesNone')}
+                  </p>
+                </div>
               </>
             ) : null}
             <label>

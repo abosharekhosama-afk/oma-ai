@@ -2097,6 +2097,20 @@
         ]
       }
     },
+    "/api/v1/brands/{brandId}/strategies/{strategyId}/versions/{versionId}/kpis/{kpiId}/target-mode": {
+      "post": {
+        "operationId": "StrategyController_setKpiTargetMode",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Strategy"
+        ]
+      }
+    },
     "/api/v1/brands/{brandId}/strategies/{strategyId}/versions/{versionId}/kpis/{kpiId}": {
       "delete": {
         "operationId": "StrategyController_deleteKpi",
@@ -2645,6 +2659,32 @@
         ]
       }
     },
+    "/api/v1/brands/{brandId}/strategies/{strategyId}/monthly-reviews/{reviewId}/apply-next-week": {
+      "get": {
+        "operationId": "StrategyMonthlyReviewController_applyPreview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "StrategyMonthlyReview"
+        ]
+      },
+      "post": {
+        "operationId": "StrategyMonthlyReviewController_applyNextWeek",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "StrategyMonthlyReview"
+        ]
+      }
+    },
     "/api/v1/brands/{brandId}/strategies/{strategyId}/monthly-reviews": {
       "get": {
         "operationId": "StrategyMonthlyReviewController_list",
@@ -2656,6 +2696,34 @@
         },
         "tags": [
           "StrategyMonthlyReview"
+        ]
+      }
+    },
+    "/api/v1/brands/{brandId}/content-gaps": {
+      "get": {
+        "operationId": "ContentGapsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ContentGaps"
+        ]
+      }
+    },
+    "/api/v1/brands/{brandId}/content-gaps/make-content": {
+      "post": {
+        "operationId": "ContentGapsController_makeContent",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ContentGaps"
         ]
       }
     },

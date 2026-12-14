@@ -212,6 +212,8 @@ const routeRequirements: Record<string, string[]> = {
   'DELETE /api/v1/brands/:brandId/strategies/:strategyId/versions/:versionId/competitors/:competitorId':
     ['strategy.edit'],
   'POST /api/v1/brands/:brandId/strategies/:strategyId/versions/:versionId/kpis': ['strategy.edit'],
+  'POST /api/v1/brands/:brandId/strategies/:strategyId/versions/:versionId/kpis/:kpiId/target-mode':
+    ['strategy.edit'],
   'DELETE /api/v1/brands/:brandId/strategies/:strategyId/versions/:versionId/kpis/:kpiId': [
     'strategy.edit',
   ],

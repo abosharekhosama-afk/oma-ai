@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { getPrisma, tenantWhere } from '@oma/db';
+import { getPrisma, loadBrandOptimalTimeRows, tenantWhere } from '@oma/db';
 import {
   DomainError,
   buildPlanWorkRequestDrafts,
@@ -10,6 +10,8 @@ import {
   comparableFromStored,
   catalogOfferingsFromDiscoveryRows,
   buildCalendarSlots,
+  channelsWithOptimalTimes,
+  preferredTimesFromSlots,
   dueBeforePlanned,
   isDateKey,
   spreadPlannedDates,
@@ -466,8 +468,11 @@ export class StrategyPlanRequestsService {
         due_at?: string | null;
         campaign_id?: string | null;
       };
-      /** DEC-029 4.2: spread organic work over dated calendar slots. */
-      calendar?: { start_date?: string; weeks?: number } | null;
+      /**
+       * DEC-029 4.2: spread organic work over dated calendar slots. Phase 4: slot times use the
+       * brand's measured best times unless use_optimal_times is false (user override).
+       */
+      calendar?: { start_date?: string; weeks?: number; use_optimal_times?: boolean } | null;
     },
     correlationId?: string,
   ) {
@@ -657,6 +662,8 @@ export class StrategyPlanRequestsService {
               planned_slots: schedule.plan.slots.length,
               slots_created: slotsCreated,
               truncated: schedule.plan.truncated,
+              optimal_times_used: schedule.optimalUsed,
+              optimal_slots: schedule.plan.slots.filter((s) => s.time_source === 'optimal').length,
             }
           : null,
       },
@@ -787,7 +794,8 @@ export class StrategyPlanRequestsService {
     tenantId: string,
     brandId: string,
     version: Awaited<ReturnType<typeof this.loadApprovedVersion>>,
-    calendar: { start_date?: string; weeks?: number } | null | undefined,
+    calendar:
+      { start_date?: string; weeks?: number; use_optimal_times?: boolean } | null | undefined,
   ) {
     if (calendar === null || !version.organicEnabled) return null;
     const plan = await readStrategyPlan(getPrisma(), version.id);
@@ -819,14 +827,22 @@ export class StrategyPlanRequestsService {
       );
     }
     const timezone = await brandTimezone(tenantId, brandId);
+    // Phase 4: measured best times by default; `use_optimal_times: false` keeps the default hours.
+    const preferredTimes =
+      calendar?.use_optimal_times === false
+        ? null
+        : preferredTimesFromSlots(await loadBrandOptimalTimeRows(tenantId, brandId));
+    const optimalUsed = channelsWithOptimalTimes(preferredTimes).length > 0;
     return {
       timezone,
+      optimalUsed,
       plan: buildCalendarSlots({
         cadence,
         pillars: plan.organic.pillars,
         startDate,
         weeks,
         timezone,
+        preferredTimes: optimalUsed ? preferredTimes : null,
       }),
     };
   }
@@ -862,6 +878,10 @@ export class StrategyPlanRequestsService {
       max_weeks: STRATEGY_CALENDAR_LIMITS.maxWeeks,
       slots_in_default: sample.slots.length,
       by_pillar,
+      // Phase 4: channels whose slots will use the brand's measured best times by default.
+      optimal_time_channels: channelsWithOptimalTimes(
+        preferredTimesFromSlots(await loadBrandOptimalTimeRows(version.tenantId, version.brandId)),
+      ),
       channels: cadence.map((c) => ({ channel: c.channel, posts_per_week: c.posts_per_week })),
     };
   }

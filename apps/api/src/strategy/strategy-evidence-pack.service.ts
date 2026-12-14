@@ -12,6 +12,7 @@ import {
   DomainError,
   buildStrategyEvidencePack,
   clampEvidenceDays,
+  computeContentGaps,
   computeHookStats,
   evidenceHooks,
   evidenceTrends,
@@ -19,6 +20,7 @@ import {
   summarizeListening,
   type StrategyEvidencePack,
 } from '@oma/domain';
+import { loadContentGapDocs } from './content-gaps.service';
 
 const DAY_MS = 86_400_000;
 const CACHE_TTL_MS = 10 * 60_000;
@@ -82,6 +84,16 @@ export async function loadStrategyEvidencePack(
       loadBrandCategoryTrends(tenantId, brandId, now),
     ]);
   // Hook / CTA winners (measured by D7 score; A/B wins count extra). Never blocks the pack.
+  // Phase 4: content gaps (listening/trend demand vs the brand's own recent + planned posts).
+  const contentGaps = await loadContentGapDocs(tenantId, brandId, now)
+    .then((docs) =>
+      computeContentGaps({
+        clusters: listeningClusters?.clusters ?? [],
+        trends: categoryTrends,
+        docs,
+      }),
+    )
+    .catch(() => []);
   const hooks = await loadAbResultsForStats(tenantId, brandId, from)
     .then((ab) => evidenceHooks(computeHookStats(scored, ab)))
     .catch(() => null);
@@ -190,6 +202,7 @@ export async function loadStrategyEvidencePack(
     competitors: competitorSummary,
     trends: evidenceTrends(categoryTrends),
     hooks,
+    contentGaps,
   });
   cache.set(key, { at: Date.now(), pack });
   if (cache.size > 500) cache.delete(cache.keys().next().value!);
