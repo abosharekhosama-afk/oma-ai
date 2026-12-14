@@ -85,6 +85,9 @@ export function resolveDirectPostPermalink(
     if (net.includes('linkedin')) {
       return `https://www.linkedin.com/feed/update/${encodeURIComponent(postId)}/`;
     }
+    if (net.includes('youtube') || net === 'yt') {
+      return `https://www.youtube.com/watch?v=${encodeURIComponent(postId)}`;
+    }
     if (net === 'x' || net.includes('twitter')) {
       return `https://x.com/i/web/status/${encodeURIComponent(postId)}`;
     }

@@ -923,6 +923,14 @@ export type PostAnalyticsTarget = {
   external_post_url: string | null;
   status: PostAnalyticsStatus;
   metrics: PostMetrics | null;
+  /** YouTube Analytics extras (watch time, retention, subscribers); absent for other networks. */
+  video_metrics?: {
+    watch_time_minutes: number | null;
+    avg_view_duration_sec: number | null;
+    avg_view_percentage: number | null;
+    subscribers_gained: number | null;
+    impressions_ctr: number | null;
+  } | null;
   metrics_at: string | null;
   windows: Record<'H24' | 'D7' | 'D30', { captured_at: string; metrics: PostMetrics } | null>;
   series: Array<{ at: string; label: 'H24' | 'D7' | 'D30' | 'latest'; metrics: PostMetrics }>;

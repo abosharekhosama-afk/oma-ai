@@ -57,6 +57,15 @@ const INTEGRATIONS: Integration[] = [
     purpose: { en: 'Publish short videos', ar: 'نشر الفيديوهات القصيرة' },
   },
   {
+    id: 'youtube',
+    category: 'social',
+    name: { en: 'YouTube', ar: 'يوتيوب' },
+    purpose: {
+      en: 'Upload videos and Shorts, read views and watch time',
+      ar: 'رفع الفيديوهات والشورتس وقراءة المشاهدات ووقت المشاهدة',
+    },
+  },
+  {
     id: 'linkedin',
     category: 'social',
     name: { en: 'LinkedIn', ar: 'لينكدإن' },

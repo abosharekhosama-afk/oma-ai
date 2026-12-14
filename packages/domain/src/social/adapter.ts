@@ -5,6 +5,7 @@ export const SOCIAL_NETWORKS = [
   'tiktok',
   'x',
   'whatsapp',
+  'youtube',
 ] as const;
 export type SocialNetworkCode = (typeof SOCIAL_NETWORKS)[number];
 
@@ -46,11 +47,26 @@ export type PublishInput = {
   mediaUrl?: string | null;
   mediaUrls?: string[] | null;
   /** Optional media metadata required by providers that validate format and file size. */
-  media?: Array<{ url: string; mime: string; sizeBytes?: number }>;
+  media?: Array<{
+    url: string;
+    mime: string;
+    sizeBytes?: number;
+    width?: number;
+    height?: number;
+    durationSec?: number;
+  }>;
+  /** Optional post title (YouTube video title when YOUTUBE_TITLE_SOURCE=title, else fallback). */
+  title?: string | null;
   /** Content type so adapters can pick Story / Reels / Carousel endpoints. */
   contentType?: 'POST' | 'REEL' | 'CAROUSEL' | 'STATIC' | 'STORY' | 'VIDEO' | string | null;
 };
-export type PublishResult = { externalId: string; url: string | null; pending?: boolean };
+export type PublishResult = {
+  externalId: string;
+  url: string | null;
+  pending?: boolean;
+  /** Non-fatal provider notes (e.g. YouTube private lock, thumbnail rejected). */
+  warnings?: string[];
+};
 export type PublishStatusResult =
   | { status: 'PENDING' }
   | {
@@ -74,6 +90,18 @@ export type PostInsights = {
   saves?: number;
   /** Link / post clicks when the network reports them (LinkedIn). */
   clicks?: number;
+  /** YouTube: favorites (deprecated by YouTube, usually 0). */
+  favorites?: number;
+  /** YouTube Analytics: estimated minutes watched. */
+  watchTimeMinutes?: number;
+  /** YouTube Analytics: average view duration in seconds. */
+  avgViewDurationSec?: number;
+  /** YouTube Analytics: average percentage of the video watched. */
+  avgViewPercentage?: number;
+  /** YouTube Analytics: subscribers gained from this video. */
+  subscribersGained?: number;
+  /** YouTube Analytics: thumbnail impressions click-through rate (percent). */
+  impressionsCtr?: number;
   fetchedAt: string;
 };
 
@@ -89,6 +117,10 @@ export type AccountInsights = {
   reach?: number;
   /** Impressions over the last day. */
   impressions?: number;
+  /** Lifetime views of the account (YouTube channel). */
+  totalViews?: number;
+  /** Number of public videos (YouTube channel). */
+  videoCount?: number;
   fetchedAt: string;
 };
 

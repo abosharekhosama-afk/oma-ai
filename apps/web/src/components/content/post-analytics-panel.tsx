@@ -60,6 +60,7 @@ const NETWORK_LABEL: Record<string, string> = {
   tiktok: 'TikTok',
   x: 'X',
   whatsapp: 'WhatsApp',
+  youtube: 'YouTube',
 };
 
 export function networkLabel(network: string): string {
@@ -87,6 +88,57 @@ function formatWhen(iso: string | null | undefined, locale: string): string | nu
     dateStyle: 'medium',
     timeStyle: 'short',
   });
+}
+
+type VideoMetricsView = NonNullable<PostAnalyticsTarget['video_metrics']>;
+
+/** Formats one YouTube video metric (minutes, mm:ss, percent, count). */
+export function formatVideoMetric(
+  key: keyof VideoMetricsView,
+  value: number | null,
+  locale: string,
+): string {
+  if (value == null) return '—';
+  const nf = (n: number, max = 0) =>
+    new Intl.NumberFormat(locale.startsWith('ar') ? 'ar-EG-u-nu-latn' : 'en', {
+      maximumFractionDigits: max,
+    }).format(n);
+  if (key === 'avg_view_duration_sec') {
+    const s = Math.round(value);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  if (key === 'avg_view_percentage' || key === 'impressions_ctr') return nf(value, 1) + '%';
+  return nf(value);
+}
+
+function VideoMetricsBlock({
+  vm,
+  locale,
+  t,
+}: {
+  vm: VideoMetricsView;
+  locale: string;
+  t: (k: string) => string;
+}) {
+  const keys = (Object.keys(vm) as Array<keyof VideoMetricsView>).filter((k) => vm[k] != null);
+  if (!keys.length) return null;
+  return (
+    <section className="oma-post-analytics__sec" data-testid="post-analytics-video">
+      <header className="oma-post-analytics__sec-head">
+        <h4>{t('content.analytics.video.title')}</h4>
+      </header>
+      <div className="oma-post-analytics__tiles">
+        {keys.map((k) => (
+          <div key={k} className="oma-post-analytics__tile" data-metric={k}>
+            <span className="oma-post-analytics__tile-label">
+              {t('content.analytics.video.' + k)}
+            </span>
+            <strong className="oma-ltr">{formatVideoMetric(k, vm[k], locale)}</strong>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 export type ChartPoint = { at: string; label: string; value: number };
@@ -505,6 +557,10 @@ export function PostAnalyticsPanel({
             <p className="oma-post-analytics__hint">{t('content.analytics.chart.pick_platform')}</p>
           ) : null}
         </section>
+      ) : null}
+
+      {detailTarget?.video_metrics ? (
+        <VideoMetricsBlock vm={detailTarget.video_metrics} locale={locale} t={t} />
       ) : null}
 
       {detailTarget && detailTarget.metrics ? (

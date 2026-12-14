@@ -2605,6 +2605,7 @@ enum SocialNetwork {
   TIKTOK
   X
   WHATSAPP
+  YOUTUBE
 }
 
 enum SocialPageStatus {

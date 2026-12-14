@@ -4,7 +4,7 @@
  * Kept framework-free so it is unit-testable.
  */
 export type PreviewNetwork =
-  'instagram' | 'facebook' | 'linkedin' | 'x' | 'tiktok' | 'whatsapp' | 'generic';
+  'instagram' | 'facebook' | 'linkedin' | 'x' | 'tiktok' | 'whatsapp' | 'youtube' | 'generic';
 export type PreviewContentType = 'REEL' | 'CAROUSEL' | 'STATIC' | 'STORY' | 'POST';
 export type PreviewLayout = 'feed' | 'vertical';
 
@@ -16,13 +16,17 @@ export function resolveNetwork(channel: string | null | undefined): PreviewNetwo
   if (c.includes('tiktok') || c === 'tt') return 'tiktok';
   if (c.includes('twitter') || c === 'x' || /(^|\W)x(\W|$)/.test(c)) return 'x';
   if (c.includes('whatsapp') || c === 'wa') return 'whatsapp';
+  if (c.includes('youtube') || c === 'yt') return 'youtube';
   return 'generic';
 }
 
 /** Story / reel / TikTok posts render as a full-screen 9:16 frame. */
 export function resolveLayout(network: PreviewNetwork, type: PreviewContentType): PreviewLayout {
   if (network === 'tiktok') return 'vertical';
-  if ((network === 'instagram' || network === 'facebook') && (type === 'STORY' || type === 'REEL'))
+  if (
+    (network === 'instagram' || network === 'facebook' || network === 'youtube') &&
+    (type === 'STORY' || type === 'REEL')
+  )
     return 'vertical';
   return 'feed';
 }
@@ -37,6 +41,7 @@ export function aspectRatioFor(network: PreviewNetwork, type: PreviewContentType
     case 'linkedin':
       return type === 'REEL' ? '16 / 9' : '1.91 / 1';
     case 'x':
+    case 'youtube':
       return '16 / 9';
     default:
       return '4 / 3';
@@ -51,6 +56,7 @@ export const CAPTION_LIMIT: Record<PreviewNetwork, number> = {
   x: 280,
   tiktok: 90,
   whatsapp: 240,
+  youtube: 100,
   generic: 240,
 };
 
