@@ -630,12 +630,12 @@
   gap: 4px 6px;
   padding: 4px 0 12px;
   font-size: 13px;
-  color: #667085;
+  color: var(--oma-home-muted);
 }
 .oma-mp-trail button {
   border: 0;
   background: transparent;
-  color: #2563eb;
+  color: var(--oma-action-fg);
   cursor: pointer;
   padding: 0;
   font: inherit;
@@ -647,7 +647,7 @@
   margin: 8px 0 6px;
   font-size: 12px;
   font-weight: 600;
-  color: #667085;
+  color: var(--oma-home-muted);
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
@@ -662,9 +662,9 @@
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid #e8eaed;
+  border: 1px solid var(--oma-border-soft);
   border-radius: 10px;
-  background: #fff;
+  background: var(--oma-surface);
   cursor: pointer;
   text-align: start;
   font: inherit;
@@ -672,7 +672,7 @@
 }
 .oma-mp-folder:hover {
   background: #f7f8fa;
-  border-color: #d0d5dd;
+  border-color: var(--oma-home-control-border);
 }
 .oma-mp-folder__ico {
   color: #f5a524;
@@ -695,9 +695,9 @@
   flex-direction: column;
   gap: 6px;
   padding: 8px;
-  border: 1px solid #e8eaed;
+  border: 1px solid var(--oma-border-soft);
   border-radius: 10px;
-  background: #fff;
+  background: var(--oma-surface);
   cursor: pointer;
   text-align: start;
   font: inherit;
@@ -706,17 +706,17 @@
 }
 .oma-mp-file:hover {
   background: #f7f8fa;
-  border-color: #d0d5dd;
+  border-color: var(--oma-home-control-border);
 }
 .oma-mp-file__thumb {
   aspect-ratio: 1;
   border-radius: 8px;
-  background: #f2f4f7;
+  background: var(--oma-home-thumb-bg);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  color: #98a2b3;
+  color: var(--oma-home-subtle);
   font-size: 22px;
 }
 .oma-mp-file__thumb img,
@@ -734,7 +734,7 @@
 }
 .oma-mp-file__meta {
   font-size: 11px;
-  color: #98a2b3;
+  color: var(--oma-home-subtle);
 }
 
 /* Organization-wide WorkDrive browser scope and explicit file paths */
@@ -745,26 +745,26 @@
   margin: 0 0 10px;
   border: 1px solid #e6e9ef;
   border-radius: 10px;
-  background: #f6f7f9;
+  background: var(--oma-kb-board-bg);
 }
 .oma-mp-scope button {
   border: 0;
   border-radius: 7px;
   padding: 7px 10px;
   background: transparent;
-  color: #667085;
+  color: var(--oma-home-muted);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 .oma-mp-scope button[data-active='true'] {
-  background: #fff;
+  background: var(--oma-surface);
   color: #1f2937;
   box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12);
 }
 .oma-mp-trail {
   padding: 7px 10px;
-  border: 1px solid #eef0f3;
+  border: 1px solid var(--oma-kb-board-border);
   border-radius: 8px;
   background: #fbfcfd;
 }
@@ -772,7 +772,7 @@
   display: block;
   max-width: 100%;
   overflow: hidden;
-  color: #667085;
+  color: var(--oma-home-muted);
   font-size: 10px;
   text-overflow: ellipsis;
   white-space: nowrap;

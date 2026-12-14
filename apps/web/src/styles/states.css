@@ -86,8 +86,8 @@ body:has(.oma-status-page) .oma-mobile-nav-toggle {
   max-width: 440px;
   margin: var(--space-10) auto;
   padding: 28px 24px;
-  background: #fff;
-  border: 1px solid #eceef1;
+  background: var(--oma-surface);
+  border: 1px solid var(--oma-divider);
   border-radius: 16px;
   box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
   color: #101828;
@@ -131,17 +131,17 @@ body:has(.oma-status-page) .oma-mobile-nav-toggle {
   align-items: center;
   height: 36px;
   padding: 0 14px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--oma-home-control-border);
   border-radius: 10px;
-  background: #fff;
-  color: #344054;
+  background: var(--oma-surface);
+  color: var(--oma-home-ink-2);
   font: inherit;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
 }
 .oma-error-state__btn:hover {
-  background: #f8fafc;
+  background: var(--oma-surface-slate);
 }
 .oma-error-state__btn--primary {
   background: #175cd3;

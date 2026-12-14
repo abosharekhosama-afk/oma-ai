@@ -183,42 +183,63 @@ export type ContentRowExtra = ContentRow & {
   approvalLevels?: ApiApprovalLevelsSummary | null;
 };
 
+const asString = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
+const asStringArray = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && Boolean(x)) : [];
+const asCount = (v: unknown, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+/** Locale copy from the API; legacy/malformed rows may carry a bare string or nulls. */
+function asLocaleCopy(v: unknown): { en: string; ar: string } {
+  if (typeof v === 'string') return { en: v, ar: v };
+  if (v && typeof v === 'object') {
+    const o = v as { en?: unknown; ar?: unknown };
+    return { en: asString(o.en), ar: asString(o.ar) };
+  }
+  return { en: '', ar: '' };
+}
+
 export function toContentRow(c: ApiContent): ContentRowExtra {
   return {
     id: c.id,
-    campaignId: c.campaign_id ?? '',
-    brandId: c.brand_id,
-    title: c.title,
-    track: c.track,
-    channel: c.channel,
-    contentType: c.content_type,
-    status: c.status,
-    scheduledAt: c.scheduled_at,
-    plannedAt: c.planned_at ?? undefined,
-    scheduleState: c.schedule_state as ContentRow['scheduleState'],
-    approvalState: c.approval_state as ContentRow['approvalState'],
-    approverApproved: c.approver_approved,
-    approverRequired: c.approver_required,
-    assignee: (c.assignee_name && c.assignee_name.trim()) || '',
-    previewAsset: c.preview_asset_url ?? '',
+    campaignId: asString(c.campaign_id),
+    brandId: asString(c.brand_id),
+    title: asLocaleCopy(c.title),
+    track: (asString(c.track, 'ORGANIC') || 'ORGANIC') as ContentRow['track'],
+    channel: asString(c.channel),
+    contentType: (asString(c.content_type, 'POST') || 'POST') as ContentRow['contentType'],
+    status: (asString(c.status, 'DRAFT') || 'DRAFT') as ContentRow['status'],
+    scheduledAt: typeof c.scheduled_at === 'string' ? c.scheduled_at : null,
+    plannedAt: typeof c.planned_at === 'string' ? c.planned_at : undefined,
+    scheduleState: (asString(c.schedule_state, 'UNSCHEDULED') ||
+      'UNSCHEDULED') as ContentRow['scheduleState'],
+    approvalState: (asString(c.approval_state, 'NOT_REQUESTED') ||
+      'NOT_REQUESTED') as ContentRow['approvalState'],
+    approverApproved: asCount(c.approver_approved, 0),
+    approverRequired: asCount(c.approver_required, 1),
+    assignee: typeof c.assignee_name === 'string' ? c.assignee_name.trim() : '',
+    previewAsset: asString(c.preview_asset_url),
     deliverableId: null,
-    caption: c.caption ?? undefined,
-    labels: c.labels ?? [],
+    caption: c.caption == null ? undefined : asLocaleCopy(c.caption),
+    labels: asStringArray(c.labels),
     clientVisible: c.client_visible !== false,
     socialPageId: c.publishing?.social_page_id ?? null,
-    socialPageIds:
-      c.publishing?.social_page_ids ??
-      (c.publishing?.social_page_id ? [c.publishing.social_page_id] : []),
-    publishTargets:
-      c.publishing?.publish_targets?.map((t) => ({
-        id: t.id,
-        socialPageId: t.social_page_id,
-        network: t.network ?? null,
-        state: t.state,
-        externalPostId: t.external_post_id ?? null,
-        externalPostUrl: t.external_post_url ?? null,
-        lastError: t.last_error ?? null,
-      })) ?? [],
+    socialPageIds: asStringArray(c.publishing?.social_page_ids).length
+      ? asStringArray(c.publishing?.social_page_ids)
+      : c.publishing?.social_page_id
+        ? [c.publishing.social_page_id]
+        : [],
+    publishTargets: (Array.isArray(c.publishing?.publish_targets)
+      ? c.publishing.publish_targets
+      : []
+    ).map((t) => ({
+      id: t.id,
+      socialPageId: t.social_page_id,
+      network: t.network ?? null,
+      state: t.state,
+      externalPostId: t.external_post_id ?? null,
+      externalPostUrl: t.external_post_url ?? null,
+      lastError: t.last_error ?? null,
+    })),
     publishRollupState: c.publishing?.rollup_state ?? 'NONE',
     publishState: c.publishing?.state ?? 'NONE',
     publishError: c.publishing?.last_error ?? null,
@@ -227,7 +248,7 @@ export function toContentRow(c: ApiContent): ContentRowExtra {
     nextPublishAt: c.publishing?.next_publish_at ?? null,
     publishedAt: c.publishing?.published_at ?? null,
     externalPostUrl: c.publishing?.external_post_url ?? null,
-    timezone: c.timezone,
+    timezone: asString(c.timezone) || undefined,
     syncGroupId: (c as { sync_group_id?: string | null }).sync_group_id ?? null,
     variantGroupId: (c as { variant_group_id?: string | null }).variant_group_id ?? null,
     variantLabel: (c as { variant_label?: string | null }).variant_label ?? null,
@@ -236,9 +257,11 @@ export function toContentRow(c: ApiContent): ContentRowExtra {
     preferredAudience: (c as { preferred_audience?: string | null }).preferred_audience ?? null,
     strategyVersionId: (c as { strategy_version_id?: string | null }).strategy_version_id ?? null,
     pillarKey: (c as { pillar_key?: string | null }).pillar_key ?? null,
-    pillarName: (c as { pillar_name?: { en: string; ar: string } | null }).pillar_name ?? null,
+    pillarName: (c as { pillar_name?: unknown }).pillar_name
+      ? asLocaleCopy((c as { pillar_name?: unknown }).pillar_name)
+      : null,
     targetKeyword: (c as { target_keyword?: string | null }).target_keyword ?? null,
-    mediaAssetIds: c.media_asset_ids ?? [],
+    mediaAssetIds: asStringArray(c.media_asset_ids),
     approvalPolicy: c.workflow?.policy,
     scheduleBlocked: c.workflow?.scheduleBlocked,
     scheduleReadiness: c.schedule_readiness ?? null,
@@ -253,7 +276,9 @@ export function contentMediaUrls(row: {
   previewAsset?: string | null;
   mediaAssetIds?: string[] | null;
 }): string[] {
-  const ids = row.mediaAssetIds?.filter(Boolean) ?? [];
+  const ids = Array.isArray(row.mediaAssetIds)
+    ? row.mediaAssetIds.filter((id): id is string => typeof id === 'string' && Boolean(id))
+    : [];
   if (ids.length) return ids.map((id) => `/api/v1/media/${id}/view`);
   return row.previewAsset ? [row.previewAsset] : [];
 }

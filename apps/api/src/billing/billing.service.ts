@@ -216,11 +216,17 @@ export class BillingService {
     return enforceAndConsumeUsage(tenantId, key, adding);
   }
 
-  async assertFeature(tenantId: string, feature: PlanFeatureKey) {
-    await this.assertWriteAccess(tenantId);
+  /** Non-throwing feature check for read surfaces that render an upgrade gate instead of a 402. */
+  async featureAccess(tenantId: string, feature: PlanFeatureKey) {
     const planCode = await this.getPlanCode(tenantId);
     const plan = await hydratePlan(planCode);
-    if (plan.features[feature]) return { planCode };
+    return { planCode, enabled: Boolean(plan.features[feature]) };
+  }
+
+  async assertFeature(tenantId: string, feature: PlanFeatureKey) {
+    await this.assertWriteAccess(tenantId);
+    const { planCode, enabled } = await this.featureAccess(tenantId, feature);
+    if (enabled) return { planCode };
     const msg = PLAN_FEATURE_MESSAGES[feature] ?? {
       en: 'This feature is not included in your plan. Upgrade to unlock it.',
       ar: 'هذه الميزة غير مشمولة في خطتك. رقِّ لتفعيلها.',

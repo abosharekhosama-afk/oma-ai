@@ -30,7 +30,7 @@
   border: 1px solid #fecdca;
   border-radius: 8px;
   background: #fff6f6;
-  color: #b42318;
+  color: var(--oma-home-danger);
 }
 .oma-competitor-empty {
   display: flex;
@@ -132,7 +132,7 @@
   font-weight: 600;
 }
 .oma-competitor-state--succeeded {
-  background: #ecfdf3;
+  background: var(--oma-tint-success-bg);
   color: #027a48;
 }
 .oma-competitor-state--failed {
@@ -142,11 +142,11 @@
 .oma-competitor-state--queued,
 .oma-competitor-state--running {
   background: #eff8ff;
-  color: #175cd3;
+  color: var(--oma-link);
 }
 .oma-competitor-state--idle {
-  background: #f2f4f7;
-  color: #475467;
+  background: var(--oma-home-thumb-bg);
+  color: var(--oma-home-ink-3);
 }
 .oma-competitor-error-text {
   max-width: 180px;

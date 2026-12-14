@@ -11,7 +11,7 @@
 .plx-auth-card {
   width: 100%;
   max-width: 484px;
-  background: #fff;
+  background: var(--oma-surface);
   border-radius: 20px;
   box-shadow:
     0 14px 44px rgba(17, 24, 39, 0.08),
@@ -31,13 +31,13 @@
 .plx-logo-word {
   font-size: 24px;
   font-weight: 800;
-  color: #111827;
+  color: var(--oma-workspace-ink);
   letter-spacing: -0.5px;
 }
 .plx-logo-sub {
   font-size: 10px;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   align-self: flex-end;
   margin-bottom: 4px;
   margin-inline-start: -4px;
@@ -48,12 +48,12 @@
 .plx-auth-title {
   font-size: 25px;
   font-weight: 800;
-  color: #111827;
+  color: var(--oma-workspace-ink);
   margin: 26px 0 22px;
 }
 .plx-auth-sub {
   font-size: 15px;
-  color: #4b5563;
+  color: var(--oma-ink-3);
   margin: -12px 0 22px;
 }
 
@@ -68,8 +68,8 @@
   gap: 10px;
   cursor: pointer;
   border: 1px solid transparent;
-  background: #fff;
-  color: #374151;
+  background: var(--oma-surface);
+  color: var(--oma-ink-2);
   transition:
     background 0.15s ease,
     border-color 0.15s ease,
@@ -80,18 +80,18 @@
   width: 100%;
 }
 .plx-btn--google {
-  border-color: #e5e7eb;
+  border-color: var(--oma-workspace-border-strong);
 }
 .plx-btn--google:hover {
-  background: #f9fafb;
-  border-color: #d1d5db;
+  background: var(--oma-home-day-bg);
+  border-color: var(--oma-border-input);
 }
 .plx-btn--ghost {
-  border-color: #e5e7eb;
+  border-color: var(--oma-workspace-border-strong);
 }
 .plx-btn--ghost:hover {
-  background: #f9fafb;
-  border-color: #d1d5db;
+  background: var(--oma-home-day-bg);
+  border-color: var(--oma-border-input);
 }
 .plx-btn--dark {
   background: #2e3a4e;
@@ -124,7 +124,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
   font-size: 14px;
   margin: 22px 0;
 }
@@ -133,7 +133,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: #e5e7eb;
+  background: var(--oma-workspace-border-strong);
 }
 
 .plx-auth-form {
@@ -144,11 +144,11 @@
 .plx-input {
   height: 52px;
   border-radius: 12px;
-  background: #f3f4f6;
+  background: var(--oma-surface-hover);
   border: 1.5px solid transparent;
   padding: 0 16px;
   font-size: 15px;
-  color: #111827;
+  color: var(--oma-workspace-ink);
   width: 100%;
   font-family: inherit;
   transition:
@@ -157,11 +157,11 @@
     box-shadow 0.15s ease;
 }
 .plx-input::placeholder {
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
 }
 .plx-input:focus {
   outline: none;
-  background: #fff;
+  background: var(--oma-surface);
   border-color: #4c8dff;
   box-shadow: 0 0 0 3px rgba(76, 141, 255, 0.18);
 }
@@ -178,14 +178,14 @@
   transform: translateY(-50%);
   background: none;
   border: none;
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
   cursor: pointer;
   padding: 6px;
   display: inline-flex;
   align-items: center;
 }
 .plx-eye:hover {
-  color: #4b5563;
+  color: var(--oma-ink-3);
 }
 .plx-error {
   color: #e5484d;
@@ -202,31 +202,31 @@
 }
 .plx-auth-link-row a,
 .plx-auth-switch a {
-  color: #111827;
+  color: var(--oma-workspace-ink);
   font-size: 14px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .plx-auth-switch {
-  color: #4b5563;
+  color: var(--oma-ink-3);
   font-size: 14px;
   margin: 16px 0 0;
 }
 .plx-auth-terms {
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   font-size: 13px;
   margin: 26px 0 0;
   text-align: center;
 }
 .plx-auth-terms a {
-  color: #374151;
+  color: var(--oma-ink-2);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .plx-auth-back {
   background: none;
   border: none;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   font-size: 13px;
   text-decoration: underline;
   cursor: pointer;

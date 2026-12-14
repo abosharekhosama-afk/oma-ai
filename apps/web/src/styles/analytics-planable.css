@@ -889,8 +889,8 @@
 /* Coming-soon actions must never look like the primary CTA. */
 .oma-pa-btn--quiet {
   background: transparent;
-  color: var(--oma-home-ink-3, #6b7280);
-  border: 1px dashed var(--oma-border, #d1d5db);
+  color: var(--oma-home-ink-3, var(--oma-workspace-muted));
+  border: 1px dashed var(--oma-border, var(--oma-border-input));
   box-shadow: none;
   cursor: not-allowed;
   opacity: 0.85;
@@ -898,7 +898,7 @@
 .oma-pa-btn--quiet:hover,
 .oma-pa-btn--quiet:focus-visible {
   background: transparent;
-  color: var(--oma-home-ink-3, #6b7280);
+  color: var(--oma-home-ink-3, var(--oma-workspace-muted));
 }
 .oma-pa-btn--soon .oma-pa-btn__soon {
   display: inline-block;
@@ -977,7 +977,7 @@
 }
 .oma-ot-pill--ready {
   background: color-mix(in srgb, var(--status-success, #16a34a) 16%, var(--oma-surface));
-  color: var(--status-success, #16a34a);
+  color: var(--status-success, var(--oma-success-bright));
 }
 .oma-ot-pill--low_data,
 .oma-ot-pill--no_data {
@@ -1010,7 +1010,7 @@
   gap: 2px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: var(--oma-canvas, var(--oma-home-hover, #f8fafc));
+  background: var(--oma-canvas, var(--oma-home-hover, var(--oma-surface-slate)));
 }
 .oma-ot-top span {
   font-size: 12px;
@@ -1073,7 +1073,7 @@
   background: color-mix(
     in srgb,
     var(--oma-action-fg, var(--oma-primary)) calc(var(--ot) * 88%),
-    var(--oma-home-track, #e5e7eb)
+    var(--oma-home-track, var(--oma-workspace-border-strong))
   );
 }
 .oma-ot-heat[data-status='low_data'] .oma-ot-heat__cell,
@@ -1116,7 +1116,7 @@
   padding: 4px 10px;
   border-radius: var(--oma-action-radius, 8px);
   border: 1px solid var(--oma-action-border, rgb(229 231 235));
-  background: var(--oma-action-bg, #fff);
+  background: var(--oma-action-bg, var(--oma-surface));
   color: var(--oma-action-fg, rgb(37 99 235));
   font-weight: 600;
   cursor: pointer;
@@ -1243,7 +1243,7 @@
   color: var(--pa-muted);
 }
 .oma-perf-lift[data-tone='up'] {
-  background: var(--oma-badge-success-bg, #ecfdf3);
+  background: var(--oma-badge-success-bg, var(--oma-tint-success-bg));
   color: var(--status-success);
 }
 .oma-perf-lift[data-tone='down'] {
@@ -1324,7 +1324,7 @@
   font-size: 12px;
 }
 .oma-perf__note--warn {
-  color: var(--oma-warning, #b45309);
+  color: var(--oma-warning, var(--oma-warning-ink));
 }
 .oma-perf__empty p {
   margin: 4px 0 0;
@@ -1404,7 +1404,7 @@
   accent-color: #d97706;
 }
 .oma-ai-budget__row[data-status='exceeded'] .oma-ai-budget__meter {
-  accent-color: #dc2626;
+  accent-color: var(--oma-danger-bright);
 }
 .oma-ai-budget__meter {
   inline-size: 100%;

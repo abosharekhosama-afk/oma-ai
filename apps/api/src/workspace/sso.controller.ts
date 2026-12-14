@@ -58,16 +58,34 @@ function spUrls() {
   };
 }
 
-@Controller('workspace/sso')
+// Global prefix is empty (main.ts), so the api/v1 segment belongs in the path like every
+// other controller; without it GET /api/v1/workspace/sso 404s and the settings panel can
+// only show the generic errors.http message instead of the Agency upgrade gate.
+@Controller('api/v1/workspace/sso')
 @UseGuards(AuthGuard, CapabilitiesGuard)
 @RequireCapabilities('tenant.manage')
 export class SsoSettingsController {
   @Get()
   async get(@Req() req: Request) {
     const tenantId = tenantOf(req);
-    const [config, planCode, members, activity] = await Promise.all([
+    // Plan gate first: a workspace without SSO (Starter/Pro) gets the upgrade-gate payload
+    // with a 200, never a 402 or a config/members/activity read it cannot use. Mutations
+    // below still assertFeature and answer 402 PLAN_FEATURE_REQUIRED.
+    const { planCode, enabled } = await billingService.featureAccess(tenantId, 'sso');
+    if (!enabled) {
+      return {
+        data: {
+          config: null,
+          plan_sso_enabled: false,
+          plan_code: planCode,
+          ...spUrls(),
+          members: [],
+          activity: [],
+        },
+      };
+    }
+    const [config, members, activity] = await Promise.all([
       getTenantSsoConfig(tenantId),
-      billingService.getPlanCode(tenantId),
       getPrisma().membership.findMany({
         where: { tenantId, status: 'ACTIVE', userId: { not: null } },
         include: { user: { select: { id: true, name: true, email: true } } },
@@ -80,11 +98,10 @@ export class SsoSettingsController {
         include: { actorUser: { select: { email: true } } },
       }),
     ]);
-    const { planHasFeature } = await import('@oma/domain');
     return {
       data: {
         config: serializeSsoConfig(config),
-        plan_sso_enabled: planHasFeature(planCode, 'sso'),
+        plan_sso_enabled: true,
         plan_code: planCode,
         ...spUrls(),
         members: members

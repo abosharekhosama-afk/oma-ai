@@ -6,7 +6,7 @@
 /* Gray canvas on app shells (cards/panels stay white) */
 html body main.oma-container,
 html body .oma-shell main.oma-container {
-  background: var(--oma-canvas, #f5f6f7) !important;
+  background: var(--oma-canvas, var(--oma-canvas)) !important;
 }
 
 html body .oma-plx-workspace-surface,
@@ -30,33 +30,33 @@ html body .oma-plx-inbox {
 html body .oma-plx-listening-panel,
 html body .oma-plx-requests-panel__body,
 html body .oma-plx-brand-panel.oma-plx-listening-panel {
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 /* Deliverables: gray canvas behind grid/list; cards stay white */
 html body .oma-plx-deliverables .oma-plx-deliv-panel__body {
-  background: var(--oma-canvas, #f5f6f7) !important;
+  background: var(--oma-canvas, var(--oma-canvas)) !important;
 }
 
 html body .oma-plx-deliverables .oma-plx-deliv-grid,
 html body .oma-plx-deliverables .oma-plx-deliv-table-wrap {
-  background: var(--oma-canvas, #f5f6f7) !important;
+  background: var(--oma-canvas, var(--oma-canvas)) !important;
 }
 
 html body .oma-plx-deliverables .oma-plx-deliv-card {
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 html body .oma-plx-deliverables .oma-plx-deliv-table {
-  background: var(--oma-canvas, #f5f6f7) !important;
+  background: var(--oma-canvas, var(--oma-canvas)) !important;
 }
 
 html body .oma-plx-deliverables .oma-plx-deliv-table tbody tr {
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 html body .oma-plx-deliverables .oma-plx-deliv-table thead th {
-  background: var(--oma-canvas, #f5f6f7) !important;
+  background: var(--oma-canvas, var(--oma-canvas)) !important;
 }
 
 /* Team + Activity — title stack spacing + taller tabs (all widths) */
@@ -381,7 +381,7 @@ html body .oma-plx-listening.oma-plx-activity .oma-plx-deliv-groups__btn {
   html body .oma-ws-overlay .oma-ws-panel-nav {
     padding: 18px 14px !important;
     gap: var(--space-1) !important;
-    background: #f9fafb !important;
+    background: var(--oma-home-day-bg) !important;
   }
 
   html body .oma-ws-overlay .oma-ws-panel-nav-group {

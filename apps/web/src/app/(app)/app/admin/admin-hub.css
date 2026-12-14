@@ -12,7 +12,7 @@
   }
   .admin-hub__rail {
     border-inline-end: none;
-    border-bottom: 1px solid var(--oma-border-subtle, #e2e8f0);
+    border-bottom: 1px solid var(--oma-border-subtle, var(--oma-border-slate));
   }
   .admin-hub__content {
     padding: 1rem 1rem 2rem;
@@ -24,8 +24,8 @@
   flex-direction: column;
   gap: 0.75rem;
   padding: 1rem 0.75rem;
-  background: var(--oma-surface-1, #fff);
-  border-inline-end: 1px solid var(--oma-border-subtle, #e2e8f0);
+  background: var(--oma-surface-1, var(--oma-surface));
+  border-inline-end: 1px solid var(--oma-border-subtle, var(--oma-border-slate));
   box-shadow: 1px 0 0 rgb(15 23 42 / 4%);
 }
 
@@ -34,7 +34,7 @@
   flex-direction: column;
   gap: 0.1rem;
   padding: 0.35rem 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--oma-border-subtle, #e2e8f0);
+  border-bottom: 1px solid var(--oma-border-subtle, var(--oma-border-slate));
 }
 
 .admin-hub__brand strong {
@@ -67,8 +67,8 @@
 }
 
 .admin-hub__menu-item:hover {
-  background: var(--oma-surface-0, #f8fafc);
-  border-color: var(--oma-border-subtle, #e2e8f0);
+  background: var(--oma-surface-0, var(--oma-surface-slate));
+  border-color: var(--oma-border-subtle, var(--oma-border-slate));
 }
 
 .admin-hub__menu-item[data-active='true'] {
@@ -79,7 +79,7 @@
 }
 
 .admin-hub__rail-foot {
-  border-top: 1px solid var(--oma-border-subtle, #e2e8f0);
+  border-top: 1px solid var(--oma-border-subtle, var(--oma-border-slate));
   padding-top: 0.5rem;
   display: flex;
   flex-direction: column;
@@ -112,8 +112,8 @@
 /* Align with social / listening cards */
 .admin-hub__card,
 .admin-hub .oma-plx-listening-card {
-  background: var(--oma-surface-1, #fff);
-  border: 1px solid var(--oma-border-subtle, #e2e8f0);
+  background: var(--oma-surface-1, var(--oma-surface));
+  border: 1px solid var(--oma-border-subtle, var(--oma-border-slate));
   border-radius: 12px;
   padding: 1rem 1.15rem;
   box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
@@ -153,7 +153,7 @@
 .admin-hub__probe-url input {
   width: 100%;
   padding: 0.45rem 0.6rem;
-  border: 1px solid var(--oma-border, #e2e8f0);
+  border: 1px solid var(--oma-border, var(--oma-border-slate));
   border-radius: 6px;
   font: inherit;
 }
@@ -189,8 +189,8 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.875rem;
-  background: var(--oma-surface-1, #fff);
-  border: 1px solid var(--oma-border-subtle, #e2e8f0);
+  background: var(--oma-surface-1, var(--oma-surface));
+  border: 1px solid var(--oma-border-subtle, var(--oma-border-slate));
   border-radius: 12px;
   overflow: hidden;
 }
@@ -199,7 +199,7 @@
 .admin-hub__table td {
   text-align: start;
   padding: 0.55rem 0.75rem;
-  border-bottom: 1px solid var(--oma-border-subtle, #e2e8f0);
+  border-bottom: 1px solid var(--oma-border-subtle, var(--oma-border-slate));
 }
 
 .admin-hub__row {
@@ -214,10 +214,10 @@
 .admin-hub textarea {
   font: inherit;
   padding: 0.45rem 0.6rem;
-  border: 1px solid var(--oma-border-subtle, #e2e8f0);
+  border: 1px solid var(--oma-border-subtle, var(--oma-border-slate));
   border-radius: 8px;
   min-width: 12rem;
-  background: var(--oma-surface-1, #fff);
+  background: var(--oma-surface-1, var(--oma-surface));
 }
 
 .admin-hub__form {
@@ -260,8 +260,8 @@
 .admin-hub__diag-card {
   padding: 0.85rem;
   border-radius: 12px;
-  border: 1px solid var(--oma-border-subtle, #e2e8f0);
-  background: var(--oma-surface-1, #fff);
+  border: 1px solid var(--oma-border-subtle, var(--oma-border-slate));
+  background: var(--oma-surface-1, var(--oma-surface));
 }
 
 .admin-hub__diag-card h3 {
@@ -296,8 +296,8 @@
   font: inherit;
   padding: 0.45rem 0.85rem;
   border-radius: 8px;
-  border: 1px solid var(--oma-border-subtle, #e2e8f0);
-  background: var(--oma-surface-1, #fff);
+  border: 1px solid var(--oma-border-subtle, var(--oma-border-slate));
+  background: var(--oma-surface-1, var(--oma-surface));
   cursor: pointer;
 }
 

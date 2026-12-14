@@ -355,6 +355,27 @@ const CODE_KEYS: Record<string, string> = {
   WEBSITE_HTTP_ERROR: 'errors.website_http_error',
 };
 
+const PLAN_GATE_CODES = new Set([
+  'PLAN_FEATURE_REQUIRED',
+  'PLAN_INACTIVE',
+  'PLAN_LIMIT_REACHED',
+  'ADDON_REQUIRED',
+  'PAYMENT_REQUIRED',
+]);
+
+/**
+ * True when an api() failure is a billing gate (402): the surface should render its upgrade
+ * CTA instead of a generic error + retry, which can never succeed until the plan changes.
+ * The code check covers errors whose status was lost on the way to the component.
+ */
+export function isPlanGateError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { status?: number; code?: string; data?: { error?: { code?: string } } };
+  if (e.status === 402) return true;
+  const code = e.code ?? e.data?.error?.code;
+  return Boolean(code && PLAN_GATE_CODES.has(code));
+}
+
 /** Localized, user-facing message for an API error (prefers the server's message_key). */
 export function friendlyApiMessage(
   error: { code?: string; message_key?: string } | undefined | null,

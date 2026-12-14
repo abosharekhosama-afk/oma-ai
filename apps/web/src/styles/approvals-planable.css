@@ -995,7 +995,7 @@
 
 .oma-plx-approvals-review__btn--changes {
   background: var(--oma-surface);
-  color: var(--oma-danger, #b42318);
+  color: var(--oma-danger, var(--oma-home-danger));
   border: 1px solid var(--oma-danger, #b42318);
 }
 

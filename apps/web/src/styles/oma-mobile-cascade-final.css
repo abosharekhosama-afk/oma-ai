@@ -65,7 +65,7 @@ html body .oma-plx-approvals-ch-dd__trigger.oma-icon-action svg {
 }
 
 html body #oma-content-top-actions .oma-plx-approvals__review-cta.oma-icon-action--compose {
-  color: var(--oma-primary, #1677ff) !important;
+  color: var(--oma-primary, var(--oma-primary)) !important;
 }
 
 html body .oma-plx-approvals-ch-dd__trigger.oma-icon-action,
@@ -90,13 +90,13 @@ html body .oma-mobile-nav-fab.oma-icon-action {
   border-radius: var(--oma-icon-action-radius, 8px) !important;
   background: transparent !important;
   box-shadow: none !important;
-  color: var(--oma-workspace-muted, #6b7280) !important;
+  color: var(--oma-workspace-muted, var(--oma-workspace-muted)) !important;
   flex: 0 0 auto !important;
 }
 
 html body .oma-icon-action--compose,
 html body .oma-plx-content-header-btn--primary.oma-icon-action {
-  color: var(--oma-primary, #1677ff) !important;
+  color: var(--oma-primary, var(--oma-primary)) !important;
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -105,7 +105,7 @@ html body .oma-plx-content-header-btn--primary.oma-icon-action {
 html body .oma-icon-action:hover,
 html body .oma-icon-action:focus-visible,
 html body .oma-icon-action[data-active='true'] {
-  color: var(--oma-primary, #1677ff) !important;
+  color: var(--oma-primary, var(--oma-primary)) !important;
   background: color-mix(in srgb, var(--oma-primary, #1677ff) 8%, transparent) !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -121,7 +121,7 @@ html body .oma-plx-content-header-btn--primary {
   min-width: var(--oma-icon-action-size, 32px) !important;
   height: var(--oma-icon-action-size, 32px) !important;
   padding: 0 !important;
-  color: var(--oma-workspace-muted, #6b7280) !important;
+  color: var(--oma-workspace-muted, var(--oma-workspace-muted)) !important;
 }
 
 @media (max-width: 767px) {
@@ -321,7 +321,7 @@ html body .oma-plx-content-header-btn--primary {
     border: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
-    color: var(--oma-workspace-muted, #6b7280) !important;
+    color: var(--oma-workspace-muted, var(--oma-workspace-muted)) !important;
     min-width: var(--oma-icon-action-size, 32px) !important;
     min-height: var(--oma-icon-action-size, 32px) !important;
     width: var(--oma-icon-action-size, 32px) !important;
@@ -441,21 +441,21 @@ html body .oma-plx-content-header-btn--primary {
 
   html body .oma-cal-toolbar .oma-card-actions-btn[data-open='true'],
   html body .oma-cal-toolbar .oma-card-actions-btn:hover {
-    color: var(--oma-primary, #1677ff) !important;
+    color: var(--oma-primary, var(--oma-primary)) !important;
     background: color-mix(in srgb, var(--oma-primary, #1677ff) 8%, transparent) !important;
   }
 
   html body .oma-cal-toolbar .oma-cal-request-approvals:hover,
   html body .oma-cal-toolbar .oma-cal-saved-toggle:hover,
   html body .oma-cal-toolbar .oma-cal-ext-indicator:hover {
-    color: var(--oma-primary, #1677ff) !important;
+    color: var(--oma-primary, var(--oma-primary)) !important;
     background: transparent !important;
   }
 
   html body .oma-cal-toolbar .oma-cal-request-approvals[data-active='true'],
   html body .oma-cal-toolbar .oma-cal-saved-toggle[data-active='true'],
   html body .oma-cal-toolbar .oma-cal-ext-indicator[data-open='true'] {
-    color: var(--oma-primary, #1677ff) !important;
+    color: var(--oma-primary, var(--oma-primary)) !important;
     background: transparent !important;
     border: 0 !important;
     box-shadow: none !important;
@@ -681,9 +681,9 @@ html body .oma-plx-content-header-btn--primary {
     gap: 4px !important;
     border: 1px dashed #c9cdd3 !important;
     border-radius: 8px !important;
-    background: var(--oma-surface, #fff) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
     box-shadow: none !important;
-    color: #5e6166 !important;
+    color: var(--oma-muted) !important;
     font-size: 10px !important;
     font-weight: 500 !important;
     cursor: pointer !important;
@@ -707,7 +707,7 @@ html body .oma-plx-content-header-btn--primary {
 
   html body [data-testid='demo-content-calendar'] .oma-cal-cell-actions__btn:hover {
     border-color: var(--oma-primary, #3b82f6) !important;
-    color: var(--oma-primary, #1d4ed8) !important;
+    color: var(--oma-primary, var(--oma-link-strong)) !important;
     background: #f8fbff !important;
   }
 
@@ -730,7 +730,7 @@ html body .oma-plx-content-header-btn--primary {
     inset-inline-start: auto !important;
     bottom: auto !important;
     z-index: 4 !important;
-    background: color-mix(in srgb, var(--oma-surface, #fff) 90%, transparent) !important;
+    background: color-mix(in srgb, var(--oma-surface, var(--oma-surface)) 90%, transparent) !important;
   }
 
   html body .oma-card-menu--float {
@@ -858,9 +858,9 @@ html body .oma-plx-content-header-btn--primary {
     margin: 0 !important;
     padding: 0 !important;
     border-radius: 6px !important;
-    background: color-mix(in srgb, var(--oma-surface, #fff) 94%, transparent) !important;
+    background: color-mix(in srgb, var(--oma-surface, var(--oma-surface)) 94%, transparent) !important;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12) !important;
-    border: 1px solid var(--oma-home-border, #e5e7eb) !important;
+    border: 1px solid var(--oma-home-border, var(--oma-workspace-border-strong)) !important;
     cursor: pointer !important;
   }
 
@@ -869,7 +869,7 @@ html body .oma-plx-content-header-btn--primary {
     background: color-mix(
       in srgb,
       var(--oma-primary, #1677ff) 10%,
-      var(--oma-surface, #fff)
+      var(--oma-surface, var(--oma-surface))
     ) !important;
   }
 
@@ -877,7 +877,7 @@ html body .oma-plx-content-header-btn--primary {
     width: 14px !important;
     height: 14px !important;
     margin: 0 !important;
-    accent-color: var(--oma-primary, #1677ff) !important;
+    accent-color: var(--oma-primary, var(--oma-primary)) !important;
     cursor: pointer !important;
   }
 
@@ -993,8 +993,8 @@ html body .oma-plx-content-header-btn--primary {
     min-width: 168px !important;
     padding: 4px !important;
     border-radius: 10px !important;
-    border: 1px solid var(--oma-home-border, #e5e7eb) !important;
-    background: var(--oma-surface, #fff) !important;
+    border: 1px solid var(--oma-home-border, var(--oma-workspace-border-strong)) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
     box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16) !important;
   }
 
@@ -1008,12 +1008,12 @@ html body .oma-plx-content-header-btn--primary {
     text-align: start !important;
     font-size: 12px !important;
     font-weight: 500 !important;
-    color: var(--oma-workspace-ink, #111827) !important;
+    color: var(--oma-workspace-ink, var(--oma-workspace-ink)) !important;
     cursor: pointer !important;
   }
 
   html body .oma-compose-save-flyout button:hover {
-    background: var(--oma-home-hover, #f3f4f6) !important;
+    background: var(--oma-home-hover, var(--oma-surface-hover)) !important;
   }
 
   /* My approvals — compact columns/cards + header icons + channel sheet in viewport */
@@ -1133,7 +1133,7 @@ html body .oma-plx-content-header-btn--primary {
 
   html body #oma-content-top-actions .oma-plx-approvals__review-cta.oma-icon-action--compose,
   html body #oma-content-top-actions .oma-plx-approvals__review-cta.oma-icon-action--compose:hover {
-    color: var(--oma-primary, #1677ff) !important;
+    color: var(--oma-primary, var(--oma-primary)) !important;
     background: transparent !important;
   }
 
@@ -1230,14 +1230,14 @@ html body .oma-plx-content-header-btn--primary {
     margin: 0 !important;
     padding: 0 !important;
     box-shadow: none !important;
-    background: var(--oma-surface, #fff) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
   }
 
   html body .oma-plx-listening.oma-plx-requests .oma-plx-deliv-panel__head {
     margin: 0 !important;
     padding: 0 !important;
     border: 0 !important;
-    background: var(--oma-surface, #fff) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
   }
 
   html body .oma-plx-listening.oma-plx-requests .oma-plx-deliv-groups.oma-plx-requests-tabs {
@@ -1265,7 +1265,7 @@ html body .oma-plx-content-header-btn--primary {
   html body .oma-plx-listening.oma-plx-requests .oma-plx-requests-panel__body {
     padding: 0 !important;
     margin: 0 !important;
-    background: var(--oma-surface, #fff) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
   }
 
   html body .oma-plx-listening.oma-plx-requests .oma-plx-requests-table,
@@ -1275,7 +1275,7 @@ html body .oma-plx-content-header-btn--primary {
     box-shadow: none !important;
     margin: 0 !important;
     padding: 8px 10px 10px !important;
-    background: var(--oma-surface, #fff) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
     box-sizing: border-box !important;
   }
 
@@ -1299,7 +1299,7 @@ html body .oma-plx-content-header-btn--primary {
   html body .oma-plx-listening.oma-plx-requests .oma-req-table thead th {
     font-size: 9px !important;
     font-weight: 600 !important;
-    background: var(--oma-surface, #fff) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
   }
 
   html body .oma-plx-listening.oma-plx-requests .oma-req-table th:first-child,
@@ -1322,14 +1322,14 @@ html body .oma-plx-content-header-btn--primary {
   html body .oma-plx-listening.oma-plx-requests .oma-plx-deliv-panel__head {
     overflow: visible !important;
     border-radius: 6px 6px 0 0 !important;
-    background: var(--oma-surface, #fff) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
     padding: 4px 4px 0 !important;
   }
 
   html body .oma-plx-listening.oma-plx-requests .oma-plx-deliv-groups.oma-plx-requests-tabs {
     border-radius: 6px 6px 0 0 !important;
     overflow: visible !important;
-    background: var(--oma-home-track, #f3f4f6) !important;
+    background: var(--oma-home-track, var(--oma-surface-hover)) !important;
     padding: 2px 2px 0 !important;
   }
 
@@ -1344,7 +1344,7 @@ html body .oma-plx-content-header-btn--primary {
   }
 
   html body .oma-plx-listening.oma-plx-requests .oma-plx-deliv-groups__btn.is-active {
-    background: var(--oma-surface, #fff) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
     border-radius: 6px 6px 0 0 !important;
   }
 
@@ -1388,7 +1388,7 @@ html body .oma-plx-content-header-btn--primary {
     padding: 6px 8px !important;
     box-shadow: none !important;
     border-bottom: 0 !important;
-    background: var(--oma-surface, #fff) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
     width: 100% !important;
     box-sizing: border-box !important;
   }
@@ -1400,7 +1400,7 @@ html body .oma-plx-content-header-btn--primary {
     font-size: 11px !important;
     font-weight: 600 !important;
     line-height: 1.25 !important;
-    color: var(--oma-workspace-ink, #111827) !important;
+    color: var(--oma-workspace-ink, var(--oma-workspace-ink)) !important;
     text-decoration: none !important;
     flex: 1 1 auto !important;
     min-width: 0 !important;
@@ -1603,7 +1603,7 @@ html body .oma-plx-content-header-btn--primary {
     font-size: 14px !important;
     font-weight: 600 !important;
     line-height: 1.35 !important;
-    color: var(--oma-workspace-ink, #111827) !important;
+    color: var(--oma-workspace-ink, var(--oma-workspace-ink)) !important;
     box-sizing: border-box !important;
     min-height: 0 !important;
     appearance: none !important;
@@ -1645,7 +1645,7 @@ html body .oma-plx-content-header-btn--primary {
     font-size: 11px !important;
     font-weight: 600 !important;
     line-height: 1.3 !important;
-    color: var(--oma-workspace-ink-soft, #5e6166) !important;
+    color: var(--oma-workspace-ink-soft, var(--oma-muted)) !important;
   }
 
   html body .oma-plx-req-detail .oma-brief-field textarea,
@@ -1734,12 +1734,12 @@ html body .oma-plx-compose-dialog .oma-plx-compose-panel.oma-plx-listening-panel
   margin: 0 !important;
   padding: 10px 12px !important;
   box-shadow: none !important;
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 html body .oma-plx-compose-dialog .ant-modal-body {
   padding: 10px 12px 12px !important;
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 html body .oma-plx-compose-dialog .ant-modal-header .ant-modal-title h2 {
@@ -1759,7 +1759,7 @@ html body .oma-req-create .oma-req-create__label {
   line-height: 1.3 !important;
   text-transform: none !important;
   letter-spacing: normal !important;
-  color: var(--oma-workspace-ink-soft, #5e6166) !important;
+  color: var(--oma-workspace-ink-soft, var(--oma-muted)) !important;
   gap: 4px !important;
 }
 
@@ -1794,9 +1794,9 @@ html body .oma-plx-compose-dialog .oma-plx-compose .oma-compose__note {
 
 html body .oma-plx-compose-dialog .oma-channel-dropdown__trigger,
 html body .oma-plx-compose-dialog .oma-channel-dropdown__trigger.oma-card {
-  border: 1px solid var(--oma-home-border, #e5e7eb) !important;
+  border: 1px solid var(--oma-home-border, var(--oma-workspace-border-strong)) !important;
   border-radius: 7px !important;
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
   box-shadow: none !important;
   min-height: 32px !important;
   padding: 5px 8px !important;
@@ -1866,8 +1866,8 @@ html body .oma-req-create__footer .oma-plx-compose-dialog__btn.ant-btn {
     padding: 6px 8px !important;
     border: 0 !important;
     border-radius: 0 !important;
-    border-bottom: 1px solid var(--oma-home-border, #eceef1) !important;
-    background: var(--oma-surface, #fff) !important;
+    border-bottom: 1px solid var(--oma-home-border, var(--oma-divider)) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
     box-shadow: none !important;
     box-sizing: border-box !important;
   }
@@ -1940,24 +1940,24 @@ html body .oma-req-create__footer .oma-plx-compose-dialog__btn.ant-btn {
     margin: 0 0 8px !important;
     padding: 10px 12px !important;
     border-radius: 10px !important;
-    border: 1px solid var(--oma-home-border, #eceef1) !important;
+    border: 1px solid var(--oma-home-border, var(--oma-divider)) !important;
     box-sizing: border-box !important;
     box-shadow: none !important;
-    background: var(--oma-surface, #fff) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
   }
 
   html body .oma-shell .oma-plx-listening.oma-plx-req-detail .oma-req-detail__top--row {
     margin: 0 0 8px !important;
     border-radius: 10px !important;
-    border: 1px solid var(--oma-home-border, #eceef1) !important;
+    border: 1px solid var(--oma-home-border, var(--oma-divider)) !important;
   }
 
   html body .oma-shell .oma-plx-listening.oma-plx-req-detail .oma-req-detail__title-block--flat {
     margin: 0 0 10px !important;
     padding: 10px 12px !important;
     border-radius: 10px !important;
-    border: 1px solid var(--oma-home-border, #eceef1) !important;
-    background: var(--oma-surface, #fff) !important;
+    border: 1px solid var(--oma-home-border, var(--oma-divider)) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
   }
 
   html
@@ -2147,7 +2147,7 @@ html body .oma-plx-compose-dialog--tasks .ant-modal-body,
 html body .oma-plx-compose-dialog--requests .oma-plx-compose-dialog .ant-modal-body,
 html body .oma-plx-compose-dialog--tasks .oma-plx-compose-dialog .ant-modal-body {
   padding: 8px 10px 10px !important;
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 html body .oma-plx-compose-dialog--requests .oma-plx-compose-panel.oma-plx-listening-panel,
@@ -2183,7 +2183,7 @@ html body .oma-plx-compose-dialog--requests label,
 html body .oma-plx-compose-dialog--tasks label {
   font-size: 10px !important;
   font-weight: 600 !important;
-  color: var(--oma-workspace-ink-soft, #5e6166) !important;
+  color: var(--oma-workspace-ink-soft, var(--oma-muted)) !important;
   text-transform: none !important;
   letter-spacing: normal !important;
   gap: 4px !important;
@@ -2509,7 +2509,7 @@ html body button.oma-req-filter-panel__close {
   border-radius: 6px !important;
   background: transparent !important;
   box-shadow: none !important;
-  color: var(--oma-workspace-muted, #6b7280) !important;
+  color: var(--oma-workspace-muted, var(--oma-workspace-muted)) !important;
 }
 
 html body .oma-plx-deliv-filter-panel__close.oma-icon-action:hover,
@@ -2518,7 +2518,7 @@ html body .oma-req-filter-panel__close.oma-icon-action:hover,
 html body .oma-req-filter-panel__close.oma-icon-action:focus-visible,
 html body button.oma-req-filter-panel__close:hover,
 html body button.oma-req-filter-panel__close:focus-visible {
-  color: var(--oma-primary, #1677ff) !important;
+  color: var(--oma-primary, var(--oma-primary)) !important;
   background: color-mix(in srgb, var(--oma-primary, #1677ff) 8%, transparent) !important;
 }
 
@@ -2547,7 +2547,7 @@ html body #oma-content-top-actions .oma-icon-action--bare {
   border-radius: 6px !important;
   background: transparent !important;
   box-shadow: none !important;
-  color: var(--oma-workspace-muted, #6b7280) !important;
+  color: var(--oma-workspace-muted, var(--oma-workspace-muted)) !important;
 }
 
 html body .oma-plx-approvals-ch-dd__trigger.oma-icon-action--bare,
@@ -2599,7 +2599,7 @@ html body .oma-campaign-layout-switch--icons {
 html body .oma-plx-tasks,
 html body .oma-plx-tasks .oma-plx-workspace-surface,
 html body .oma-plx-deliverables.oma-plx-tasks {
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 html body .oma-plx-tasks .oma-plx-tasks-panel,
@@ -2642,7 +2642,7 @@ html body .oma-plx-tasks .oma-plx-approvals__column {
   overflow-y: auto !important;
   overscroll-behavior: contain !important;
   -webkit-overflow-scrolling: touch;
-  background: var(--oma-canvas, #f9fafb) !important;
+  background: var(--oma-canvas, var(--oma-home-day-bg)) !important;
   border-radius: 12px !important;
   padding: 10px !important;
 }
@@ -2682,7 +2682,7 @@ html
   .oma-workspace-header-actions
   .oma-plx-tasks-view-strip
   .oma-icon-action[data-active='true'] {
-  color: var(--oma-primary, #1677ff) !important;
+  color: var(--oma-primary, var(--oma-primary)) !important;
 }
 
 html body .oma-plx-tasks-col__add {
@@ -2716,9 +2716,9 @@ html body [data-testid='demo-task-filters'] .oma-filter-check--radio input[type=
   height: 12px !important;
   min-width: 12px !important;
   margin: 0 !important;
-  border: 1.5px solid #d1d5db !important;
+  border: 1.5px solid var(--oma-border-input) !important;
   border-radius: 50% !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
   box-shadow: none !important;
   accent-color: transparent !important;
   cursor: pointer !important;
@@ -2726,7 +2726,7 @@ html body [data-testid='demo-task-filters'] .oma-filter-check--radio input[type=
 
 html body [data-testid='demo-task-filters'] .oma-filter-check--radio input[type='radio']:checked {
   border-color: var(--oma-primary, #1677ff) !important;
-  background: radial-gradient(circle, var(--oma-primary, #1677ff) 42%, #fff 43%) !important;
+  background: radial-gradient(circle, var(--oma-primary, #1677ff) 42%, var(--oma-surface) 43%) !important;
 }
 
 html body .oma-campaigns-page .oma-req-filter-panel .oma-filter-check,
@@ -2746,15 +2746,15 @@ html body .oma-campaigns-page .oma-filter-check--radio input[type='radio'] {
   width: 12px !important;
   height: 12px !important;
   min-width: 12px !important;
-  border: 1.5px solid #d1d5db !important;
+  border: 1.5px solid var(--oma-border-input) !important;
   border-radius: 50% !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
   accent-color: transparent !important;
 }
 
 html body .oma-campaigns-page .oma-filter-check--radio input[type='radio']:checked {
   border-color: var(--oma-primary, #1677ff) !important;
-  background: radial-gradient(circle, var(--oma-primary, #1677ff) 42%, #fff 43%) !important;
+  background: radial-gradient(circle, var(--oma-primary, #1677ff) 42%, var(--oma-surface) 43%) !important;
 }
 
 html body .oma-campaigns-page .oma-req-filter-panel__foot--icons {
@@ -2786,7 +2786,7 @@ html body .oma-campaigns-page .oma-campaign-tab-btn--icon.oma-icon-action {
 }
 
 html body .oma-campaigns-page .oma-campaign-tab-btn--icon.oma-icon-action[data-active='true'] {
-  color: var(--oma-primary, #1677ff) !important;
+  color: var(--oma-primary, var(--oma-primary)) !important;
 }
 
 html body .oma-campaigns-page .oma-campaign-layout-switch--icons,
@@ -2888,7 +2888,7 @@ html body .oma-campaigns-page #oma-workspace-top-actions .oma-icon-action:hover,
 html body .oma-campaigns-page #oma-campaign-tabs-slot .oma-icon-action[data-active='true'],
 html body .oma-campaigns-page .oma-campaign-tab-btn.oma-icon-action[data-active='true'] {
   background: color-mix(in srgb, var(--oma-primary, #1677ff) 8%, transparent) !important;
-  color: var(--oma-primary, #1677ff) !important;
+  color: var(--oma-primary, var(--oma-primary)) !important;
 }
 
 html body .oma-campaigns-page .oma-campaign-status-tabs--header button:not(.oma-icon-action),
@@ -2977,7 +2977,7 @@ html body .oma-task-detail-drawer .oma-task-detail__head-actions--icons .oma-ico
   border-radius: 6px !important;
   background: transparent !important;
   box-shadow: none !important;
-  color: var(--oma-workspace-muted, #6b7280) !important;
+  color: var(--oma-workspace-muted, var(--oma-workspace-muted)) !important;
 }
 
 html
@@ -2990,7 +2990,7 @@ html
   .oma-task-detail-drawer
   .oma-task-detail__head-actions--icons
   .oma-icon-action--bare:focus-visible {
-  color: var(--oma-primary, #1677ff) !important;
+  color: var(--oma-primary, var(--oma-primary)) !important;
   background: color-mix(in srgb, var(--oma-primary, #1677ff) 8%, transparent) !important;
 }
 
@@ -3095,7 +3095,7 @@ html body .oma-choice-select__menu--floating .oma-choice-select__option {
     margin: 0 !important;
     padding: 0 !important;
     box-shadow: none !important;
-    background: var(--oma-surface, #fff) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
   }
 
   html body .oma-plx-listening.oma-plx-team .oma-plx-deliv-panel__head,
@@ -3116,7 +3116,7 @@ html body .oma-choice-select__menu--floating .oma-choice-select__option {
     width: 100% !important;
     overflow: hidden !important;
     border: 0 !important;
-    border-bottom: 1px solid var(--oma-workspace-border-strong, #e5e7eb) !important;
+    border-bottom: 1px solid var(--oma-workspace-border-strong, var(--oma-workspace-border-strong)) !important;
     background: transparent !important;
   }
 
@@ -3131,7 +3131,7 @@ html body .oma-choice-select__menu--floating .oma-choice-select__option {
     border: 0 !important;
     border-radius: 0 !important;
     background: transparent !important;
-    color: var(--oma-workspace-muted, #6b7280) !important;
+    color: var(--oma-workspace-muted, var(--oma-workspace-muted)) !important;
     font-size: 9px !important;
     font-weight: 500 !important;
     line-height: 1.2 !important;
@@ -3144,7 +3144,7 @@ html body .oma-choice-select__menu--floating .oma-choice-select__option {
   html body .oma-plx-listening.oma-plx-team .oma-plx-deliv-groups__btn[data-active='true'],
   html body .oma-plx-listening.oma-plx-activity .oma-plx-deliv-groups__btn.is-active,
   html body .oma-plx-listening.oma-plx-activity .oma-plx-deliv-groups__btn[data-active='true'] {
-    color: var(--oma-workspace-ink, #111827) !important;
+    color: var(--oma-workspace-ink, var(--oma-workspace-ink)) !important;
     font-weight: 600 !important;
     background: transparent !important;
     border-bottom-color: var(
@@ -3328,7 +3328,7 @@ html body .oma-plx-deliverables {
   max-width: none !important;
   width: 100% !important;
   margin: 0 !important;
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
   min-height: 0 !important;
 }
 
@@ -3395,7 +3395,7 @@ html body .oma-plx-deliverables .oma-plx-deliv-groups {
   overflow-x: auto !important;
   scrollbar-width: none !important;
   border: 0 !important;
-  border-bottom: 1px solid var(--oma-workspace-border-strong, #e5e7eb) !important;
+  border-bottom: 1px solid var(--oma-workspace-border-strong, var(--oma-workspace-border-strong)) !important;
   background: transparent !important;
 }
 
@@ -3407,7 +3407,7 @@ html body .oma-plx-deliverables .oma-plx-deliv-groups__btn {
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
-  color: var(--oma-workspace-muted, #6b7280) !important;
+  color: var(--oma-workspace-muted, var(--oma-workspace-muted)) !important;
   font-weight: 500 !important;
   margin-bottom: -1px !important;
   border-bottom: 2px solid transparent !important;
@@ -3415,7 +3415,7 @@ html body .oma-plx-deliverables .oma-plx-deliv-groups__btn {
 
 html body .oma-plx-deliverables .oma-plx-deliv-groups__btn.is-active,
 html body .oma-plx-deliverables .oma-plx-deliv-groups__btn[data-active='true'] {
-  color: var(--oma-workspace-ink, #111827) !important;
+  color: var(--oma-workspace-ink, var(--oma-workspace-ink)) !important;
   font-weight: 600 !important;
   background: transparent !important;
   border-bottom-color: var(--oma-workspace-primary-border, var(--oma-primary, #1677ff)) !important;
@@ -3602,13 +3602,13 @@ html body .oma-plx-team,
 html body .oma-plx-activity.oma-activity-page,
 html body .oma-campaign-portfolio,
 html body .oma-campaigns-page {
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 html body .oma-plx-listening-panel,
 html body .oma-plx-deliv-panel__body,
 html body .oma-plx-requests-panel__body {
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 /* ── Social Listening: typography only (layout unchanged) ─────────────── */
@@ -3619,7 +3619,7 @@ html body .oma-plx-listening[data-testid='listening-competitors-page'] {
   font-size: 10px !important;
   line-height: 1.35 !important;
   font-family: var(--font-oma-pl, 'Plus Jakarta Sans', system-ui, sans-serif) !important;
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 html body .oma-plx-listening[data-testid='listening-page'] .oma-plx-listening__title,
@@ -3671,7 +3671,7 @@ html body .oma-plx-inbox {
   font-size: 10px !important;
   line-height: 1.35 !important;
   font-family: var(--font-oma-pl, 'Plus Jakarta Sans', system-ui, sans-serif) !important;
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 html body .oma-plx-inbox .oma-plx-inbox-list__title {
@@ -3719,7 +3719,7 @@ html body .oma-plx-deliverables .oma-plx-deliv-table-wrap,
 html body .oma-campaigns-page .oma-req-table-wrap,
 html body .oma-campaigns-page .oma-campaign-table,
 html body .oma-campaigns-page .oma-campaign-list-table {
-  background: #f4f5f7 !important;
+  background: var(--oma-surface-soft) !important;
 }
 
 html body .oma-plx-listening.oma-plx-team .oma-plx-deliv-table,
@@ -3727,17 +3727,17 @@ html body .oma-plx-deliverables .oma-plx-deliv-table,
 html body .oma-campaigns-page .oma-req-table,
 html body .oma-campaigns-page .oma-campaign-table-row,
 html body .oma-campaigns-page .oma-campaign-table-head {
-  background: #fff !important;
+  background: var(--oma-surface) !important;
 }
 
 html body .oma-plx-listening.oma-plx-activity .oma-plx-listening-feed.oma-plx-activity-feed {
-  background: #f4f5f7 !important;
+  background: var(--oma-surface-soft) !important;
   padding: 6px !important;
   border-radius: 8px !important;
 }
 
 html body .oma-plx-listening.oma-plx-activity .oma-plx-activity-card {
-  background: var(--oma-surface, #fff) !important;
+  background: var(--oma-surface, var(--oma-surface)) !important;
 }
 
 /* Workspace + account settings: floating card — compact on phone only */
@@ -3771,7 +3771,7 @@ html body .oma-plx-listening.oma-plx-activity .oma-plx-activity-card {
     -webkit-overflow-scrolling: touch;
     padding: 8px 6px !important;
     border-bottom: 0 !important;
-    border-inline-end: 1px solid #e5e7eb !important;
+    border-inline-end: 1px solid var(--oma-workspace-border-strong) !important;
   }
 
   html body .oma-ws-overlay .oma-ws-panel-nav-group {

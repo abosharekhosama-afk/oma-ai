@@ -13,7 +13,7 @@
   border-radius: var(--oma-icon-action-radius, 8px);
   background: transparent;
   box-shadow: none;
-  color: var(--oma-workspace-muted, #6b7280);
+  color: var(--oma-workspace-muted, var(--oma-workspace-muted));
   cursor: pointer;
   position: relative;
   text-decoration: none;
@@ -26,7 +26,7 @@
 .oma-icon-action:hover,
 .oma-icon-action:focus-visible,
 .oma-icon-action[data-active='true'] {
-  color: var(--oma-primary, #1677ff);
+  color: var(--oma-primary, var(--oma-primary));
   background: color-mix(in srgb, var(--oma-primary, #1677ff) 8%, transparent);
   outline: none;
 }
@@ -49,12 +49,12 @@
 }
 
 .oma-icon-action--compose {
-  color: var(--oma-primary, #1677ff);
+  color: var(--oma-primary, var(--oma-primary));
 }
 
 .oma-icon-action--compose:hover,
 .oma-icon-action--compose:focus-visible {
-  color: var(--oma-primary, #1677ff);
+  color: var(--oma-primary, var(--oma-primary));
   background: color-mix(in srgb, var(--oma-primary, #1677ff) 12%, transparent);
 }
 
@@ -99,7 +99,7 @@
   border-radius: var(--oma-icon-action-radius, 8px);
   background: transparent;
   box-shadow: none;
-  color: var(--oma-workspace-muted, #6b7280);
+  color: var(--oma-workspace-muted, var(--oma-workspace-muted));
   cursor: pointer;
   position: relative;
 }
@@ -112,7 +112,7 @@
 .oma-activity-refresh:hover,
 .oma-req-filter-icon[data-active='true'],
 .oma-plx-listening-filter__trigger[data-active='true'] {
-  color: var(--oma-primary, #1677ff);
+  color: var(--oma-primary, var(--oma-primary));
   background: color-mix(in srgb, var(--oma-primary, #1677ff) 8%, transparent);
 }
 

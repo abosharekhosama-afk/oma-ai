@@ -256,7 +256,7 @@
 .oma-workspace-tabs {
   display: flex !important;
   gap: 4px !important;
-  border-bottom: 1px solid #e5e7eb !important;
+  border-bottom: 1px solid var(--oma-workspace-border-strong) !important;
   margin-bottom: 16px !important;
   padding: 0 !important;
   overflow-x: auto !important;
@@ -269,7 +269,7 @@
   border-bottom: 2px solid transparent !important;
   margin-bottom: -1px !important;
   background: transparent !important;
-  color: #6b7280 !important;
+  color: var(--oma-workspace-muted) !important;
   font: inherit !important;
   font-size: 13.5px !important;
   font-weight: 400 !important;
@@ -278,7 +278,7 @@
 }
 .oma-workspace-tab[aria-selected='true'],
 .oma-workspace-tab.is-active {
-  color: #111827 !important;
+  color: var(--oma-workspace-ink) !important;
   border-bottom-color: #2563eb !important;
   font-weight: 500 !important;
 }
@@ -486,9 +486,9 @@
   min-width: 0;
   box-sizing: border-box;
   padding: 6px;
-  border: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: live Planable card border */
+  border: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: live Planable card border */
   border-radius: 8px; /* INTENTIONAL_EXCEPTION: live Planable card radius */
-  background: #fff; /* INTENTIONAL_EXCEPTION: live Planable card surface */
+  background: var(--oma-surface); /* INTENTIONAL_EXCEPTION: live Planable card surface */
   transition:
     border-color 150ms ease-out,
     box-shadow 150ms ease-out;
@@ -549,7 +549,7 @@
 .oma-post-card__caption {
   font-size: 12px;
   line-height: 16px;
-  color: #5c5f66; /* INTENTIONAL_EXCEPTION: measured secondary text */
+  color: var(--oma-muted-2); /* INTENTIONAL_EXCEPTION: measured secondary text */
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -562,7 +562,7 @@
   gap: 4px;
   font-size: 11px;
   line-height: 16px;
-  color: #5c5f66; /* INTENTIONAL_EXCEPTION: measured secondary text */
+  color: var(--oma-muted-2); /* INTENTIONAL_EXCEPTION: measured secondary text */
 }
 
 .oma-status-mark {
@@ -573,8 +573,8 @@
   height: 20px;
   padding: 0 6px 0 4px;
   border-radius: 9999px; /* INTENTIONAL_EXCEPTION: live Planable status pill */
-  border: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: live Planable status border */
-  background: #fff; /* INTENTIONAL_EXCEPTION: status pill surface */
+  border: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: live Planable status border */
+  background: var(--oma-surface); /* INTENTIONAL_EXCEPTION: status pill surface */
   font-size: 12px;
   line-height: 18px;
 }
@@ -597,7 +597,7 @@
 .oma-status-mark--PUBLISHING_NOT_CONNECTED {
   color: #3d4250; /* INTENTIONAL_EXCEPTION: planned/draft tone */
   background: #f7f8fa; /* INTENTIONAL_EXCEPTION: planned/draft tone */
-  border-color: #e2e3e5; /* INTENTIONAL_EXCEPTION: planned/draft tone */
+  border-color: var(--oma-border); /* INTENTIONAL_EXCEPTION: planned/draft tone */
 }
 
 .oma-status-mark--PARTIALLY_APPROVED,
@@ -684,7 +684,7 @@
 .oma-content-plan .oma-content-policy,
 .oma-content-plan .oma-item-count {
   font-size: 12px;
-  color: #5c5f66; /* INTENTIONAL_EXCEPTION: Planable meta */
+  color: var(--oma-muted-2); /* INTENTIONAL_EXCEPTION: Planable meta */
 }
 
 /* Planable LIVE_VERIFIED: calendar main + Saved column on the inline-end */
@@ -694,9 +694,9 @@
   gap: 0;
   align-items: stretch;
   min-height: 620px;
-  border: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: Planable calendar chrome */
+  border: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: Planable calendar chrome */
   border-radius: 0; /* INTENTIONAL_EXCEPTION: Planable calendar stage is square-edged */
-  background: #fff; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
+  background: var(--oma-surface); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
   overflow: hidden;
 }
 
@@ -705,7 +705,7 @@
   display: flex;
   flex-direction: column;
   padding: 10px 12px 12px;
-  border-inline-end: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: Planable divider */
+  border-inline-end: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: Planable divider */
 }
 
 .oma-view-menu {
@@ -720,10 +720,10 @@
   gap: 6px;
   height: 32px;
   padding: 0 10px;
-  border: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view trigger */
+  border: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view trigger */
   border-radius: 6px; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view trigger */
-  background: #fff; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view trigger */
-  color: #232426; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view trigger */
+  background: var(--oma-surface); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view trigger */
+  color: var(--oma-ink-warm); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view trigger */
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -733,7 +733,7 @@
 
 .oma-view-menu__caret {
   font-size: 12px;
-  color: #5c5f66; /* INTENTIONAL_EXCEPTION: Planable meta */
+  color: var(--oma-muted-2); /* INTENTIONAL_EXCEPTION: Planable meta */
 }
 
 .oma-view-menu__list {
@@ -745,9 +745,9 @@
   margin: 0;
   padding: 6px 0;
   list-style: none;
-  border: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view menu */
+  border: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view menu */
   border-radius: 8px; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view menu */
-  background: #fff; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view menu */
+  background: var(--oma-surface); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view menu */
   box-shadow:
     0 0 1px rgba(50, 79, 58, 0.15),
     0 8px 24px rgba(0, 0, 0, 0.12);
@@ -762,7 +762,7 @@
   padding: 0 12px;
   border: 0;
   background: transparent;
-  color: #232426; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view menu */
+  color: var(--oma-ink-warm); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view menu */
   font: inherit;
   font-size: 14px;
   line-height: 20px;
@@ -772,13 +772,13 @@
 
 .oma-view-menu__item:hover,
 .oma-view-menu__item[data-selected='true'] {
-  background: #f5f6f7; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view menu */
+  background: var(--oma-canvas); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view menu */
 }
 
 .oma-view-menu__check {
   width: 14px;
   font-size: 12px;
-  color: #232426; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view menu */
+  color: var(--oma-ink-warm); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED view menu */
 }
 
 .oma-cal-toolbar {
@@ -795,7 +795,7 @@
   gap: 0;
   padding: 2px;
   border-radius: 6px; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
-  background: #f5f6f7; /* INTENTIONAL_EXCEPTION: Planable canvas chip group */
+  background: var(--oma-canvas); /* INTENTIONAL_EXCEPTION: Planable canvas chip group */
 }
 
 .oma-cal-span__btn {
@@ -805,7 +805,7 @@
   border: 0;
   border-radius: 4px; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED span chip */
   background: transparent;
-  color: #5c5f66; /* INTENTIONAL_EXCEPTION: Planable meta */
+  color: var(--oma-muted-2); /* INTENTIONAL_EXCEPTION: Planable meta */
   font: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -814,8 +814,8 @@
 }
 
 .oma-cal-span__btn[data-active='true'] {
-  background: #fff; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED active span */
-  color: #232426; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED active span */
+  background: var(--oma-surface); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED active span */
+  color: var(--oma-ink-warm); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED active span */
   box-shadow: 0 0 0 1px #e2e3e5; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED active span */
   font-weight: 600;
 }
@@ -831,10 +831,10 @@
   min-width: 32px;
   height: 28px;
   padding: 0 8px;
-  border: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED nav */
+  border: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED nav */
   border-radius: 6px; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED nav */
-  background: #fff; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED nav */
-  color: #232426; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED nav */
+  background: var(--oma-surface); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED nav */
+  color: var(--oma-ink-warm); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED nav */
   font: inherit;
   font-size: 14px;
   line-height: 16px;
@@ -851,7 +851,7 @@
   font-size: 14px;
   line-height: 20px;
   font-weight: 600;
-  color: #333; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
+  color: var(--oma-ink); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
 }
 
 [data-testid='demo-content-saved'] {
@@ -859,7 +859,7 @@
   max-width: 280px;
   display: flex;
   flex-direction: column;
-  background: #fff; /* INTENTIONAL_EXCEPTION: Planable saved column */
+  background: var(--oma-surface); /* INTENTIONAL_EXCEPTION: Planable saved column */
   border: 0;
   border-radius: 0;
   padding: 0;
@@ -872,14 +872,14 @@
   justify-content: space-between;
   gap: 8px;
   padding: 14px 16px 10px;
-  border-bottom: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: Planable saved head */
+  border-bottom: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: Planable saved head */
 }
 
 .oma-cal-saved-head strong {
   font-size: 14px;
   line-height: 20px;
   font-weight: 600;
-  color: #232426; /* INTENTIONAL_EXCEPTION: Planable saved title */
+  color: var(--oma-ink-warm); /* INTENTIONAL_EXCEPTION: Planable saved title */
 }
 
 .oma-cal-saved-head__meta {
@@ -895,7 +895,7 @@
   width: 24px;
   height: 24px;
   border-radius: 6px; /* INTENTIONAL_EXCEPTION: Planable close affordance */
-  color: #5c5f66; /* INTENTIONAL_EXCEPTION: Planable meta */
+  color: var(--oma-muted-2); /* INTENTIONAL_EXCEPTION: Planable meta */
   font-size: 18px;
   line-height: 1;
 }
@@ -915,7 +915,7 @@
   justify-items: center;
   text-align: center;
   padding: 64px 24px 40px;
-  color: #232426; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
+  color: var(--oma-ink-warm); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
 }
 
 .oma-cal-saved-empty__art {
@@ -934,7 +934,7 @@
   content: '';
   position: absolute;
   border-radius: 8px; /* INTENTIONAL_EXCEPTION: Planable empty card stack */
-  background: #fff; /* INTENTIONAL_EXCEPTION: Planable empty card stack */
+  background: var(--oma-surface); /* INTENTIONAL_EXCEPTION: Planable empty card stack */
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); /* INTENTIONAL_EXCEPTION: Planable empty card stack */
 }
 
@@ -961,10 +961,10 @@
 .oma-cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: Planable grid border */
+  border: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: Planable grid border */
   border-radius: 0;
   overflow: hidden;
-  background: #fff; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
+  background: var(--oma-surface); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
   flex: 1 1 auto;
 }
 
@@ -977,9 +977,9 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
-  color: #5c5f66; /* INTENTIONAL_EXCEPTION: Planable meta */
-  background: #fff; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
-  border-bottom: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: Planable grid */
+  color: var(--oma-muted-2); /* INTENTIONAL_EXCEPTION: Planable meta */
+  background: var(--oma-surface); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
+  border-bottom: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: Planable grid */
   text-align: center;
 }
 
@@ -987,9 +987,9 @@
   min-height: 110px;
   min-width: 0;
   padding: 6px;
-  border-inline-end: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: Planable cell */
-  border-bottom: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: Planable cell */
-  background: #fff; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
+  border-inline-end: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: Planable cell */
+  border-bottom: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: Planable cell */
+  background: var(--oma-surface); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED calendar chrome */
   display: grid;
   gap: 4px;
   align-content: start;
@@ -1022,7 +1022,7 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 500;
-  color: #5c5f66; /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED day number */
+  color: var(--oma-muted-2); /* INTENTIONAL_EXCEPTION: Planable LIVE_VERIFIED day number */
 }
 
 .oma-cal-cell[data-today='true'] {
@@ -1275,7 +1275,7 @@
 
   .oma-cal-main {
     border-inline-end: 0;
-    border-bottom: 1px solid #e2e3e5; /* INTENTIONAL_EXCEPTION: Planable divider */
+    border-bottom: 1px solid var(--oma-border); /* INTENTIONAL_EXCEPTION: Planable divider */
   }
 
   [data-testid='demo-content-saved'] {
@@ -1377,7 +1377,7 @@
   margin: 0;
   padding: 0 8px;
   border-bottom: 1px solid #e6e7e9;
-  background: #fff;
+  background: var(--oma-surface);
 }
 
 .oma-campaigns-page > .oma-page-header > div:first-child {
@@ -1405,12 +1405,12 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #5c5f66;
+  color: var(--oma-muted-2);
   font-size: 13px;
 }
 
 .oma-campaign-status-tabs .ant-btn[data-active='true'] {
-  color: #232426;
+  color: var(--oma-ink-warm);
   font-weight: 600;
 }
 
@@ -1441,7 +1441,7 @@
   min-width: 30px;
   height: 30px;
   padding: 0;
-  color: #5c5f66;
+  color: var(--oma-muted-2);
   font-size: 16px;
 }
 
@@ -1468,7 +1468,7 @@
   padding: 12px;
   border: 1px solid #e4e5e7;
   border-radius: 8px;
-  background: #fff;
+  background: var(--oma-surface);
   box-shadow: 0 1px 2px rgba(24, 31, 40, 0.04);
   overflow: visible;
   z-index: 0;
@@ -1497,7 +1497,7 @@
 
 .oma-campaign-card-main[data-selected='true'] .oma-campaign-card-body strong,
 .oma-campaign-card-main:hover .oma-campaign-card-body strong {
-  color: #1677ff;
+  color: var(--oma-primary);
 }
 
 .oma-campaign-mark {
@@ -1519,7 +1519,7 @@
 
 .oma-campaign-card-body strong {
   overflow: hidden;
-  color: #232426;
+  color: var(--oma-ink-warm);
   font-size: 13px;
   font-weight: 600;
   line-height: 18px;
@@ -1584,8 +1584,8 @@
 
 .oma-campaign-card-actions > .ant-btn:hover,
 .oma-campaign-menu-wrap > .ant-btn:hover {
-  color: #232426;
-  background: #f5f6f7;
+  color: var(--oma-ink-warm);
+  background: var(--oma-canvas);
 }
 
 .oma-campaign-menu-wrap {
@@ -1600,9 +1600,9 @@
   display: grid;
   min-width: 156px;
   padding: 4px;
-  border: 1px solid #e2e3e5;
+  border: 1px solid var(--oma-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--oma-surface);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
@@ -1668,7 +1668,7 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: #333;
+  color: var(--oma-ink);
   font: inherit;
   font-size: 12px;
   text-align: start;
@@ -1677,11 +1677,11 @@
 
 .oma-campaign-menu button:hover,
 .oma-campaign-menu button:focus-visible {
-  background: #f5f6f7;
+  background: var(--oma-canvas);
 }
 
 .oma-campaign-menu button.is-danger {
-  color: #b42318;
+  color: var(--oma-home-danger);
 }
 
 .oma-campaign-create-card {
@@ -1691,9 +1691,9 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px solid #eef0f2;
+  border: 1px solid var(--oma-workspace-border);
   border-radius: 8px;
-  background: #f7f8f9;
+  background: var(--oma-workspace-bg);
   color: #45484d;
   font: inherit;
   font-size: 12px;
@@ -1715,7 +1715,7 @@
   place-items: center;
   border: 1px solid #d9dde2;
   border-radius: 50%;
-  background: #fff;
+  background: var(--oma-surface);
   color: #565a60;
   font-size: 16px;
   line-height: 1;
@@ -1779,7 +1779,7 @@
 }
 
 .oma-content-list-stage3 {
-  border: 1px solid #e2e3e5;
+  border: 1px solid var(--oma-border);
   border-radius: 4px;
 }
 
@@ -1837,9 +1837,9 @@
   flex-direction: column;
   overflow: hidden;
   padding: 0;
-  border: 1px solid #e2e3e5;
+  border: 1px solid var(--oma-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--oma-surface);
   box-shadow: 0 16px 44px rgba(0, 0, 0, 0.18);
 }
 
@@ -1848,7 +1848,7 @@
   margin: 0;
   padding: 10px 18px 0;
   border: 0;
-  background: #fff;
+  background: var(--oma-surface);
 }
 
 .oma-content-detail-modal .ant-modal-header .ant-modal-title {
@@ -1889,7 +1889,7 @@
 
 .oma-content-detail__header h2 {
   margin: 0;
-  color: #232426;
+  color: var(--oma-ink-warm);
   font-size: 18px;
   font-weight: 600;
   line-height: 26px;
@@ -1920,7 +1920,7 @@
   max-height: 62vh;
   aspect-ratio: 4 / 5;
   object-fit: contain;
-  background: #f5f6f7;
+  background: var(--oma-canvas);
 }
 
 .oma-content-detail .oma-composer-fields {
@@ -1929,9 +1929,9 @@
 
 .oma-content-media-modal .ant-modal-content,
 .oma-campaign-compose-modal .ant-modal-content {
-  border: 1px solid #e2e3e5;
+  border: 1px solid var(--oma-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--oma-surface);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.14);
 }
 
@@ -1946,10 +1946,10 @@
   gap: 6px;
   padding: 6px;
   overflow: hidden;
-  border: 1px solid #e2e3e5;
+  border: 1px solid var(--oma-border);
   border-radius: 6px;
-  background: #fff;
-  color: #333;
+  background: var(--oma-surface);
+  color: var(--oma-ink);
   font: inherit;
   font-size: 11px;
   text-align: start;
@@ -1966,7 +1966,7 @@
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 4px;
-  background: #f5f6f7;
+  background: var(--oma-canvas);
 }
 
 .oma-campaign-compose {
@@ -1978,7 +1978,7 @@
 .oma-campaign-link-editor label {
   display: grid;
   gap: 6px;
-  color: #5c5f66;
+  color: var(--oma-muted-2);
   font-size: 12px;
 }
 
@@ -1988,7 +1988,7 @@
   border-bottom: 1px solid #e6e7e9;
   border-radius: 0;
   box-shadow: none;
-  color: #232426;
+  color: var(--oma-ink-warm);
   font-size: 18px;
   font-weight: 500;
 }
@@ -2015,7 +2015,7 @@
 }
 
 .oma-campaign-compose-label {
-  color: #5c5f66;
+  color: var(--oma-muted-2);
   font-size: 11px;
 }
 
@@ -2038,7 +2038,7 @@
 
 .oma-campaign-links li a {
   overflow: hidden;
-  color: #1677ff;
+  color: var(--oma-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2060,7 +2060,7 @@
 .oma-campaign-extra-fields {
   padding-top: 4px;
   border-top: 1px solid #e6e7e9;
-  color: #5c5f66;
+  color: var(--oma-muted-2);
   font-size: 12px;
 }
 
@@ -2083,7 +2083,7 @@
 
 .oma-campaign-link-editor [role='alert'] {
   margin: 0;
-  color: #b42318;
+  color: var(--oma-home-danger);
   font-size: 12px;
 }
 

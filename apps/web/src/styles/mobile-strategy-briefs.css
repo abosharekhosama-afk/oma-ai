@@ -107,9 +107,9 @@
 
   .oma-plan-table-wrap {
     margin-inline: 0;
-    border: 1px solid #eceef1;
+    border: 1px solid var(--oma-divider);
     border-radius: 10px;
-    background: #fff;
+    background: var(--oma-surface);
   }
 
   .oma-plan-table {

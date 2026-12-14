@@ -1,7 +1,7 @@
 .plx-dash {
   min-height: 100vh;
-  background: #f6f7f9;
-  color: #111827;
+  background: var(--oma-kb-board-bg);
+  color: var(--oma-workspace-ink);
   direction: ltr;
   overflow-x: hidden;
   max-width: 100%;
@@ -9,8 +9,8 @@
 
 .plx-topbar {
   height: 62px;
-  background: #fff;
-  border-bottom: 1px solid #eceef1;
+  background: var(--oma-surface);
+  border-bottom: 1px solid var(--oma-divider);
   display: flex;
   align-items: center;
   gap: 16px;
@@ -28,11 +28,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #f3f4f6;
+  background: var(--oma-surface-hover);
   border-radius: 10px;
   padding: 0;
   height: 36px;
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
   font-size: 14px;
 }
 .plx-topbar-search input {
@@ -41,15 +41,15 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #374151;
+  color: var(--oma-ink-2);
   font: inherit;
 }
 .plx-topbar-search:focus-within {
-  background: #eceef1;
+  background: var(--oma-divider);
   box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.22);
 }
 .plx-topbar-search input::placeholder {
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
 }
 .plx-workspaces-empty {
   grid-column: 1 / -1;
@@ -57,8 +57,8 @@
   padding: 42px 24px;
   border: 1px dashed #d7dce4;
   border-radius: 14px;
-  background: #fff;
-  color: #6b7280;
+  background: var(--oma-surface);
+  color: var(--oma-workspace-muted);
   text-align: center;
 }
 .plx-topbar-search .oma-rail-search {
@@ -69,12 +69,12 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   text-align: start;
 }
 .plx-topbar-search .oma-rail-search:hover,
 .plx-topbar-search .oma-rail-search:focus-visible {
-  background: #eceef1;
+  background: var(--oma-divider);
   outline: none;
 }
 .plx-topbar .oma-user-menu,
@@ -102,15 +102,15 @@
   border-radius: 50%;
   border: none;
   background: transparent;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 .plx-icon-btn:hover {
-  background: #f3f4f6;
-  color: #374151;
+  background: var(--oma-surface-hover);
+  color: var(--oma-ink-2);
 }
 .plx-avatar {
   width: 32px;
@@ -138,7 +138,7 @@
   max-width: 480px;
   margin: 80px auto;
   text-align: center;
-  color: #4b5563;
+  color: var(--oma-ink-3);
 }
 
 .plx-company-row {
@@ -176,12 +176,12 @@
   max-width: 1320px;
   margin: 8px auto 0;
   padding: 0 36px;
-  color: #b42318;
+  color: var(--oma-home-danger);
   font-size: 14px;
 }
 .plx-menu-label {
   padding: 6px 11px 4px;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -212,7 +212,7 @@
   min-height: 40px;
   font-size: 17px;
   font-weight: 700;
-  color: #111827;
+  color: var(--oma-workspace-ink);
   background: none;
   border: none;
   cursor: pointer;
@@ -221,7 +221,7 @@
   font-family: inherit;
 }
 .plx-company-name:hover {
-  background: #eceef1;
+  background: var(--oma-divider);
 }
 .plx-upgrade-pill {
   display: inline-flex;
@@ -229,7 +229,7 @@
   gap: 6px;
   border: 1.5px solid #c4b5fd;
   color: #7c3aed;
-  background: #fff;
+  background: var(--oma-surface);
   border-radius: 999px;
   padding: 8px 15px;
   font-size: 13px;
@@ -238,15 +238,15 @@
   font-family: inherit;
 }
 .plx-upgrade-pill:hover {
-  background: #f5f3ff;
+  background: var(--oma-tint-purple-bg);
 }
 .plx-ghost-pill {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   border: 1px solid #dfe2e8;
-  color: #374151;
-  background: #fff;
+  color: var(--oma-ink-2);
+  background: var(--oma-surface);
   border-radius: 999px;
   padding: 8px 15px;
   font-size: 13px;
@@ -255,14 +255,14 @@
   font-family: inherit;
 }
 .plx-ghost-pill:hover {
-  background: #f6f7f9;
+  background: var(--oma-kb-board-bg);
 }
 .plx-new-ws {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   border: 1.5px dashed #c6cbd4;
-  color: #374151;
+  color: var(--oma-ink-2);
   background: transparent;
   border-radius: 10px;
   padding: 9px 16px;
@@ -281,14 +281,14 @@
   top: calc(100% + 6px);
   inset-inline-start: 0;
   min-width: 250px;
-  background: #fff;
+  background: var(--oma-surface);
   border-radius: 12px;
   padding: 6px;
   z-index: 50;
   max-height: min(70vh, 28rem);
   overflow-x: hidden;
   overflow-y: auto;
-  border: 1px solid #eef0f3;
+  border: 1px solid var(--oma-kb-board-border);
   box-shadow:
     0 10px 34px rgba(17, 24, 39, 0.14),
     0 2px 6px rgba(17, 24, 39, 0.06);
@@ -309,19 +309,19 @@
   background: none;
   border-radius: 8px;
   font-size: 14px;
-  color: #374151;
+  color: var(--oma-ink-2);
   cursor: pointer;
   text-align: start;
   font-family: inherit;
 }
 .plx-menu-item:hover,
 .plx-menu-item:focus-visible {
-  background: #f3f4f6;
+  background: var(--oma-surface-hover);
 }
 .plx-menu-item:focus-visible {
   outline: 2px solid #cbd5e1;
   outline-offset: -2px;
-  background: #f8fafc;
+  background: var(--oma-surface-slate);
 }
 .plx-menu-item--danger {
   color: #e5484d;
@@ -331,7 +331,7 @@
 }
 .plx-menu-sep {
   height: 1px;
-  background: #eef0f3;
+  background: var(--oma-kb-board-border);
   margin: 6px 8px;
 }
 
@@ -345,8 +345,8 @@
 }
 .plx-ws-card {
   position: relative;
-  background: #fff;
-  border: 1px solid #eceef1;
+  background: var(--oma-surface);
+  border: 1px solid var(--oma-divider);
   border-radius: 16px;
   min-height: 248px;
   padding: 24px;
@@ -369,8 +369,8 @@
   width: 46px;
   height: 46px;
   border-radius: 11px;
-  background: #f3f4f6;
-  color: #9ca3af;
+  background: var(--oma-surface-hover);
+  color: var(--oma-ink-faint);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -379,11 +379,11 @@
   font-size: 18px;
   font-weight: 700;
   margin-top: 16px;
-  color: #111827;
+  color: var(--oma-workspace-ink);
 }
 .plx-ws-meta {
   font-size: 13px;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   margin-top: 4px;
 }
 .plx-ws-star {
@@ -393,7 +393,7 @@
   border: none;
   background: none;
   cursor: pointer;
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
   padding: 6px;
   border-radius: 8px;
   opacity: 1;
@@ -404,7 +404,7 @@
   opacity: 1;
 }
 .plx-ws-star:hover {
-  background: #f3f4f6;
+  background: var(--oma-surface-hover);
 }
 .plx-ws-menu-wrap {
   position: absolute;
@@ -412,9 +412,9 @@
   inset-inline-end: 14px;
 }
 .plx-ws-more {
-  border: 1px solid #e5e7eb;
-  background: #fff;
-  color: #6b7280;
+  border: 1px solid var(--oma-workspace-border-strong);
+  background: var(--oma-surface);
+  color: var(--oma-workspace-muted);
   cursor: pointer;
   width: 40px;
   height: 40px;
@@ -427,7 +427,7 @@
   box-shadow: 0 2px 6px rgba(17, 24, 39, 0.08);
 }
 .plx-ws-more:hover {
-  background: #f6f7f9;
+  background: var(--oma-kb-board-bg);
 }
 .plx-ws-more:focus,
 .plx-ws-more:focus-visible,
@@ -460,7 +460,7 @@
   justify-content: center;
   gap: 14px;
   cursor: pointer;
-  color: #111827;
+  color: var(--oma-workspace-ink);
   font-family: inherit;
   transition:
     border-color 0.15s ease,
@@ -475,7 +475,7 @@
   height: 40px;
   border-radius: 50%;
   border: 1.5px solid #c6cbd4;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -517,13 +517,13 @@
   display: grid;
   gap: 10px;
   padding: 18px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--oma-workspace-border-strong);
   border-radius: 14px;
-  background: #f8fafc;
+  background: var(--oma-surface-slate);
   color: #334155;
 }
 .oma-workspace-limit-card strong {
-  color: #111827;
+  color: var(--oma-workspace-ink);
   font-size: 16px;
 }
 .oma-workspace-limit-card p {
@@ -544,7 +544,7 @@
 }
 .plx-modal {
   position: relative;
-  background: #fff;
+  background: var(--oma-surface);
   border-radius: 18px;
   width: 100%;
   max-width: 560px;
@@ -562,14 +562,14 @@
   inset-inline-end: 14px;
   border: none;
   background: none;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   cursor: pointer;
   padding: 8px;
   border-radius: 8px;
   display: inline-flex;
 }
 .plx-modal-x:hover {
-  background: #f3f4f6;
+  background: var(--oma-surface-hover);
 }
 .plx-modal-title {
   font-size: 18px;
@@ -584,12 +584,12 @@
 }
 .plx-modal-sub {
   font-size: 14px;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   margin: 6px 0 0;
 }
 .plx-modal-sub-center {
   font-size: 15px;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   text-align: center;
   margin: 10px auto 8px;
   max-width: 620px;
@@ -599,7 +599,7 @@
   display: block;
   font-size: 13px;
   font-weight: 600;
-  color: #374151;
+  color: var(--oma-ink-2);
   margin: 16px 0 6px;
 }
 .plx-input-sm {
@@ -609,8 +609,8 @@
   border: 1px solid #e2e5ea;
   padding: 0 14px;
   font-size: 14px;
-  color: #111827;
-  background: #fff;
+  color: var(--oma-workspace-ink);
+  background: var(--oma-surface);
   font-family: inherit;
   transition:
     border-color 0.15s ease,
@@ -622,7 +622,7 @@
   box-shadow: 0 0 0 3px rgba(76, 141, 255, 0.18);
 }
 .plx-input-sm::placeholder {
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
 }
 .plx-select {
   appearance: none;
@@ -639,16 +639,16 @@
 }
 .plx-btn--outline {
   border-color: #d7dbe2;
-  color: #374151;
+  color: var(--oma-ink-2);
   height: 46px;
   padding: 0 18px;
 }
 .plx-btn--outline:hover {
-  background: #f6f7f9;
+  background: var(--oma-kb-board-bg);
 }
 .plx-btn--soft {
   background: #eef1f5;
-  color: #4b5563;
+  color: var(--oma-ink-3);
   height: 48px;
 }
 .plx-btn--soft:hover {
@@ -657,7 +657,7 @@
 .plx-link-btn {
   background: none;
   border: none;
-  color: #111827;
+  color: var(--oma-workspace-ink);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -691,7 +691,7 @@
 .plx-platform-tile {
   border: 1.5px dashed #d3d8e0;
   border-radius: 12px;
-  background: #fff;
+  background: var(--oma-surface);
   min-height: 130px;
   display: flex;
   flex-direction: column;
@@ -707,7 +707,7 @@
 }
 .plx-platform-tile:hover {
   border-style: solid;
-  border-color: #111827;
+  border-color: var(--oma-workspace-ink);
   box-shadow: 0 10px 26px rgba(17, 24, 39, 0.12);
 }
 .plx-platform-glyph {
@@ -723,7 +723,7 @@
 }
 .plx-platform-name {
   font-size: 14px;
-  color: #374151;
+  color: var(--oma-ink-2);
   font-weight: 500;
 }
 .plx-connect-footer {
@@ -746,8 +746,8 @@
   height: 92px;
   border-radius: 12px;
   border: 1.5px dashed #c6cbd4;
-  background: #fafbfc;
-  color: #9ca3af;
+  background: var(--oma-workspace-bg-subtle);
+  color: var(--oma-ink-faint);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -767,7 +767,7 @@
 .plx-mini-label {
   display: block;
   font-size: 11px;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   margin: 12px 0 6px;
 }
 .plx-color-swatch {
@@ -803,7 +803,7 @@
   border: 1px dashed #c6cbd4;
   align-items: center;
   justify-content: center;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
 }
 .plx-page-meta-row {
   display: flex;
@@ -818,7 +818,7 @@
   flex: 1;
   border: 1.5px solid #e2e5ea;
   border-radius: 10px;
-  background: #fff;
+  background: var(--oma-surface);
   padding: 10px 6px;
   display: flex;
   flex-direction: column;
@@ -837,7 +837,7 @@
 .plx-style-preview {
   font-size: 17px;
   font-weight: 800;
-  color: #111827;
+  color: var(--oma-workspace-ink);
 }
 .plx-style-preview--default {
   text-decoration: underline;
@@ -846,7 +846,7 @@
 }
 .plx-style-name {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
 }
 
 .plx-invite-row {
@@ -888,15 +888,15 @@
 }
 .plx-role-option:hover,
 .plx-role-option.is-active {
-  background: #f3f4f6;
+  background: var(--oma-surface-hover);
 }
 .plx-role-option strong {
   font-size: 14px;
-  color: #111827;
+  color: var(--oma-workspace-ink);
 }
 .plx-role-option span {
   font-size: 12.5px;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   line-height: 1.4;
 }
 .plx-perms {
@@ -904,11 +904,11 @@
   bottom: calc(100% + 10px);
   inset-inline-start: 0;
   min-width: 290px;
-  background: #fff;
+  background: var(--oma-surface);
   border-radius: 12px;
   padding: 14px 16px;
   z-index: 55;
-  border: 1px solid #eef0f3;
+  border: 1px solid var(--oma-kb-board-border);
   box-shadow: 0 10px 34px rgba(17, 24, 39, 0.14);
 }
 .plx-perms::after {
@@ -917,12 +917,12 @@
   top: 100%;
   inset-inline-start: 28px;
   border: 6px solid transparent;
-  border-top-color: #fff;
+  border-top-color: var(--oma-surface);
 }
 .plx-perms-title {
   font-size: 13px;
   font-weight: 700;
-  color: #111827;
+  color: var(--oma-workspace-ink);
   display: block;
   margin-bottom: 8px;
 }
@@ -939,14 +939,14 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #374151;
+  color: var(--oma-ink-2);
 }
 .plx-perms li svg {
   color: #12a15e;
 }
 .plx-perms li.is-deny,
 .plx-perms li.is-denied {
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
 }
 .plx-perms li.is-denied svg {
   color: #e5484d;

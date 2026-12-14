@@ -1,10 +1,16 @@
 /*
-  Dark theme shell surfaces (OMA-026). Imported last from the root layout.
-  Token overrides live in packages/ui/src/tokens.css; this file only fixes
-  the worst hard-coded light backgrounds in shell-level components (rail,
-  menus, cards, inputs, dialogs) so they follow the variables. It is not a
-  sweep of feature CSS — feature surfaces that consume --oma-* variables
-  already flip, and remaining hard-coded feature colors are follow-up work.
+  Dark theme surfaces (OMA-026 + 2026-12-14 contrast sweep). Token overrides
+  live in packages/ui/src/tokens.css. Frequent hard-coded light colors in
+  feature CSS were tokenized in place (exact light values, so light mode is
+  unchanged); this file keeps the shell-level fixes, a few manual gradient
+  fixes, and a generated residual block (bottom) covering the long tail of
+  hard-coded colors that were not worth a token. Residual rules are
+  dark-scoped with !important because page-level CSS loads after this file
+  and some feature rules use !important themselves. Regenerate the residual
+  block by re-scanning feature CSS for remaining hard-coded colors and
+  mapping by role/lightness to the tokens used below; do not hand-edit it.
+  Excluded surfaces: landing (self-contained light marketing palette) and
+  post-preview (social-post mock, platform-white by design).
 */
 
 /* Theme toggle (account menu) — both themes, logical properties for RTL. */
@@ -137,4 +143,873 @@ html[data-theme='dark'] table {
 html[data-theme='dark'] th,
 html[data-theme='dark'] td {
   border-color: var(--oma-border);
+}
+
+/* Sticky activity header paints its top gap via a light box-shadow. */
+html[data-theme='dark'] body .oma-activity-page .oma-activity-sticky {
+  box-shadow: 0 -24px 0 0 var(--oma-surface-soft) !important;
+}
+
+/* Scrollbars follow the theme instead of the OS light chrome. */
+html[data-theme='dark'] {
+  scrollbar-color: var(--oma-border-strong) transparent;
+}
+
+/*
+  Light gradients whose stops were not tokenized (mixed tint-to-white).
+  Rebuilt from tokens so the tint direction survives in dark.
+  (.oma-cal-saved-empty__art is a sky illustration panel, kept as-is.)
+*/
+html[data-theme='dark'] .oma-billing__plan-card {
+  background: linear-gradient(
+    135deg,
+    var(--oma-tint-info-bg) 0%,
+    var(--oma-surface) 62%
+  ) !important;
+}
+html[data-theme='dark'] .oma-billing__pricing-toolbar {
+  background: linear-gradient(100deg, var(--oma-tint-info-bg-soft), var(--oma-surface)) !important;
+}
+html[data-theme='dark'] .oma-ai-engine-card.is-offline {
+  background: linear-gradient(
+    180deg,
+    var(--oma-tint-warning-bg) 0%,
+    var(--oma-surface) 60%
+  ) !important;
+}
+html[data-theme='dark'] .oma-kb-card__media[data-kind='empty'] {
+  background: linear-gradient(135deg, var(--oma-surface-soft), var(--oma-surface-hover)) !important;
+}
+html[data-theme='dark'] .oma-notifications-page__skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--oma-surface-hover),
+    var(--oma-divider),
+    var(--oma-surface-hover)
+  ) !important;
+}
+
+/*
+  Undefined-token fallbacks: --oma-text-primary / --oma-text-muted /
+  --oma-accent(-soft) / --oma-warning-text / --oma-text(-secondary) are
+  never defined, so their hard-coded fallbacks pin light-theme colors in
+  dark. (Defining the tokens would shift light values at sites whose
+  fallback differs, so these are dark-only overrides instead.)
+*/
+html[data-theme='dark'] .admin-hub,
+html[data-theme='dark'] .admin-hub__menu-toggle,
+html[data-theme='dark'] .oma-channel-choice__card {
+  color: var(--oma-ink) !important;
+}
+html[data-theme='dark'] .admin-hub__mobile-title span,
+html[data-theme='dark'] .admin-hub__brand span,
+html[data-theme='dark'] .admin-hub__muted,
+html[data-theme='dark'] .admin-hub__probe-result,
+html[data-theme='dark'] .admin-hub__card h3,
+html[data-theme='dark'] .oma-help__hero p,
+html[data-theme='dark'] .oma-help__meta,
+html[data-theme='dark'] .oma-discovery-product-card__description {
+  color: var(--oma-muted) !important;
+}
+html[data-theme='dark'] .admin-hub__menu-item {
+  color: var(--oma-ink-3) !important;
+}
+html[data-theme='dark'] .admin-hub__menu-item[data-active='true'],
+html[data-theme='dark'] .oma-postgen__chip--product,
+html[data-theme='dark'] .oma-postgen__sticker,
+html[data-theme='dark'] .oma-listening-topics__make,
+html[data-theme='dark'] .oma-listening-trends__spark {
+  color: var(--oma-kb-lane-drop) !important;
+}
+html[data-theme='dark'] .admin-hub__menu-item[data-active='true'],
+html[data-theme='dark'] .oma-help__list button.is-active {
+  background-color: var(--oma-tint-indigo-bg) !important;
+}
+html[data-theme='dark'] .oma-help__list button.is-active {
+  border-color: var(--oma-kb-lane-drop) !important;
+}
+html[data-theme='dark'] .oma-weekly-picks__reasons > li.is-negative,
+html[data-theme='dark'] .oma-post-analytics__note--warn {
+  color: var(--oma-warning-ink) !important;
+}
+
+/*
+  GENERATED residual overrides (2026-12-14 sweep) — do not hand-edit.
+  Each selector below still hard-codes a light-theme color in feature CSS
+  (near-white/tint background, dark/mid text, light border, or a local
+  color variable). Grouped by property + mapped token. Light mode is
+  untouched: every rule is scoped to html[data-theme='dark'].
+*/
+@media (max-width: 767px) {
+  html[data-theme='dark'] .admin-hub__menu-toggle:active {
+    background-color: color-mix(in srgb, var(--oma-ink) 6%, transparent) !important;
+  }
+}
+html[data-theme='dark'] .oma-competitor-error,
+html[data-theme='dark'] .oma-billing__card.is-popular,
+html[data-theme='dark'] .oma-sub__bar.is-over,
+html[data-theme='dark'] .oma-billing__plan-card,
+html[data-theme='dark'] .oma-billing__current-fields > div,
+html[data-theme='dark'] .oma-billing__selection-hint,
+html[data-theme='dark'] .oma-billing__empty,
+html[data-theme='dark'] .oma-billing__pricing-card:hover,
+html[data-theme='dark'] .plx-upgrade-pill,
+html[data-theme='dark'] .plx-action-error,
+html[data-theme='dark'] body .oma-comment-delete,
+html[data-theme='dark'] body .oma-fb-comment__actions .oma-comment-delete,
+html[data-theme='dark'] .oma-ai-engine-card.is-offline,
+html[data-theme='dark'] .oma-plx-brand-ai-strip,
+html[data-theme='dark'] .oma-plx-brand-ai-strip--warning,
+html[data-theme='dark'] .oma-plan-post__analytics-btn[data-active='true'],
+html[data-theme='dark'] .oma-post-analytics__chip[aria-selected='true'],
+html[data-theme='dark'] .oma-post-analytics__chip[aria-pressed='true'],
+html[data-theme='dark'] .oma-inbox-chip.is-active,
+html[data-theme='dark'] .oma-listening-tabs button.is-active,
+html[data-theme='dark'] .oma-listening-card.is-priority,
+html[data-theme='dark'] .oma-plx-deliv-card[data-overdue='true'],
+html[data-theme='dark'] .oma-plx-review-card[data-overdue='true'],
+html[data-theme='dark'] .oma-plx-brand-journey li[data-state='done'],
+html[data-theme='dark'] .oma-plx-request-card[data-overdue='true'],
+html[data-theme='dark'] .oma-plx-compose .oma-compose__alert,
+html[data-theme='dark'] .oma-compose-ai-hint,
+html[data-theme='dark'] .oma-plx-content-feed .oma-pp__alt-ai,
+html[data-theme='dark'] .oma-ml-chips button[data-on='true'],
+html[data-theme='dark'] .oma-ml-folder--child,
+html[data-theme='dark'] .oma-ext-cal-tile[data-on='true'],
+html[data-theme='dark'] .oma-plx-inbox-channels button[data-active='true'],
+html[data-theme='dark'] .oma-status-mark--APPROVED,
+html[data-theme='dark'] .oma-status-mark--PUBLISHED_SAMPLE,
+html[data-theme='dark'] .oma-status-mark--SCHEDULED_LOCAL,
+html[data-theme='dark'] .oma-status-mark--PARTIALLY_APPROVED,
+html[data-theme='dark'] .oma-status-mark--APPROVAL_PENDING,
+html[data-theme='dark'] .oma-status-mark--FAILED_SAMPLE,
+html[data-theme='dark'] .oma-status-mark--CANNOT_SCHEDULE,
+html[data-theme='dark'] .oma-cal-note,
+html[data-theme='dark'] .oma-cal-note--editing,
+html[data-theme='dark'] .oma-cal-note[data-color='mint'],
+html[data-theme='dark'] .oma-cal-note[data-color='pink'],
+html[data-theme='dark'] .oma-cal-note[data-color='lavender'],
+html[data-theme='dark'] .oma-cal-note[data-color='blue'],
+html[data-theme='dark'] .oma-cal-note-editor__card,
+html[data-theme='dark'] .oma-approval-flow__banner[data-tone='locked'],
+html[data-theme='dark']
+  .oma-approval-flow__step[data-status='current']
+  .oma-approval-flow__step-index,
+html[data-theme='dark']
+  .oma-approval-flow__step[data-status='changes_requested']
+  .oma-approval-flow__step-index,
+html[data-theme='dark']
+  .oma-approval-flow__step[data-status='rejected']
+  .oma-approval-flow__step-index,
+html[data-theme='dark'] .oma-prod-stat[data-tone='wip'],
+html[data-theme='dark'] .oma-prod-stat[data-tone='soon'],
+html[data-theme='dark'] .oma-prod-stat[data-tone='blocked'],
+html[data-theme='dark'] .oma-prod-stat[data-tone='review'],
+html[data-theme='dark'] .oma-req-row-action--danger:hover:not(:disabled),
+html[data-theme='dark'] .oma-kb-col.is-over .oma-kb-col__empty,
+html[data-theme='dark'] .oma-kb-col.is-over,
+html[data-theme='dark'] .oma-plx-popover__row:hover,
+html[data-theme='dark'] .oma-plx-popover__row[data-active='true'],
+html[data-theme='dark'] .oma-fb-comment[data-internal='true'],
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search-row:focus-within {
+  border-color: var(--oma-border-strong) !important;
+}
+html[data-theme='dark'] .oma-competitor-error,
+html[data-theme='dark'] .oma-billing__notice,
+html[data-theme='dark'] .oma-billing__switch,
+html[data-theme='dark'] .oma-sub__bar.is-over,
+html[data-theme='dark'] .oma-billing__receipt-preview img,
+html[data-theme='dark'] .oma-billing__filters button,
+html[data-theme='dark'] .oma-billing__subscribers-table th,
+html[data-theme='dark'] .oma-billing__subscribers-table tbody tr:hover,
+html[data-theme='dark'] .oma-billing__subscribers-table tbody tr.is-selected,
+html[data-theme='dark'] .oma-billing__trust-row span,
+html[data-theme='dark'] .plx-new-ws:hover,
+html[data-theme='dark'] .plx-ws-create:hover,
+html[data-theme='dark'] .oma-campaign-portfolio,
+html[data-theme='dark'] .oma-notif-settings__row--master,
+html[data-theme='dark'] .oma-plx-brand-ai-strip,
+html[data-theme='dark'] .oma-mp-folder:hover,
+html[data-theme='dark'] .oma-mp-file:hover,
+html[data-theme='dark'] .oma-mp-trail,
+html[data-theme='dark'] .oma-listening-card.is-priority,
+html[data-theme='dark'] .oma-inbox-row.is-priority,
+html[data-theme='dark'] .oma-plx-inbox-select,
+html[data-theme='dark'] .oma-plx-inbox-row.is-active,
+html[data-theme='dark'] .oma-plx-review-card[data-overdue='true'],
+html[data-theme='dark'] .oma-discovery-product-card__hero,
+html[data-theme='dark'] .oma-plx-schedule .oma-sched-day[data-today='true'],
+html[data-theme='dark'] .oma-compose-ai-hint,
+html[data-theme='dark'] .oma-compose-story-drop__side,
+html[data-theme='dark'] .oma-compose-story-drop__frame,
+html[data-theme='dark'] .oma-ml-folder--child,
+html[data-theme='dark'] .plx-page .oma-workspace-card__facts div,
+html[data-theme='dark'] .plx-card-grid .oma-workspace-card__facts div,
+html[data-theme='dark'] .oma-notification-card:hover,
+html[data-theme='dark'] .oma-notification-card.is-unread,
+html[data-theme='dark'] .oma-ws-brand-add:hover,
+html[data-theme='dark']
+  .oma-notifications-page--planable
+  .oma-notifications-page__list
+  > .oma-notification-card.is-unread,
+html[data-theme='dark'] .oma-notifications-drawer .oma-notification-card.is-unread,
+html[data-theme='dark'] .oma-status-mark--PLANNED_DATE,
+html[data-theme='dark'] .oma-status-mark--DRAFT,
+html[data-theme='dark'] .oma-status-mark--PUBLISHING_NOT_CONNECTED,
+html[data-theme='dark'] .oma-campaign-mark,
+html[data-theme='dark'] .oma-content-plan .oma-demo-disclosure,
+html[data-theme='dark'] .oma-cal-cell[data-today='true'],
+html[data-theme='dark'] .oma-content-list-row:hover,
+html[data-theme='dark'] .oma-compose-pill,
+html[data-theme='dark'] .oma-compose-media,
+html[data-theme='dark'] .oma-cal-cell-actions__btn:hover,
+html[data-theme='dark'] .oma-cal-cell .oma-post-card--calendar:hover,
+html[data-theme='dark'] .oma-label-card[data-selected='true'],
+html[data-theme='dark'] .oma-post-card--calendar:hover,
+html[data-theme='dark'] .oma-compose-story-drop,
+html[data-theme='dark'] .oma-mp-tree {
+  background-color: var(--oma-surface) !important;
+}
+html[data-theme='dark'] .oma-competitor-state--succeeded,
+html[data-theme='dark'] .oma-billing__status-pill.is-active,
+html[data-theme='dark'] .oma-billing__current-tag,
+html[data-theme='dark'] .oma-billing__price-note strong,
+html[data-theme='dark'] .plx-perms li svg,
+html[data-theme='dark'] .plx-invite-sent,
+html[data-theme='dark'] .oma-discovery-coverage__item strong,
+html[data-theme='dark']
+  .oma-brand-pipeline-v2__step[data-pipeline-state='done']
+  .oma-brand-pipeline-v2__badge,
+html[data-theme='dark'] .oma-pv-chip--campaign,
+html[data-theme='dark'] .oma-listening-sent--positive,
+html[data-theme='dark'] .oma-plx-inbox-sent-pill--positive,
+html[data-theme='dark'] .trend--up,
+html[data-theme='dark'] .sent--positive,
+html[data-theme='dark'] .oma-plx-brand-journey li[data-state='done'],
+html[data-theme='dark'] .oma-listening-topics__trend.trend--up,
+html[data-theme='dark'] .oma-listening-topics__trend.trend--new,
+html[data-theme='dark'] .oma-listening-trends__badge,
+html[data-theme='dark'] .plx-pill--ok,
+html[data-theme='dark'] .oma-activity-icon--approvals,
+html[data-theme='dark'] .oma-ws-save-msg,
+html[data-theme='dark'] .oma-status-mark--APPROVED,
+html[data-theme='dark'] .oma-status-mark--PUBLISHED_SAMPLE,
+html[data-theme='dark'] .oma-cal-holiday-chip,
+html[data-theme='dark'] .oma-approval-flow__banner[data-tone='locked'],
+html[data-theme='dark'] .oma-approval-flow__step[data-status='done'] .oma-approval-flow__step-index,
+html[data-theme='dark'] .oma-prod-stat[data-tone='review'] .oma-prod-stat__value,
+html[data-theme='dark']
+  .oma-channel-choice__card[data-connected='true']
+  .oma-channel-choice__status {
+  color: var(--oma-success-ink) !important;
+}
+html[data-theme='dark'] .oma-competitor-state--failed,
+html[data-theme='dark'] .oma-billing__status-pill.is-past_due,
+html[data-theme='dark'] .oma-billing__status-pill.is-canceled,
+html[data-theme='dark'] .plx-menu-item--danger:hover,
+html[data-theme='dark'] body .oma-comment-delete:hover,
+html[data-theme='dark'] body .oma-fb-comment__actions .oma-comment-delete:hover,
+html[data-theme='dark'] .oma-weekly-picks__tag.is-danger,
+html[data-theme='dark'] .oma-post-analytics__badge--below,
+html[data-theme='dark'] .oma-plx-inbox-sent-pill--negative,
+html[data-theme='dark'] .sent--negative,
+html[data-theme='dark'] .oma-plx-deliv-table tbody tr[data-overdue='true'],
+html[data-theme='dark'] .oma-plx-compose .oma-compose__alert,
+html[data-theme='dark'] .oma-plx-error__icon[data-kind='server'],
+html[data-theme='dark'] .oma-status-mark--FAILED_SAMPLE,
+html[data-theme='dark'] .oma-status-mark--CANNOT_SCHEDULE,
+html[data-theme='dark'] .oma-cal-note[data-color='pink'],
+html[data-theme='dark'] .oma-prod-stat[data-tone='blocked'],
+html[data-theme='dark'] .oma-req-row-action--danger:hover:not(:disabled) {
+  background-color: var(--oma-badge-danger-bg) !important;
+}
+html[data-theme='dark'] .oma-competitor-state--queued,
+html[data-theme='dark'] .oma-competitor-state--running,
+html[data-theme='dark'] .oma-sub__track,
+html[data-theme='dark'] .oma-billing__badge,
+html[data-theme='dark'] .oma-billing__price-vat--prominent,
+html[data-theme='dark'] .oma-weekly-picks__tag.is-info,
+html[data-theme='dark'] .oma-weekly-picks__tag.is-format,
+html[data-theme='dark'] .oma-plx-content-filter-label-pill,
+html[data-theme='dark'] .oma-plx-inbox-comment--outbound .oma-plx-inbox-comment__main p,
+html[data-theme='dark'] .oma-status-mark--SCHEDULED_LOCAL,
+html[data-theme='dark'] .oma-content-list-row[data-selected='true'],
+html[data-theme='dark'] .oma-cal-note[data-color='blue'],
+html[data-theme='dark'] .oma-cal-note--inline[data-color='lavender'],
+html[data-theme='dark'] .oma-plan-list__row[data-selected='true'],
+html[data-theme='dark'] .oma-cal-note-modal__card[data-color='lavender'],
+html[data-theme='dark'] .oma-cal-note--inline[data-color='blue'],
+html[data-theme='dark'] .oma-cal-note[data-color='purple'],
+html[data-theme='dark'] .oma-cal-note--inline[data-color='purple'],
+html[data-theme='dark'] .oma-inline-labels > span,
+html[data-theme='dark'] .oma-view-menu__list--path button[data-selected='true'],
+html[data-theme='dark'] .oma-cal-request-approvals[data-active='true'],
+html[data-theme='dark'] .oma-kanban-col.is-over,
+html[data-theme='dark'] .oma-prod-stat[data-tone='wip'],
+html[data-theme='dark'] .oma-plan-post__add-row[data-on='true'],
+html[data-theme='dark'] .oma-mp-tree__row:hover,
+html[data-theme='dark'] .oma-mp-tree__row[data-active='true'],
+html[data-theme='dark'] .oma-channel-accounts__row:hover,
+html[data-theme='dark'] .oma-channel-accounts__row[data-on='true'],
+html[data-theme='dark'] .oma-plx-view-popover__option.is-active .oma-plx-view-popover__icon {
+  background-color: var(--oma-tint-info-bg) !important;
+}
+html[data-theme='dark'] .oma-billing__notice,
+html[data-theme='dark'] .oma-billing__switch,
+html[data-theme='dark'] .oma-billing__card,
+html[data-theme='dark'] .oma-billing input,
+html[data-theme='dark'] .oma-billing select,
+html[data-theme='dark'] .oma-billing textarea,
+html[data-theme='dark'] .oma-sub__current,
+html[data-theme='dark'] .oma-sub__bar,
+html[data-theme='dark'] .oma-sub__admin,
+html[data-theme='dark'] .oma-sub__admin-row select,
+html[data-theme='dark'] .oma-billing__addon,
+html[data-theme='dark'] .oma-billing__modal-close,
+html[data-theme='dark'] .oma-billing__provider-card,
+html[data-theme='dark'] .oma-billing__workspace-card,
+html[data-theme='dark'] .oma-billing__receipt-preview img,
+html[data-theme='dark'] .oma-billing__filters button,
+html[data-theme='dark'] .oma-billing__order,
+html[data-theme='dark'] .oma-billing__subscribers-panel,
+html[data-theme='dark'] .oma-billing__result-count,
+html[data-theme='dark'] .oma-billing__stats > div,
+html[data-theme='dark'] .oma-billing__subscriber-toolbar,
+html[data-theme='dark'] .oma-billing__reset,
+html[data-theme='dark'] .oma-billing__table-wrap,
+html[data-theme='dark'] .oma-billing__trust-row span,
+html[data-theme='dark'] .oma-billing__pricing-toolbar,
+html[data-theme='dark'] .oma-billing__pricing-card,
+html[data-theme='dark'] .plx-workspaces-empty,
+html[data-theme='dark'] .plx-ghost-pill,
+html[data-theme='dark'] .plx-new-ws,
+html[data-theme='dark'] .plx-ws-card:hover,
+html[data-theme='dark'] .plx-ws-create,
+html[data-theme='dark'] .plx-ws-create-plus,
+html[data-theme='dark'] .plx-company-actions,
+html[data-theme='dark'] .plx-input-sm,
+html[data-theme='dark'] .plx-btn--outline,
+html[data-theme='dark'] .plx-platform-tile,
+html[data-theme='dark'] .plx-pic-upload,
+html[data-theme='dark'] .plx-color-swatch,
+html[data-theme='dark'] .plx-icon-swatch,
+html[data-theme='dark'] .plx-style,
+html[data-theme='dark'] .plx-style:hover,
+html[data-theme='dark'] .oma-campaign-create-card,
+html[data-theme='dark'] .oma-campaign-create-card:hover,
+html[data-theme='dark'] .oma-campaign-create-card > span,
+html[data-theme='dark'] .oma-campaign-kpi,
+html[data-theme='dark'] .oma-campaign-panel,
+html[data-theme='dark'] .oma-campaign-metric,
+html[data-theme='dark'] .oma-notif-settings__section,
+html[data-theme='dark'] .oma-mp-scope,
+html[data-theme='dark'] .oma-pv-cal-card[data-draft='true'],
+html[data-theme='dark'] .oma-cal-overflow-card:hover,
+html[data-theme='dark'] .plx-card:hover,
+html[data-theme='dark'] .plx-timeline__item:hover,
+html[data-theme='dark'] .plx-page .oma-workspace-card:hover,
+html[data-theme='dark'] .plx-card-grid .oma-workspace-card:hover,
+html[data-theme='dark'] .oma-cal-cell .oma-post-card--calendar,
+html[data-theme='dark'] .oma-cal-cell .oma-post-card.oma-post-card--calendar,
+html[data-theme='dark'] .oma-cal-cell .oma-plx-cal-card,
+html[data-theme='dark'] .oma-plx-cal-card.oma-post-card--calendar,
+html[data-theme='dark'] .oma-post-card--calendar.oma-post-card--planable,
+html[data-theme='dark'] .oma-cal-cell .oma-post-card--calendar[data-draft='true'],
+html[data-theme='dark'] .oma-plx-cal-card[data-draft='true'],
+html[data-theme='dark'] .oma-top-actions--content .oma-top-action--ghost:hover,
+html[data-theme='dark'] .oma-ws-select,
+html[data-theme='dark'] .oma-notifications-panel--categorized,
+html[data-theme='dark'] .oma-notification-card__preview,
+html[data-theme='dark'] .oma-notifications-page--planable .oma-notifications-page__list,
+html[data-theme='dark'] .oma-notifications-page--planable .oma-notifications-page__state,
+html[data-theme='dark'] .oma-ws-brand-select,
+html[data-theme='dark'] .oma-ws-brand-add,
+html[data-theme='dark'] .oma-ws-appr-card:hover,
+html[data-theme='dark'] .oma-schedule-detail-drawer .oma-plx-channel-status,
+html[data-theme='dark']
+  .oma-schedule-detail-drawer
+  .oma-stack
+  > [data-testid='demo-schedule-publish-status'],
+html[data-theme='dark'] .oma-notifications-page__filter,
+html[data-theme='dark'] .oma-post-card--calendar:hover,
+html[data-theme='dark'] .oma-post-card--saved:hover,
+html[data-theme='dark'] .oma-cal-item:hover .oma-post-card--calendar,
+html[data-theme='dark'] .oma-cal-item:hover .oma-post-card--saved,
+html[data-theme='dark'] .oma-campaign-card,
+html[data-theme='dark'] .oma-campaign-card:hover,
+html[data-theme='dark'] .oma-campaign-card:focus-within,
+html[data-theme='dark'] .oma-campaign-mark,
+html[data-theme='dark'] .oma-post-card--calendar,
+html[data-theme='dark'] .oma-post-card--saved,
+html[data-theme='dark'] .oma-cal-cell-actions__btn,
+html[data-theme='dark'] .oma-feed-card__body:hover,
+html[data-theme='dark'] .oma-feed-card__body[data-selected='true'],
+html[data-theme='dark'] .oma-cal-cell .oma-cal-item:hover .oma-post-card--calendar,
+html[data-theme='dark'] .oma-cal-cell .oma-post-card--calendar:hover,
+html[data-theme='dark'] .oma-cal-campaign-bar,
+html[data-theme='dark'] .oma-cal-campaign-bar--span,
+html[data-theme='dark'] .oma-compose-pill,
+html[data-theme='dark'] .oma-compose-pill:hover,
+html[data-theme='dark'] .oma-compose-avatar,
+html[data-theme='dark'] .oma-compose-media,
+html[data-theme='dark'] .oma-plan-post__chip,
+html[data-theme='dark'] .oma-cal-item-wrap:hover .oma-cal-item,
+html[data-theme='dark'] .oma-label-panel__empty,
+html[data-theme='dark'] .oma-template-panel__empty,
+html[data-theme='dark'] .oma-cal-item,
+html[data-theme='dark'] .oma-post-card--grid:hover,
+html[data-theme='dark'] .oma-post-card--feed:hover,
+html[data-theme='dark'] .oma-req-filter-btn:hover,
+html[data-theme='dark'] .oma-req-filter-btn[data-active='true'],
+html[data-theme='dark'] .oma-kanban-card:hover,
+html[data-theme='dark'] .oma-task-detail__fields select,
+html[data-theme='dark'] .oma-task-detail__fields .oma-select,
+html[data-theme='dark'] .oma-task-detail__fields [data-testid='demo-task-status'],
+html[data-theme='dark'] .oma-task-detail__fields [data-testid='demo-task-priority'],
+html[data-theme='dark'] .oma-task-detail__fields input,
+html[data-theme='dark'] .oma-choice-select__trigger,
+html[data-theme='dark'] .oma-choice-select__trigger:hover,
+html[data-theme='dark'] .oma-channel-choice__check,
+html[data-theme='dark'] .oma-channel-strip__add,
+html[data-theme='dark'] .oma-plan-post__rail-add,
+html[data-theme='dark'] .oma-deliv-grid-card:hover,
+html[data-theme='dark'] .oma-review-version-item[aria-current='true'],
+html[data-theme='dark'] .oma-review-version-item:hover,
+html[data-theme='dark'] .oma-brief-field textarea,
+html[data-theme='dark'] .oma-reviews-page .oma-review-queue-card:hover,
+html[data-theme='dark'] .oma-reviews-page .oma-review-queue-card:focus-visible,
+html[data-theme='dark'] .oma-reviews-page .oma-review-queue-card__action,
+html[data-theme='dark']
+  .oma-reviews-page
+  .oma-review-queue-card:hover
+  .oma-review-queue-card__action,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search:focus-within,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search-row,
+html[data-theme='dark'] .oma-plx-datetime-trigger:hover,
+html[data-theme='dark'] .oma-plx-channel-status li {
+  border-color: var(--oma-border) !important;
+}
+html[data-theme='dark'] .oma-billing__switch button,
+html[data-theme='dark'] .oma-billing__desc,
+html[data-theme='dark'] .oma-billing__price span,
+html[data-theme='dark'] .oma-billing__filters button,
+html[data-theme='dark'] .oma-billing__order-meta dt,
+html[data-theme='dark'] .oma-billing__eyebrow,
+html[data-theme='dark'] .oma-billing__stats span,
+html[data-theme='dark'] .oma-billing__plan-card-head > div > span,
+html[data-theme='dark'] .oma-billing__current-fields span,
+html[data-theme='dark'] .oma-billing__selection-hint,
+html[data-theme='dark'] .oma-billing__empty,
+html[data-theme='dark'] .oma-billing__subscribers-table th,
+html[data-theme='dark'] .oma-billing__subscriber-name span,
+html[data-theme='dark'] .oma-billing__trust-row span,
+html[data-theme='dark'] .oma-billing__price-note,
+html[data-theme='dark'] .oma-billing__card-footnote,
+html[data-theme='dark'] .oma-workspace-limit-card p,
+html[data-theme='dark'] .oma-cal-grid .oma-cal-dow,
+html[data-theme='dark'] .oma-cal-dow-row .oma-cal-dow,
+html[data-theme='dark'] [data-testid='demo-content-weekdays'] .oma-cal-dow,
+html[data-theme='dark'] .oma-plx-cal-card__ico,
+html[data-theme='dark'] .oma-plx-cal-card__when,
+html[data-theme='dark'] .oma-cal-cell .oma-post-card__when,
+html[data-theme='dark'] .oma-cal-dow,
+html[data-theme='dark'] .oma-ws-menu__section,
+html[data-theme='dark'] .oma-notifications-panel__tabs button,
+html[data-theme='dark'] .oma-notifications-page__tabs button,
+html[data-theme='dark'] .oma-notification-card__body,
+html[data-theme='dark'] .oma-notification-card__time,
+html[data-theme='dark'] .oma-notification-card__preview-thumb,
+html[data-theme='dark'] .oma-notification-card__preview-image,
+html[data-theme='dark'] .oma-notification-card__channel,
+html[data-theme='dark'] .oma-tasks-filter-drawer .oma-req-filter-panel__close,
+html[data-theme='dark'] .oma-filter-sidepanel__close,
+html[data-theme='dark'] .oma-notifications-panel__close,
+html[data-theme='dark'] .oma-notifications-page__filter button,
+html[data-theme='dark'] .oma-campaign-mark,
+html[data-theme='dark'] .oma-campaign-card-dates,
+html[data-theme='dark'] .oma-campaign-card-status,
+html[data-theme='dark'] .oma-campaign-card-actions > .ant-btn,
+html[data-theme='dark'] .oma-campaign-menu-wrap > .ant-btn,
+html[data-theme='dark'] .oma-cal-cell .oma-post-card__draft,
+html[data-theme='dark'] .oma-content-filter-eyebrow,
+html[data-theme='dark'] .oma-compose-avatar,
+html[data-theme='dark'] .oma-compose-extras label,
+html[data-theme='dark'] .oma-channel-choice__status,
+html[data-theme='dark'] .oma-channel-choice__account,
+html[data-theme='dark'] .oma-channel-choice__footer,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-tabs__count,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search__clear,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-tabs__btn,
+html[data-theme='dark']
+  .oma-reviews-page
+  .oma-reviews-tabs__btn[data-active='true']
+  .oma-reviews-tabs__count,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search__toggle,
+html[data-theme='dark']
+  .oma-reviews-page
+  .oma-ws-tabs.oma-req-tabs.oma-reviews-tabs
+  .oma-reviews-tabs__count,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search-row,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search__close {
+  color: var(--oma-muted) !important;
+}
+html[data-theme='dark'] .oma-billing__icon-link:hover,
+html[data-theme='dark'] .oma-billing__status-pill,
+html[data-theme='dark'] .plx-btn--soft,
+html[data-theme='dark'] .plx-btn--soft:hover,
+html[data-theme='dark'] .plx-progress span,
+html[data-theme='dark'] body .oma-activity-page .oma-activity-sticky,
+html[data-theme='dark'] .plx-auth-page,
+html[data-theme='dark'] .oma-ot-suggest__bar,
+html[data-theme='dark'] .oma-shell,
+html[data-theme='dark'] .oma-shell-column,
+html[data-theme='dark'] .oma-notification-card__preview-thumb,
+html[data-theme='dark'] .oma-notification-card__preview-image,
+html[data-theme='dark'] .oma-tasks-filter-drawer .oma-req-filter-panel__close:hover,
+html[data-theme='dark'] .oma-filter-sidepanel__close:hover,
+html[data-theme='dark'] .oma-tasks-filter-drawer .oma-req-filter-panel__close:focus-visible,
+html[data-theme='dark'] .oma-filter-sidepanel__close:focus-visible,
+html[data-theme='dark'] .oma-notifications-panel__close:hover,
+html[data-theme='dark'] .oma-notifications-panel__close:focus-visible,
+html[data-theme='dark'] .oma-notification-card__preview-image img,
+html[data-theme='dark'] .oma-notification-card__preview-image video,
+html[data-theme='dark'] main.oma-container:has(.oma-notifications-page),
+html[data-theme='dark'] .oma-container:has(.oma-notifications-page),
+html[data-theme='dark'] .oma-notifications-page--planable,
+html[data-theme='dark'] .oma-notifications-page--planable .oma-notifications-page__toolbar,
+html[data-theme='dark'] .oma-post-card__media,
+html[data-theme='dark'] .oma-campaign-create-card:hover,
+html[data-theme='dark'] .oma-compose-avatar,
+html[data-theme='dark'] .oma-compose-save,
+html[data-theme='dark'] .oma-compose-save:hover,
+html[data-theme='dark'] .oma-view-menu__list--path button:hover,
+html[data-theme='dark'] .oma-prod-stat[data-tone='review'],
+html[data-theme='dark'] .oma-channel-choice__icon,
+html[data-theme='dark'] .oma-channel-strip__avatar,
+html[data-theme='dark'] .oma-plan-post__rail-av,
+html[data-theme='dark'] .oma-channel-accounts__av,
+html[data-theme='dark'] .oma-fb-mentions__item:hover,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-tabs__count,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search__clear:hover,
+html[data-theme='dark'] .oma-reviews-page .oma-review-queue-card > img,
+html[data-theme='dark'] .oma-reviews-page .oma-review-queue-card > video,
+html[data-theme='dark'] .oma-reviews-page .oma-review-queue-card > span.oma-media-surface,
+html[data-theme='dark'] .oma-reviews-page .oma-review-queue-card > .oma-deliv-thumb-fallback,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-tabs,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search__toggle:hover,
+html[data-theme='dark']
+  .oma-reviews-page
+  .oma-ws-tabs.oma-req-tabs.oma-reviews-tabs
+  .oma-reviews-tabs__count,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search__close:hover,
+html[data-theme='dark'] .oma-plx-view-popover__icon,
+html[data-theme='dark'] .oma-plx-view-popover__option:hover .oma-plx-view-popover__icon,
+html[data-theme='dark'] .oma-user-menu--header .oma-plx-account-trigger:hover,
+html[data-theme='dark'] .oma-user-menu--header .oma-plx-account-trigger[aria-expanded='true'] {
+  background-color: var(--oma-surface-hover) !important;
+}
+html[data-theme='dark'] .oma-sub__requests li,
+html[data-theme='dark'] .oma-billing__subscribers-table th,
+html[data-theme='dark'] .oma-billing__subscribers-table td,
+html[data-theme='dark'] .oma-notif-settings__heading,
+html[data-theme='dark'] .oma-notif-settings__row,
+html[data-theme='dark'] .oma-post-analytics__table th,
+html[data-theme='dark'] .oma-post-analytics__table td,
+html[data-theme='dark'] .oma-notifications-panel__tabs,
+html[data-theme='dark'] .oma-notifications-page__tabs,
+html[data-theme='dark'] .oma-notifications-page--planable .oma-notification-card,
+html[data-theme='dark'] .oma-notifications-drawer .ant-drawer-header,
+html[data-theme='dark'] .oma-notifications-panel--categorized .oma-notifications-panel__head,
+html[data-theme='dark'] .oma-notification-card,
+html[data-theme='dark'] .oma-tasks-filter-drawer .oma-req-filter-panel__head,
+html[data-theme='dark'] .oma-filter-sidepanel__head,
+html[data-theme='dark'] .oma-task-detail-drawer .oma-task-detail__head,
+html[data-theme='dark'] .oma-notifications-page--planable .oma-notifications-page__tabs,
+html[data-theme='dark']
+  .oma-notifications-page--planable
+  .oma-notifications-page__list
+  > .oma-notification-card,
+html[data-theme='dark'] .oma-notifications-drawer .oma-notification-card,
+html[data-theme='dark'] .oma-campaigns-page > .oma-page-header,
+html[data-theme='dark'] .oma-content-detail__header,
+html[data-theme='dark'] .oma-campaign-compose-title input,
+html[data-theme='dark'] .oma-campaign-links {
+  border-bottom-color: var(--oma-border) !important;
+}
+html[data-theme='dark'] .oma-billing__section-head h2,
+html[data-theme='dark'] .oma-billing__plan-card h3,
+html[data-theme='dark'] .oma-billing__stats strong,
+html[data-theme='dark'] .oma-billing__subscriber-name,
+html[data-theme='dark'] .oma-weekly-picks__tag.is-format,
+html[data-theme='dark'] .oma-plx-listening-context strong,
+html[data-theme='dark'] .oma-compose-flyout__head,
+html[data-theme='dark'] .oma-compose-flyout__row,
+html[data-theme='dark'] .oma-compose-date-menu button,
+html[data-theme='dark'] .oma-channel-accounts__meta strong,
+html[data-theme='dark'] .oma-fb-comment .oma-comment-meta strong,
+html[data-theme='dark'] .oma-error-state,
+html[data-theme='dark'] .oma-plx-view-popover__option:hover .oma-plx-view-popover__icon {
+  color: var(--oma-link-strong) !important;
+}
+html[data-theme='dark'] .oma-billing__current-fields > div {
+  background-color: color-mix(in srgb, var(--oma-surface) 80%, transparent) !important;
+}
+html[data-theme='dark'] .oma-billing__plan-editor,
+html[data-theme='dark'] .plx-other-head hr,
+html[data-theme='dark'] .oma-compose-flyout__create,
+html[data-theme='dark'] .oma-notifications-panel--drawer .oma-notifications-panel__foot,
+html[data-theme='dark'] .oma-ws-brand-block,
+html[data-theme='dark'] .oma-tasks-filter-drawer .oma-req-filter-panel__foot,
+html[data-theme='dark'] .oma-filter-sidepanel__foot,
+html[data-theme='dark'] .oma-campaign-extra-fields {
+  border-top-color: var(--oma-border) !important;
+}
+html[data-theme='dark'] .oma-billing__status-pill.is-active,
+html[data-theme='dark'] .oma-billing__current-tag,
+html[data-theme='dark']
+  .oma-brand-pipeline-v2__step[data-pipeline-state='done']
+  .oma-brand-pipeline-v2__badge,
+html[data-theme='dark'] .oma-pv-chip--campaign,
+html[data-theme='dark'] .oma-plx-inbox-sent-pill--positive,
+html[data-theme='dark'] .sent--positive,
+html[data-theme='dark'] .oma-plx-brand-journey li[data-state='done'],
+html[data-theme='dark'] .oma-compose-flyout__avatar,
+html[data-theme='dark'] .plx-pill--ok,
+html[data-theme='dark'] .oma-activity-icon--approvals,
+html[data-theme='dark'] .oma-status-mark--APPROVED,
+html[data-theme='dark'] .oma-status-mark--PUBLISHED_SAMPLE,
+html[data-theme='dark'] .oma-cal-holiday-chip,
+html[data-theme='dark'] .oma-cal-note--editing,
+html[data-theme='dark'] .oma-cal-note[data-color='mint'],
+html[data-theme='dark'] .oma-cal-note--inline[data-color='mint'],
+html[data-theme='dark'] .oma-approval-flow__banner[data-tone='locked'] {
+  background-color: var(--oma-tint-success-bg) !important;
+}
+html[data-theme='dark'] .oma-billing__status-pill.is-trialing,
+html[data-theme='dark'] .plx-action-error,
+html[data-theme='dark'] .oma-plx-brand-ai-strip--warning,
+html[data-theme='dark'] .oma-inbox-note,
+html[data-theme='dark'] .oma-plx-inbox-row.is-priority,
+html[data-theme='dark'] .sent--neutral,
+html[data-theme='dark'] .oma-plx-sched-post-card__warn,
+html[data-theme='dark'] .plx-pill--warn,
+html[data-theme='dark'] .oma-status-mark--PARTIALLY_APPROVED,
+html[data-theme='dark'] .oma-status-mark--APPROVAL_PENDING,
+html[data-theme='dark'] .oma-cal-note,
+html[data-theme='dark'] .oma-cal-note-editor__card,
+html[data-theme='dark'] .oma-plan-post__title-input:focus,
+html[data-theme='dark'] .oma-cal-note--inline[data-color='yellow'],
+html[data-theme='dark'] .oma-cal-note[data-color='yellow'],
+html[data-theme='dark'] .oma-cal-note[data-color='orange'],
+html[data-theme='dark'] .oma-cal-note--inline[data-color='orange'],
+html[data-theme='dark'] .oma-prod-stat[data-tone='soon'] {
+  background-color: var(--oma-tint-warning-strong) !important;
+}
+html[data-theme='dark'] .oma-billing__status-pill.is-trialing,
+html[data-theme='dark'] .sent--neutral,
+html[data-theme='dark'] .oma-plx-review-workspace__badge,
+html[data-theme='dark'] .oma-plx-team-card__membership.is-client,
+html[data-theme='dark'] .oma-inbox-note,
+html[data-theme='dark'] .oma-status-mark--PARTIALLY_APPROVED,
+html[data-theme='dark'] .oma-status-mark--APPROVAL_PENDING,
+html[data-theme='dark']
+  .oma-approval-flow__step[data-status='current']
+  .oma-approval-flow__step-index,
+html[data-theme='dark'] .oma-pv-req,
+html[data-theme='dark'] .oma-deliv-detail__badge {
+  color: var(--oma-warning-ink) !important;
+}
+html[data-theme='dark'] .plx-menu-item:focus-visible,
+html[data-theme='dark'] .plx-ws-more:focus,
+html[data-theme='dark'] .plx-ws-more:focus-visible,
+html[data-theme='dark'] .plx-ws-star:focus,
+html[data-theme='dark'] .plx-ws-star:focus-visible,
+html[data-theme='dark'] .plx-company-name:focus,
+html[data-theme='dark'] .plx-company-name:focus-visible,
+html[data-theme='dark'] .plx-ghost-pill:focus,
+html[data-theme='dark'] .plx-ghost-pill:focus-visible,
+html[data-theme='dark'] .plx-new-ws:focus,
+html[data-theme='dark'] .plx-new-ws:focus-visible,
+html[data-theme='dark'] .plx-ws-card:focus,
+html[data-theme='dark'] .plx-ws-card:focus-visible {
+  outline-color: var(--oma-border) !important;
+}
+html[data-theme='dark'] .plx-company-actions {
+  background-color: color-mix(in srgb, var(--oma-surface) 82%, transparent) !important;
+}
+html[data-theme='dark'] .oma-workspace-limit-card,
+html[data-theme='dark'] .oma-campaign-copy,
+html[data-theme='dark'] .oma-mp-scope button[data-active='true'],
+html[data-theme='dark'] .oma-top-actions--content .oma-top-action--icon,
+html[data-theme='dark'] .oma-plx-content-filter-drawer .oma-filter-sidepanel__head strong,
+html[data-theme='dark'] .oma-plx-content-filter-sort-row,
+html[data-theme='dark'] .oma-plx-content-filter-match,
+html[data-theme='dark'] .oma-plx-content-filter-drawer__link,
+html[data-theme='dark'] .oma-ml-iconbtn,
+html[data-theme='dark'] .oma-ml-textbtn,
+html[data-theme='dark'] .oma-ml-ghost,
+html[data-theme='dark'] .oma-ml-btn,
+html[data-theme='dark'] .oma-tasks-page .oma-kb-card__title,
+html[data-theme='dark'] .oma-notifications-panel__tabs button.is-active,
+html[data-theme='dark'] .oma-notifications-page__tabs button.is-active,
+html[data-theme='dark'] .oma-notification-card__title,
+html[data-theme='dark'] .oma-notification-card__preview,
+html[data-theme='dark'] .oma-notifications-drawer .ant-drawer-title,
+html[data-theme='dark'] .oma-notifications-panel--categorized .oma-notifications-panel__head,
+html[data-theme='dark'] .oma-ws-brand-select,
+html[data-theme='dark'] .oma-tasks-filter-drawer .oma-req-filter-panel__head strong,
+html[data-theme='dark'] .oma-filter-sidepanel__head strong,
+html[data-theme='dark'] .oma-tasks-filter-drawer .oma-req-filter-panel__close:hover,
+html[data-theme='dark'] .oma-filter-sidepanel__close:hover,
+html[data-theme='dark'] .oma-tasks-filter-drawer .oma-req-filter-panel__close:focus-visible,
+html[data-theme='dark'] .oma-filter-sidepanel__close:focus-visible,
+html[data-theme='dark'] .oma-tasks-filter-drawer .oma-filter-accordion__row,
+html[data-theme='dark'] .oma-filter-sidepanel .oma-filter-accordion__row,
+html[data-theme='dark'] .oma-tasks-filter-drawer .oma-filter-accordion__ico,
+html[data-theme='dark'] .oma-filter-sidepanel .oma-filter-accordion__ico,
+html[data-theme='dark'] .oma-task-detail-drawer .oma-task-detail__title-input,
+html[data-theme='dark'] .oma-task-detail-drawer .oma-task-detail__title-input.ant-input,
+html[data-theme='dark'] .oma-notifications-panel__close:hover,
+html[data-theme='dark'] .oma-notifications-panel__close:focus-visible,
+html[data-theme='dark'] .oma-schedule-detail-drawer .ant-drawer-title,
+html[data-theme='dark'] .oma-notification-card__message,
+html[data-theme='dark'] .oma-notification-card__message-text,
+html[data-theme='dark'] .oma-status-mark--PLANNED_DATE,
+html[data-theme='dark'] .oma-status-mark--DRAFT,
+html[data-theme='dark'] .oma-status-mark--PUBLISHING_NOT_CONNECTED,
+html[data-theme='dark'] .oma-campaign-create-card,
+html[data-theme='dark'] .oma-campaign-create-card > span,
+html[data-theme='dark'] .oma-campaign-add-link,
+html[data-theme='dark'] .oma-cal-note,
+html[data-theme='dark'] .oma-cal-cell .oma-post-card__channel-name,
+html[data-theme='dark'] .oma-cal-cell .oma-post-card__title,
+html[data-theme='dark'] .oma-cal-note__input,
+html[data-theme='dark'] .oma-plan-list__title,
+html[data-theme='dark'] .oma-compose-pill,
+html[data-theme='dark'] .oma-plan-post__body-input,
+html[data-theme='dark'] .oma-inline-labels--on-media > span,
+html[data-theme='dark'] .oma-label-card__name,
+html[data-theme='dark'] .oma-reviews-page .oma-review-queue-card__action,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-tabs__btn:hover,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-tabs__btn[data-active='true'],
+html[data-theme='dark']
+  .oma-reviews-page
+  .oma-reviews-tabs__btn[data-active='true']
+  .oma-reviews-tabs__count,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search__toggle:hover,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search-row input,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search__clear:hover,
+html[data-theme='dark'] .oma-reviews-page .oma-reviews-search__close:hover,
+html[data-theme='dark'] .oma-plx-view-popover__icon,
+html[data-theme='dark'] .oma-user-menu--header .oma-plx-account-trigger {
+  color: var(--oma-ink) !important;
+}
+html[data-theme='dark'] .plx-btn--dark:hover {
+  border-color: var(--oma-ink) !important;
+}
+html[data-theme='dark'] body .oma-comment-delete:hover,
+html[data-theme='dark'] body .oma-fb-comment__actions .oma-comment-delete:hover,
+html[data-theme='dark'] .oma-plx-inbox-sent-pill--negative,
+html[data-theme='dark'] .sent--negative,
+html[data-theme='dark'] .oma-status-mark--FAILED_SAMPLE,
+html[data-theme='dark'] .oma-status-mark--CANNOT_SCHEDULE,
+html[data-theme='dark'] .oma-approval-flow__checklist li[data-state='blocked'],
+html[data-theme='dark']
+  .oma-approval-flow__step[data-status='changes_requested']
+  .oma-approval-flow__step-index,
+html[data-theme='dark']
+  .oma-approval-flow__step[data-status='rejected']
+  .oma-approval-flow__step-index {
+  color: var(--oma-danger-ink) !important;
+}
+html[data-theme='dark'] .oma-dots-overlay {
+  background-color: color-mix(in srgb, var(--oma-surface) 78%, transparent) !important;
+}
+html[data-theme='dark'] .oma-media-carousel__nav,
+html[data-theme='dark'] .oma-pv-cal-card__play,
+html[data-theme='dark'] .oma-pv-modal-arrow,
+html[data-theme='dark'] .oma-home-day__time,
+html[data-theme='dark'] .oma-inline-labels--on-media > span {
+  background-color: color-mix(in srgb, var(--oma-surface) 92%, transparent) !important;
+}
+html[data-theme='dark'] .oma-media-carousel__dot::before {
+  background-color: color-mix(in srgb, var(--oma-surface) 70%, transparent) !important;
+}
+html[data-theme='dark'] .oma-plx-inbox-composer__textarea:focus {
+  outline-color: var(--oma-border-strong) !important;
+}
+html[data-theme='dark'] .oma-plx-sched-post-card__warn {
+  border-top-color: var(--oma-border-strong) !important;
+}
+html[data-theme='dark'] .oma-plx-error__icon[data-kind='notFound'],
+html[data-theme='dark'] .oma-ws-appr-badge--ent,
+html[data-theme='dark'] .oma-cal-note[data-color='lavender'],
+html[data-theme='dark'] .oma-cal-note--inline[data-color='pink'],
+html[data-theme='dark'] .oma-cal-note-modal__card[data-color='pink'],
+html[data-theme='dark'] .oma-cal-note[data-color='pink'] {
+  background-color: var(--oma-tint-purple-bg) !important;
+}
+html[data-theme='dark'] .oma-kb-card__media-placeholder {
+  background-color: color-mix(in srgb, var(--oma-surface) 72%, transparent) !important;
+}
+@media (max-width: 767px) {
+  html[data-theme='dark'] body [data-testid='demo-content-calendar'] .oma-cal-cell-actions__btn {
+    border-color: var(--oma-border) !important;
+  }
+}
+@media (max-width: 767px) {
+  html[data-theme='dark']
+    body
+    [data-testid='demo-content-calendar']
+    .oma-cal-cell-actions__btn:hover {
+    background-color: var(--oma-surface) !important;
+  }
+}
+html[data-theme='dark'] .oma-shell .oma-rail {
+  border-inline-end-color: var(--oma-border) !important;
+}
+html[data-theme='dark'] .oma-view-path__btn--ghost:hover,
+html[data-theme='dark'] .oma-view-path__btn--ghost[aria-expanded='true'] {
+  background-color: color-mix(in srgb, var(--oma-ink) 5%, transparent) !important;
+}
+html[data-theme='dark'] img.oma-media-surface[data-loaded='false'],
+html[data-theme='dark'] video.oma-media-surface[data-loaded='false'],
+html[data-theme='dark'] .oma-cal-note__toolbar button:hover,
+html[data-theme='dark'] .oma-cal-note__action:hover {
+  background-color: color-mix(in srgb, var(--oma-ink) 6%, transparent) !important;
+}
+html[data-theme='dark'] .oma-notifications-panel__slack-mark {
+  color: var(--oma-kb-lane-drop) !important;
+}
+html[data-theme='dark'] .oma-post-card[data-selected='true'] {
+  outline-color: var(--oma-ink) !important;
+}
+html[data-theme='dark'] .oma-compose-save__caret {
+  border-inline-start-color: var(--oma-border) !important;
+}
+html[data-theme='dark'] .oma-fb-comment[data-parent='true'],
+html[data-theme='dark'] .oma-comment-thread .oma-fb-comment[style*='margin'] {
+  border-inline-start-color: var(--oma-border-strong) !important;
+}
+html[data-theme='dark'] .oma-reviews-page {
+  --reviews-ink: var(--oma-ink) !important;
+}
+html[data-theme='dark'] .oma-reviews-page {
+  --reviews-muted: var(--oma-muted) !important;
+}
+html[data-theme='dark'] .oma-reviews-page {
+  --reviews-line: var(--oma-surface-hover) !important;
+}
+html[data-theme='dark'] .oma-skeleton,
+html[data-theme='dark'] .oma-shim {
+  --oma-shim-base: color-mix(in srgb, var(--oma-ink) 6%, transparent) !important;
+}
+html[data-theme='dark'] .oma-skeleton,
+html[data-theme='dark'] .oma-shim {
+  --oma-shim-glow: color-mix(in srgb, var(--oma-ink) 10%, transparent) !important;
+}
+html[data-theme='dark'] .oma-shim--strong {
+  --oma-shim-base: color-mix(in srgb, var(--oma-ink) 9%, transparent) !important;
 }

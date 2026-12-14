@@ -58,7 +58,7 @@
   }
 
   html body .oma-plx-deliverables .oma-plx-deliv-table-wrap {
-    border: 1px solid var(--oma-border, #eceef1) !important;
+    border: 1px solid var(--oma-border, var(--oma-divider)) !important;
     border-radius: 12px !important;
     max-height: calc(100vh - 320px) !important;
   }

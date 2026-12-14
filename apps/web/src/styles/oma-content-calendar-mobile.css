@@ -124,7 +124,7 @@ html body [data-testid='demo-content-calendar'] {
     overscroll-behavior-x: none !important;
     touch-action: pan-y !important;
     box-sizing: border-box !important;
-    background: var(--oma-surface, #fff) !important;
+    background: var(--oma-surface, var(--oma-surface)) !important;
   }
 
   html body [data-testid='demo-content-calendar'] .oma-cal-toolbar__start,

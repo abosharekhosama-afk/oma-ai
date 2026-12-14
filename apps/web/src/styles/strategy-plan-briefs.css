@@ -265,7 +265,7 @@
   border: none;
   border-radius: 0;
   background: transparent;
-  border-bottom: 1px solid #eceef1;
+  border-bottom: 1px solid var(--oma-divider);
 }
 .oma-strategy-identity__name {
   margin: 0;
@@ -325,7 +325,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #9ca3af;
+  color: var(--oma-ink-faint);
 }
 .oma-strategy-summary__grid dd {
   margin: 0;
@@ -345,7 +345,7 @@
   gap: 14px;
   margin: 0 0 20px;
   padding: 0 0 16px;
-  border-bottom: 1px solid #eceef1;
+  border-bottom: 1px solid var(--oma-divider);
 }
 .oma-strategy-track-form__title {
   margin: 0 0 4px;
@@ -379,9 +379,9 @@
   gap: 12px;
   padding: 16px 18px;
   margin: 16px 0;
-  border: 1px solid #eceef1;
+  border: 1px solid var(--oma-divider);
   border-radius: 12px;
-  background: #fff;
+  background: var(--oma-surface);
 }
 .oma-strategy-ai-panel__head h3 {
   margin: 0 0 4px;
@@ -420,7 +420,7 @@
   padding: 0 0 20px;
   margin: 0 0 8px;
   border: none;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--oma-surface-hover);
 }
 .oma-strategy-sections::-webkit-scrollbar {
   display: none;

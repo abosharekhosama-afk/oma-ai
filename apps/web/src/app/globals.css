@@ -611,23 +611,23 @@ body {
   color: var(--oma-muted);
 }
 .oma-chip-info {
-  background: color-mix(in srgb, var(--status-info) 12%, white);
-  border-color: color-mix(in srgb, var(--status-info) 35%, white);
+  background: color-mix(in srgb, var(--status-info) 12%, var(--oma-surface));
+  border-color: color-mix(in srgb, var(--status-info) 35%, var(--oma-surface));
   color: var(--status-info);
 }
 .oma-chip-success {
-  background: color-mix(in srgb, var(--status-success) 12%, white);
-  border-color: color-mix(in srgb, var(--status-success) 35%, white);
+  background: color-mix(in srgb, var(--status-success) 12%, var(--oma-surface));
+  border-color: color-mix(in srgb, var(--status-success) 35%, var(--oma-surface));
   color: var(--status-success);
 }
 .oma-chip-warning {
-  background: color-mix(in srgb, var(--status-warning) 14%, white);
-  border-color: color-mix(in srgb, var(--status-warning) 40%, white);
+  background: color-mix(in srgb, var(--status-warning) 14%, var(--oma-surface));
+  border-color: color-mix(in srgb, var(--status-warning) 40%, var(--oma-surface));
   color: var(--status-warning);
 }
 .oma-chip-danger {
-  background: color-mix(in srgb, var(--status-danger) 12%, white);
-  border-color: color-mix(in srgb, var(--status-danger) 35%, white);
+  background: color-mix(in srgb, var(--status-danger) 12%, var(--oma-surface));
+  border-color: color-mix(in srgb, var(--status-danger) 35%, var(--oma-surface));
   color: var(--status-danger);
 }
 .oma-text-link {
@@ -711,7 +711,7 @@ body {
   opacity: 1;
 }
 .oma-scan-live-dot {
-  color: var(--oma-success, #16a34a);
+  color: var(--oma-success, var(--oma-success-bright));
   font-size: 0.75rem;
   vertical-align: middle;
 }
@@ -733,7 +733,7 @@ body {
 }
 .oma-scan-outcome__grid dt {
   font-size: 0.8125rem;
-  color: var(--oma-text-muted, #667085);
+  color: var(--oma-text-muted, var(--oma-home-muted));
   margin-bottom: 0.25rem;
 }
 .oma-scan-outcome__grid dd {
@@ -1144,10 +1144,10 @@ html[data-oma-floating-tooltips='true'] [data-tooltip]::before {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  border: 1px solid #e5e7eb !important;
+  border: 1px solid var(--oma-workspace-border-strong) !important;
   border-radius: 10px !important;
-  background: #fff !important;
-  color: #374151 !important;
+  background: var(--oma-surface) !important;
+  color: var(--oma-ink-2) !important;
   cursor: pointer !important;
 }
 
@@ -1183,7 +1183,7 @@ html[data-oma-floating-tooltips='true'] [data-tooltip]::before {
   border: 0 !important;
   border-radius: 6px !important;
   background: transparent !important;
-  color: #5c5f66 !important;
+  color: var(--oma-muted-2) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
@@ -1192,8 +1192,8 @@ html[data-oma-floating-tooltips='true'] [data-tooltip]::before {
 .oma-campaign-tab-btn[data-active='true'],
 .oma-campaign-status-tabs--header button[data-active='true'],
 .oma-campaign-tabs-slot button[data-active='true'] {
-  background: #f3f4f6 !important;
-  color: #111827 !important;
+  background: var(--oma-surface-hover) !important;
+  color: var(--oma-workspace-ink) !important;
   font-weight: 600 !important;
 }
 .oma-campaign-tab-btn__ico {
@@ -1219,8 +1219,8 @@ html[data-oma-floating-tooltips='true'] [data-tooltip]::before {
   display: flex !important;
   flex-direction: column !important;
   min-height: 140px !important;
-  background: #fff !important;
-  border: 1px solid #e8e9eb !important;
+  background: var(--oma-surface) !important;
+  border: 1px solid var(--oma-workspace-border-card) !important;
   border-radius: 12px !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
   overflow: hidden !important;
@@ -1243,12 +1243,12 @@ html[data-oma-floating-tooltips='true'] [data-tooltip]::before {
 .oma-campaign-card-body strong {
   font-size: 14px !important;
   font-weight: 600 !important;
-  color: #232426 !important;
+  color: var(--oma-ink-warm) !important;
   line-height: 20px !important;
 }
 .oma-campaign-card-dates {
   font-size: 12px !important;
-  color: #8c8c8c !important;
+  color: var(--oma-workspace-ink-soft) !important;
   line-height: 16px !important;
 }
 .oma-campaign-card-status {
@@ -1257,7 +1257,7 @@ html[data-oma-floating-tooltips='true'] [data-tooltip]::before {
   gap: 6px !important;
   margin-top: auto !important;
   font-size: 12px !important;
-  color: #5c5f66 !important;
+  color: var(--oma-muted-2) !important;
 }
 .oma-campaign-status-dot[data-status='COMPLETED'],
 .oma-campaign-status-dot[data-status='completed'] {
@@ -1280,14 +1280,14 @@ html[data-oma-floating-tooltips='true'] [data-tooltip]::before {
   min-height: 140px !important;
   border: 1px dashed #d5d7db !important;
   border-radius: 12px !important;
-  background: #f0f1f3 !important;
-  color: #5c5f66 !important;
+  background: var(--oma-surface-muted) !important;
+  color: var(--oma-muted-2) !important;
   font-size: 14px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
 }
 .oma-campaign-create-card:hover {
-  background: #e8e9eb !important;
+  background: var(--oma-workspace-border-card) !important;
   border-color: #c4c6ca !important;
 }
 .oma-campaign-create-card > span {
@@ -1300,7 +1300,7 @@ html[data-oma-floating-tooltips='true'] [data-tooltip]::before {
   justify-content: center !important;
   font-size: 18px !important;
   line-height: 1 !important;
-  color: #8c8c8c !important;
+  color: var(--oma-workspace-ink-soft) !important;
 }
 
 /* Breadcrumb must not clip campaign tabs / filter actions */
@@ -1584,7 +1584,7 @@ html body .oma-shell > .oma-rail > .oma-rail-footer {
   flex: 0 0 auto !important;
   position: relative !important;
   z-index: 3 !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
   visibility: visible !important;
   opacity: 1 !important;
 }
@@ -1644,7 +1644,7 @@ html body .oma-deliv-detail__top {
   top: auto !important;
   flex: 0 0 auto !important;
   z-index: 4 !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
 }
 html body .oma-deliv-detail__workspace {
   flex: 1 1 auto !important;
@@ -1678,17 +1678,17 @@ html body .oma-deliv-detail__side-card {
   gap: 4px;
   min-width: 0;
   padding: 14px 16px;
-  background: #fff;
+  background: var(--oma-surface);
   border: 1px solid #e6e8ec;
   border-radius: 12px;
 }
 .oma-campaign-kpi span {
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   font-size: 12px;
   line-height: 16px;
 }
 .oma-campaign-kpi strong {
-  color: #111827;
+  color: var(--oma-workspace-ink);
   font-size: 20px;
   font-weight: 650;
   line-height: 28px;
@@ -1705,13 +1705,13 @@ html body .oma-deliv-detail__side-card {
   gap: 14px;
   min-width: 0;
   padding: 18px 20px;
-  background: #fff;
+  background: var(--oma-surface);
   border: 1px solid #e6e8ec;
   border-radius: 14px;
 }
 .oma-campaign-panel h2 {
   margin: 0;
-  color: #111827;
+  color: var(--oma-workspace-ink);
   font-size: 15px;
   font-weight: 650;
 }
@@ -1723,13 +1723,13 @@ html body .oma-deliv-detail__side-card {
 }
 .oma-campaign-facts dt {
   margin: 0;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   font-size: 12px;
   line-height: 20px;
 }
 .oma-campaign-facts dd {
   margin: 0;
-  color: #111827;
+  color: var(--oma-workspace-ink);
   font-size: 14px;
   line-height: 20px;
 }
@@ -1747,7 +1747,7 @@ html body .oma-deliv-detail__side-card {
 .oma-campaign-facts--brief {
   margin-top: 4px;
   padding-top: 14px;
-  border-top: 1px solid #eef0f3;
+  border-top: 1px solid var(--oma-kb-board-border);
 }
 .oma-campaign-channels {
   display: flex;
@@ -1759,8 +1759,8 @@ html body .oma-deliv-detail__side-card {
   align-items: center;
   padding: 2px 10px;
   border-radius: 999px;
-  background: #f3f4f6;
-  color: #374151;
+  background: var(--oma-surface-hover);
+  color: var(--oma-ink-2);
   font-size: 12px;
   line-height: 18px;
   text-transform: lowercase;
@@ -1768,7 +1768,7 @@ html body .oma-deliv-detail__side-card {
 .oma-campaign-activity-summary {
   display: block;
   max-width: 420px;
-  color: #111827;
+  color: var(--oma-workspace-ink);
   font-size: 14px;
   line-height: 20px;
 }
@@ -1790,23 +1790,23 @@ html body .oma-deliv-detail__side-card {
   flex-direction: column;
   gap: 8px;
   padding: 14px 16px;
-  background: #fff;
+  background: var(--oma-surface);
   border: 1px solid #e6e8ec;
   border-radius: 12px;
 }
 .oma-campaign-metric span {
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   font-size: 12px;
 }
 .oma-campaign-metric strong {
-  color: #111827;
+  color: var(--oma-workspace-ink);
   font-size: 14px;
 }
 .oma-campaign-meter {
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
-  background: #eef0f3;
+  background: var(--oma-kb-board-border);
 }
 .oma-campaign-meter i {
   display: block;
@@ -1822,8 +1822,8 @@ html body .oma-deliv-detail__side-card {
 .oma-campaign-team span {
   padding: 4px 10px;
   border-radius: 999px;
-  background: #f3f4f6;
-  color: #374151;
+  background: var(--oma-surface-hover);
+  color: var(--oma-ink-2);
   font-size: 12px;
 }
 .oma-campaign-table .oma-task-title-btn {
@@ -1925,7 +1925,7 @@ html body .oma-deliv-detail__side-card {
   display: grid;
   gap: 6px;
   min-width: 0;
-  color: #374151;
+  color: var(--oma-ink-2);
   font-size: 12px;
   font-weight: 650;
 }
@@ -1933,7 +1933,7 @@ html body .oma-deliv-detail__side-card {
   grid-column: 1 / -1;
 }
 .oma-compose__label {
-  color: #374151;
+  color: var(--oma-ink-2);
   font-size: 12px;
   font-weight: 650;
 }
@@ -1945,28 +1945,28 @@ html body .oma-deliv-detail__side-card {
 .oma-compose__chip {
   min-height: 32px;
   padding: 0 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--oma-workspace-border-strong);
   border-radius: 999px;
-  background: #fff;
-  color: #374151;
+  background: var(--oma-surface);
+  color: var(--oma-ink-2);
   font-size: 13px;
   cursor: pointer;
 }
 .oma-compose__chip[data-selected='true'] {
   border-color: #2563eb;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--oma-tint-info-bg);
+  color: var(--oma-link-strong);
 }
 .oma-compose__note {
   grid-column: 1 / -1;
   margin: 0;
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   font-size: 12px;
   font-weight: 500;
 }
 .oma-compose__alert {
   margin: 0;
-  color: #b91c1c;
+  color: var(--oma-danger-ink);
   font-size: 13px;
 }
 .oma-compose__footer {
@@ -2001,7 +2001,7 @@ html body .oma-deliv-detail__side-card {
 .oma-notif-settings__section {
   border: 1px solid #e6e9ee;
   border-radius: 14px;
-  background: #fff;
+  background: var(--oma-surface);
   overflow: hidden;
 }
 .oma-notif-settings__heading {
@@ -2011,8 +2011,8 @@ html body .oma-deliv-detail__side-card {
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: #6b7280;
-  background: #f8fafc;
+  color: var(--oma-workspace-muted);
+  background: var(--oma-surface-slate);
   border-bottom: 1px solid #eef1f4;
 }
 .oma-notif-settings__rows {
@@ -2045,12 +2045,12 @@ html body .oma-deliv-detail__side-card {
   min-width: 0;
 }
 .oma-notif-settings__copy strong {
-  color: #111827;
+  color: var(--oma-workspace-ink);
   font-size: 14px;
   font-weight: 600;
 }
 .oma-notif-settings__copy span {
-  color: #6b7280;
+  color: var(--oma-workspace-muted);
   font-size: 12px;
 }
 .oma-switch {
@@ -2073,7 +2073,7 @@ html body .oma-deliv-detail__side-card {
   width: 44px;
   height: 26px;
   border-radius: 999px;
-  background: #d1d5db;
+  background: var(--oma-border-input);
   transition: background 0.15s ease;
   position: relative;
   display: block;
@@ -2086,7 +2086,7 @@ html body .oma-deliv-detail__side-card {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--oma-surface);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
   transition: transform 0.15s ease;
 }
@@ -2210,8 +2210,8 @@ html body .oma-fb-comment__actions .oma-comment-delete {
   padding: 4px 8px !important;
   border: 1px solid #fecaca !important;
   border-radius: 6px !important;
-  background: #fff !important;
-  color: #b91c1c !important;
+  background: var(--oma-surface) !important;
+  color: var(--oma-danger-ink) !important;
   font-size: 11px !important;
   font-weight: 600 !important;
   line-height: 1.3 !important;

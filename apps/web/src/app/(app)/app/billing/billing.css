@@ -7,7 +7,7 @@
   align-items: center;
 }
 .oma-billing__back {
-  color: var(--oma-ink, #24303d);
+  color: var(--oma-ink, var(--oma-ink-navy));
   font-weight: 700;
   text-decoration: none;
 }
@@ -17,7 +17,7 @@
   border: 1px solid #dce6ef;
   border-radius: 12px;
   background: #f7fafc;
-  color: #526273;
+  color: var(--oma-ink-slate);
 }
 .oma-billing__switch {
   display: flex;
@@ -41,14 +41,14 @@
   cursor: pointer;
 }
 .oma-billing__switch button.is-active {
-  background: #fff;
-  color: #24303d;
+  background: var(--oma-surface);
+  color: var(--oma-ink-navy);
   box-shadow: 0 2px 8px rgba(30, 49, 70, 0.1);
   font-weight: 800;
 }
 .oma-billing__switch span {
   margin-inline-start: 4px;
-  color: #16a34a;
+  color: var(--oma-success-bright);
   font-size: 11px;
   font-weight: 800;
 }
@@ -66,7 +66,7 @@
   padding: 28px 24px 24px;
   border: 1px solid #dfe7ee;
   border-radius: 16px;
-  background: #fff;
+  background: var(--oma-surface);
   box-shadow: 0 8px 24px rgba(30, 49, 70, 0.06);
 }
 .oma-billing__card.is-selected {
@@ -131,7 +131,7 @@
   margin: 0 0 24px;
   padding: 0;
   list-style: none;
-  color: #526273;
+  color: var(--oma-ink-slate);
 }
 .oma-billing__card li {
   display: flex;
@@ -144,7 +144,7 @@
   flex: 0 0 16px;
   width: 16px;
   height: 16px;
-  color: #16a34a;
+  color: var(--oma-success-bright);
   stroke-width: 2.5;
 }
 .oma-billing__footer {
@@ -153,7 +153,7 @@
   align-items: center;
   gap: 16px;
   margin-top: 28px;
-  color: #526273;
+  color: var(--oma-ink-slate);
 }
 @media (max-width: 850px) {
   .oma-billing__grid:not(.oma-billing__pricing-grid) {
@@ -183,13 +183,13 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  color: #526273;
+  color: var(--oma-ink-slate);
   border-radius: 10px;
   text-decoration: none;
 }
 .oma-billing__icon-link:hover {
   background: #f3f6f9;
-  color: #24303d;
+  color: var(--oma-ink-navy);
 }
 .oma-billing__card.is-popular {
   border-color: #c7d7ea;
@@ -215,8 +215,8 @@
   padding: 10px 12px;
   border: 1px solid #d0dae4;
   border-radius: 10px;
-  background: #fff;
-  color: #24303d;
+  background: var(--oma-surface);
+  color: var(--oma-ink-navy);
   font: inherit;
 }
 
@@ -254,7 +254,7 @@
   padding: 20px 22px;
   border: 1px solid #dfe7ee;
   border-radius: 14px;
-  background: #fff;
+  background: var(--oma-surface);
 }
 .oma-sub__current h2 {
   margin: 0 0 8px;
@@ -269,7 +269,7 @@
   padding: 14px 16px;
   border: 1px solid #e5edf4;
   border-radius: 12px;
-  background: #fff;
+  background: var(--oma-surface);
 }
 .oma-sub__bar.is-over {
   border-color: #f5c2c2;
@@ -281,7 +281,7 @@
   gap: 12px;
   margin-bottom: 8px;
   font-size: 13px;
-  color: #526273;
+  color: var(--oma-ink-slate);
 }
 .oma-sub__track {
   height: 8px;
@@ -301,7 +301,7 @@
   padding: 20px 22px;
   border: 1px solid #dfe7ee;
   border-radius: 14px;
-  background: #fff;
+  background: var(--oma-surface);
 }
 .oma-sub__admin h2 {
   margin: 0 0 12px;
@@ -318,14 +318,14 @@
   padding: 10px 12px;
   border: 1px solid #d0dae4;
   border-radius: 10px;
-  background: #fff;
+  background: var(--oma-surface);
   font: inherit;
 }
 .oma-sub__requests {
   margin: 0;
   padding: 0;
   list-style: none;
-  color: #526273;
+  color: var(--oma-ink-slate);
 }
 .oma-sub__requests li {
   padding: 8px 0;
@@ -352,8 +352,8 @@
   padding: 16px 18px;
   border: 1px solid #dfe7ee;
   border-radius: 14px;
-  background: #fff;
-  color: #24303d;
+  background: var(--oma-surface);
+  color: var(--oma-ink-navy);
 }
 .oma-billing__addon-copy {
   display: flex;
@@ -367,7 +367,7 @@
 .oma-billing__addon-price,
 .oma-billing__addon-help,
 .oma-billing__price-vat {
-  color: #526273;
+  color: var(--oma-ink-slate);
   font-size: 13px;
 }
 .oma-billing__admin-hero {
@@ -393,7 +393,7 @@
   margin: 0 0 12px;
 }
 .oma-billing__field > span {
-  color: #24303d;
+  color: var(--oma-ink-navy);
   font-size: 13px;
   font-weight: 700;
 }
@@ -413,7 +413,7 @@
   overflow: auto;
   padding: 24px;
   border-radius: 16px;
-  background: #fff;
+  background: var(--oma-surface);
   box-shadow: 0 12px 30px rgba(59, 130, 246, 0.14);
 }
 .oma-billing__modal-head {
@@ -431,8 +431,8 @@
   border: 1px solid #d0dae4;
   border-radius: 999px;
   padding: 6px 12px;
-  background: #fff;
-  color: #24303d;
+  background: var(--oma-surface);
+  color: var(--oma-ink-navy);
   font: inherit;
   cursor: pointer;
 }
@@ -453,8 +453,8 @@
   padding: 16px;
   border: 1px solid #dfe7ee;
   border-radius: 14px;
-  background: #fff;
-  color: #24303d;
+  background: var(--oma-surface);
+  color: var(--oma-ink-navy);
   text-align: start;
   cursor: pointer;
   font: inherit;
@@ -463,7 +463,7 @@
 .oma-billing__workspace-card em,
 .oma-billing__provider-card span,
 .oma-billing__workspace-card span {
-  color: #526273;
+  color: var(--oma-ink-slate);
   font-size: 13px;
   font-style: normal;
 }
@@ -501,8 +501,8 @@
   cursor: pointer;
 }
 .oma-billing__filters button.is-active {
-  background: #fff;
-  color: #24303d;
+  background: var(--oma-surface);
+  color: var(--oma-ink-navy);
   box-shadow: 0 2px 8px rgba(30, 49, 70, 0.1);
   font-weight: 800;
 }
@@ -514,7 +514,7 @@
   padding: 16px;
   border: 1px solid #dfe7ee;
   border-radius: 14px;
-  background: #fff;
+  background: var(--oma-surface);
 }
 .oma-billing__order.is-proof_uploaded {
   border-color: #3b82f6;
@@ -533,7 +533,7 @@
 }
 .oma-billing__order-head p {
   margin: 4px 0 0;
-  color: #526273;
+  color: var(--oma-ink-slate);
 }
 .oma-billing__order-meta {
   display: grid;
@@ -583,7 +583,7 @@
   padding: 24px;
   border: 1px solid #e1e8f0;
   border-radius: 20px;
-  background: #f8fafc;
+  background: var(--oma-surface-slate);
   box-shadow: 0 12px 32px rgba(25, 43, 65, 0.05);
 }
 .oma-billing__section-head,
@@ -612,8 +612,8 @@
   padding: 8px 12px;
   border: 1px solid #dfe7ee;
   border-radius: 999px;
-  background: #fff;
-  color: #526273;
+  background: var(--oma-surface);
+  color: var(--oma-ink-slate);
   font-size: 12px;
   font-weight: 800;
 }
@@ -630,7 +630,7 @@
   padding: 13px 15px;
   border: 1px solid #e4ebf2;
   border-radius: 13px;
-  background: #fff;
+  background: var(--oma-surface);
 }
 .oma-billing__stats strong {
   color: #172231;
@@ -649,7 +649,7 @@
   padding: 14px;
   border: 1px solid #e1e8f0;
   border-radius: 15px;
-  background: #fff;
+  background: var(--oma-surface);
 }
 .oma-billing__search,
 .oma-billing__filter-grid {
@@ -661,7 +661,7 @@
   gap: 5px;
 }
 .oma-billing__search span {
-  color: #24303d;
+  color: var(--oma-ink-navy);
   font-size: 12px;
   font-weight: 800;
 }
@@ -690,8 +690,8 @@
   padding: 0 13px;
   border: 1px solid #d0dae4;
   border-radius: 10px;
-  background: #fff;
-  color: #526273;
+  background: var(--oma-surface);
+  color: var(--oma-ink-slate);
   font: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -700,14 +700,14 @@
 }
 .oma-billing__reset:hover {
   border-color: #3b82f6;
-  color: #2563eb;
+  color: var(--oma-action-fg);
 }
 .oma-billing__plan-card {
   margin: 0 0 16px;
   padding: 20px;
   border: 1px solid #bcd4f5;
   border-radius: 16px;
-  background: linear-gradient(135deg, #f7fbff 0%, #fff 62%);
+  background: linear-gradient(135deg, #f7fbff 0%, var(--oma-surface) 62%);
   box-shadow: 0 8px 22px rgba(38, 99, 177, 0.08);
 }
 .oma-billing__plan-card-head > div > span {
@@ -736,7 +736,7 @@
 .oma-billing__current-fields strong {
   display: block;
   overflow-wrap: anywhere;
-  color: #24303d;
+  color: var(--oma-ink-navy);
   font-size: 13px;
 }
 .oma-billing__plan-editor {
@@ -767,13 +767,13 @@
   border-radius: 13px;
   color: #718096;
   text-align: center;
-  background: #fff;
+  background: var(--oma-surface);
 }
 .oma-billing__table-wrap {
   overflow-x: auto;
   border: 1px solid #e1e8f0;
   border-radius: 15px;
-  background: #fff;
+  background: var(--oma-surface);
 }
 .oma-billing__subscribers-table {
   width: 100%;
@@ -795,7 +795,7 @@
 .oma-billing__subscribers-table td {
   padding: 13px 14px;
   border-bottom: 1px solid #edf1f5;
-  color: #526273;
+  color: var(--oma-ink-slate);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -831,8 +831,8 @@
   display: inline-flex;
   padding: 5px 8px;
   border-radius: 7px;
-  background: #eef5ff;
-  color: #2563eb;
+  background: var(--oma-tint-info-bg-soft);
+  color: var(--oma-action-fg);
   font-size: 12px;
   font-weight: 800;
 }
@@ -842,7 +842,7 @@
   padding: 5px 9px;
   border-radius: 999px;
   background: #eef2f6;
-  color: #526273;
+  color: var(--oma-ink-slate);
   font-size: 11px;
   font-weight: 800;
 }
@@ -857,7 +857,7 @@
 .oma-billing__status-pill.is-past_due,
 .oma-billing__status-pill.is-canceled {
   background: #fff0f0;
-  color: #b42318;
+  color: var(--oma-home-danger);
 }
 @media (max-width: 1050px) {
   .oma-billing__subscriber-toolbar {
@@ -924,13 +924,13 @@
   padding: 14px 16px;
   border: 1px solid #dce7f2;
   border-radius: 16px;
-  background: linear-gradient(100deg, #f6faff, #fff);
+  background: linear-gradient(100deg, #f6faff, var(--oma-surface));
 }
 .oma-billing__pricing-toolbar .oma-billing__eyebrow {
   margin-bottom: 4px;
 }
 .oma-billing__pricing-toolbar strong {
-  color: #24303d;
+  color: var(--oma-ink-navy);
   font-size: 14px;
 }
 .oma-billing__pricing-toolbar .oma-billing__switch {
@@ -995,7 +995,7 @@
 }
 .oma-billing__badge {
   background: #e9f2ff;
-  color: #2563eb;
+  color: var(--oma-action-fg);
 }
 .oma-billing__current-tag {
   background: #e9f8ef;
@@ -1044,7 +1044,7 @@
 }
 .oma-billing__limits-heading {
   margin: 0 0 8px;
-  color: #24303d;
+  color: var(--oma-ink-navy);
   font-size: 12px;
   font-weight: 800;
 }
@@ -1053,7 +1053,7 @@
 }
 .oma-billing__pricing-card li {
   margin: 9px 0;
-  color: #526273;
+  color: var(--oma-ink-slate);
   font-size: 13px;
 }
 .oma-billing__pricing-card > button,

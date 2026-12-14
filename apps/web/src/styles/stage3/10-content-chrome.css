@@ -22,7 +22,7 @@
   padding: 6px 8px 8px;
   border: 1px dashed #d5d7db;
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--oma-surface);
   box-shadow: none;
   transition:
     border-color 120ms ease,
@@ -41,7 +41,7 @@
   border-style: solid;
   border-color: #c5c8ce;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-  background: #fff;
+  background: var(--oma-surface);
 }
 
 .oma-post-card[data-selected='true'] {
@@ -72,8 +72,8 @@
   width: 14px;
   height: 14px;
   border-radius: 3px;
-  background: #e8eaed;
-  color: #5e6166;
+  background: var(--oma-border-soft);
+  color: var(--oma-muted);
   font-size: 9px;
   line-height: 14px;
   text-align: center;
@@ -86,7 +86,7 @@
   font-size: 11px;
   line-height: 14px;
   font-weight: 500;
-  color: #333;
+  color: var(--oma-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -105,8 +105,8 @@
   height: 16px;
   padding: 0 5px;
   border-radius: 4px;
-  background: #f0f1f3;
-  color: #5e6166;
+  background: var(--oma-surface-muted);
+  color: var(--oma-muted);
   font-size: 10px;
   line-height: 14px;
   font-weight: 500;
@@ -115,7 +115,7 @@
 .oma-post-card__time {
   font-size: 11px;
   line-height: 14px;
-  color: #8c8c8c;
+  color: var(--oma-workspace-ink-soft);
   font-variant-numeric: tabular-nums;
 }
 
@@ -123,7 +123,7 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 400;
-  color: #333;
+  color: var(--oma-ink);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -134,7 +134,7 @@
 .oma-post-card__caption {
   font-size: 11px;
   line-height: 14px;
-  color: #5e6166;
+  color: var(--oma-muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -177,10 +177,10 @@
 
 .oma-post-card--grid {
   padding: 0;
-  border: 1px solid #e2e3e5;
+  border: 1px solid var(--oma-border);
   border-radius: 10px;
   overflow: hidden;
-  background: #fff;
+  background: var(--oma-surface);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 .oma-post-card--grid .oma-post-card__title,
@@ -199,9 +199,9 @@
   min-height: 108px;
   min-width: 0;
   padding: 4px 5px 6px;
-  border-inline-end: 1px solid #e8e9eb;
-  border-bottom: 1px solid #e8e9eb;
-  background: #fff;
+  border-inline-end: 1px solid var(--oma-workspace-border-card);
+  border-bottom: 1px solid var(--oma-workspace-border-card);
+  background: var(--oma-surface);
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -210,11 +210,11 @@
 }
 
 .oma-cal-cell:hover {
-  background: #fafbfc;
+  background: var(--oma-workspace-bg-subtle);
 }
 
 .oma-cal-cell[data-out='true'] {
-  background: #f7f8f9;
+  background: var(--oma-workspace-bg);
   color: #b0b3b8;
 }
 
@@ -240,7 +240,7 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 500;
-  color: #8c8c8c;
+  color: var(--oma-workspace-ink-soft);
 }
 
 /* Empty-cell hover affordances: Post / Note */
@@ -263,8 +263,8 @@
   padding: 0 8px;
   border: 1px dashed #c5c8ce;
   border-radius: 6px;
-  background: #fff;
-  color: #5e6166;
+  background: var(--oma-surface);
+  color: var(--oma-muted);
   font-size: 12px;
   line-height: 16px;
   cursor: pointer;
@@ -273,7 +273,7 @@
 .oma-cal-cell-actions__btn:hover {
   border-style: solid;
   border-color: #1677ff;
-  color: #1677ff;
+  color: var(--oma-primary);
 }
 
 /* Calendar item wrapper — no extra chrome */
@@ -310,9 +310,9 @@
   padding: 0 8px;
   margin: 2px 0 4px;
   border-radius: 4px;
-  background: #f7f8f9;
-  border: 1px solid #eef0f2;
-  color: #5e6166;
+  background: var(--oma-workspace-bg);
+  border: 1px solid var(--oma-workspace-border);
+  color: var(--oma-muted);
   font-size: 12px;
   line-height: 16px;
   white-space: nowrap;
@@ -371,7 +371,7 @@
   margin: 0 auto;
   width: 100%;
   box-sizing: border-box;
-  background: #f5f6f7;
+  background: var(--oma-canvas);
 }
 
 .oma-feed-card {
@@ -394,13 +394,13 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  border: 1px solid #e2e3e5;
-  background: #fff;
+  border: 1px solid var(--oma-border);
+  background: var(--oma-surface);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  color: #5e6166;
+  color: var(--oma-muted);
 }
 
 .oma-feed-card__body {
@@ -409,9 +409,9 @@
   gap: 8px;
   min-height: 88px;
   padding: 12px 14px 14px;
-  border: 1px solid #e8e9eb;
+  border: 1px solid var(--oma-workspace-border-card);
   border-radius: 12px;
-  background: #fff;
+  background: var(--oma-surface);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   transition:
     box-shadow 150ms ease,
@@ -436,7 +436,7 @@
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--oma-workspace-ink-soft);
 }
 
 .oma-feed-card__date {
@@ -453,7 +453,7 @@
 
 .oma-feed-card__menu {
   margin-inline-start: auto;
-  color: #8c8c8c;
+  color: var(--oma-workspace-ink-soft);
   font-size: 16px;
   line-height: 1;
 }
@@ -462,13 +462,13 @@
   font-size: 15px;
   line-height: 22px;
   font-weight: 600;
-  color: #333;
+  color: var(--oma-ink);
 }
 
 .oma-feed-card__caption {
   font-size: 13px;
   line-height: 18px;
-  color: #5e6166;
+  color: var(--oma-muted);
   margin-top: auto;
 }
 
@@ -476,9 +476,9 @@
   min-height: 36px;
   padding: 8px 12px;
   border-radius: 8px;
-  border: 1px solid #e8e9eb;
-  background: #fff;
-  color: #8c8c8c;
+  border: 1px solid var(--oma-workspace-border-card);
+  background: var(--oma-surface);
+  color: var(--oma-workspace-ink-soft);
   font-size: 13px;
   display: flex;
   align-items: center;
@@ -501,9 +501,9 @@
 /* List view — Planable table */
 .oma-content-list-stage3 {
   margin: 16px 20px 32px;
-  border: 1px solid #e8e9eb;
+  border: 1px solid var(--oma-workspace-border-card);
   border-radius: 10px;
-  background: #fff;
+  background: var(--oma-surface);
   overflow: hidden;
 }
 
@@ -518,15 +518,15 @@
 }
 
 .oma-content-list-head {
-  border-bottom: 1px solid #eef0f2;
+  border-bottom: 1px solid var(--oma-workspace-border);
   font-size: 12px;
-  color: #8c8c8c;
-  background: #fafbfc;
+  color: var(--oma-workspace-ink-soft);
+  background: var(--oma-workspace-bg-subtle);
 }
 
 .oma-content-list-row {
-  border-bottom: 1px solid #f0f1f3;
-  background: #fff;
+  border-bottom: 1px solid var(--oma-surface-muted);
+  background: var(--oma-surface);
   cursor: pointer;
   font-size: 13px;
   transition: background 120ms ease;
@@ -549,8 +549,8 @@
   height: 36px;
   border-radius: 6px;
   object-fit: cover;
-  background: #f0f1f3;
-  border: 1px solid #e8e9eb;
+  background: var(--oma-surface-muted);
+  border: 1px solid var(--oma-workspace-border-card);
 }
 
 /* Content plan: hide marketing header stack */
@@ -559,25 +559,25 @@
 }
 
 .oma-content-plan {
-  background: #f5f6f7;
+  background: var(--oma-canvas);
 }
 
 .oma-cal-with-saved {
-  background: #fff;
+  background: var(--oma-surface);
 }
 
 .oma-cal-grid {
-  border-top: 1px solid #e8e9eb;
-  background: #fff;
+  border-top: 1px solid var(--oma-workspace-border-card);
+  background: var(--oma-surface);
 }
 
 .oma-cal-dow {
   padding: 8px 4px;
   font-size: 12px;
   font-weight: 600;
-  color: #8c8c8c;
-  background: #fff;
-  border-bottom: 1px solid #e8e9eb;
+  color: var(--oma-workspace-ink-soft);
+  background: var(--oma-surface);
+  border-bottom: 1px solid var(--oma-workspace-border-card);
   text-align: center;
 }
 
@@ -604,9 +604,9 @@
   z-index: 70;
   min-width: 220px;
   padding: 6px 0;
-  border: 1px solid #e2e3e5;
+  border: 1px solid var(--oma-border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--oma-surface);
   box-shadow:
     0 0 1px rgba(50, 79, 58, 0.12),
     0 8px 24px rgba(0, 0, 0, 0.12);
@@ -623,13 +623,13 @@
   background: transparent;
   font: inherit;
   font-size: 14px;
-  color: #333;
+  color: var(--oma-ink);
   text-align: start;
   cursor: pointer;
 }
 .oma-post-menu__item:hover,
 .oma-cal-context-menu button:hover {
-  background: #f5f6f7;
+  background: var(--oma-canvas);
 }
 
 /* Bulk selection bar (Planable dark floating bar) */
@@ -684,7 +684,7 @@
   border-radius: 4px;
   background: transparent;
   cursor: pointer;
-  color: #5e6166;
+  color: var(--oma-muted);
 }
 .oma-cal-note__toolbar button:hover {
   background: rgba(0, 0, 0, 0.06);
@@ -703,7 +703,7 @@
 .oma-cal-toolbar {
   padding: 8px 12px;
   gap: 10px;
-  border-bottom: 1px solid #eef0f2;
+  border-bottom: 1px solid var(--oma-workspace-border);
 }
 
 /* ===== Content primary chrome (replaces PageHeader) ===== */
@@ -714,8 +714,8 @@
   gap: 12px;
   min-height: 48px;
   padding: 0 12px;
-  background: #ffffff;
-  border-bottom: 1px solid #e2e3e5;
+  background: var(--oma-surface);
+  border-bottom: 1px solid var(--oma-border);
   position: sticky;
   top: 0;
   z-index: 30;
@@ -755,7 +755,7 @@
   position: sticky;
   top: 48px;
   z-index: 20;
-  background: #fff;
+  background: var(--oma-surface);
 }
 
 /* Content plan full-bleed — no container padding fight */
@@ -801,7 +801,7 @@ button.oma-cal-item {
   margin: 0 !important;
   border: 1px dashed #d5d7db !important;
   border-radius: 8px !important;
-  background: #ffffff !important;
+  background: var(--oma-surface) !important;
   box-shadow: none !important;
   overflow: hidden !important;
 }
@@ -855,8 +855,8 @@ button.oma-cal-item {
   width: 14px !important;
   height: 14px !important;
   border-radius: 3px !important;
-  background: #e8eaed !important;
-  color: #5e6166 !important;
+  background: var(--oma-border-soft) !important;
+  color: var(--oma-muted) !important;
   font-size: 8px !important;
   line-height: 14px !important;
   text-align: center !important;
@@ -869,7 +869,7 @@ button.oma-cal-item {
   font-size: 11px !important;
   line-height: 14px !important;
   font-weight: 500 !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
@@ -888,8 +888,8 @@ button.oma-cal-item {
   height: 16px !important;
   padding: 0 5px !important;
   border-radius: 4px !important;
-  background: #f0f1f3 !important;
-  color: #5e6166 !important;
+  background: var(--oma-surface-muted) !important;
+  color: var(--oma-muted) !important;
   font-size: 10px !important;
   line-height: 14px !important;
   font-weight: 500 !important;
@@ -898,7 +898,7 @@ button.oma-cal-item {
 .oma-cal-cell .oma-post-card__time {
   font-size: 11px !important;
   line-height: 14px !important;
-  color: #8c8c8c !important;
+  color: var(--oma-workspace-ink-soft) !important;
   font-variant-numeric: tabular-nums !important;
 }
 
@@ -906,7 +906,7 @@ button.oma-cal-item {
   font-size: 12px !important;
   line-height: 16px !important;
   font-weight: 400 !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   display: -webkit-box !important;
   -webkit-line-clamp: 2 !important;
   -webkit-box-orient: vertical !important;
@@ -919,16 +919,16 @@ button.oma-cal-item {
 .oma-cal-grid {
   display: grid !important;
   grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
-  background: #fff !important;
-  border-top: 1px solid #e8e9eb !important;
+  background: var(--oma-surface) !important;
+  border-top: 1px solid var(--oma-workspace-border-card) !important;
 }
 
 .oma-cal-cell {
   min-height: 112px !important;
   padding: 4px 5px 6px !important;
-  border-inline-end: 1px solid #e8e9eb !important;
-  border-bottom: 1px solid #e8e9eb !important;
-  background: #fff !important;
+  border-inline-end: 1px solid var(--oma-workspace-border-card) !important;
+  border-bottom: 1px solid var(--oma-workspace-border-card) !important;
+  background: var(--oma-surface) !important;
   gap: 3px !important;
 }
 
@@ -942,7 +942,7 @@ button.oma-cal-item {
   height: 22px !important;
   border-radius: 999px !important;
   font-size: 12px !important;
-  color: #8c8c8c !important;
+  color: var(--oma-workspace-ink-soft) !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -973,15 +973,15 @@ button.oma-cal-item {
   padding: 0 8px !important;
   border: 1px dashed #c5c8ce !important;
   border-radius: 6px !important;
-  background: #fff !important;
-  color: #5e6166 !important;
+  background: var(--oma-surface) !important;
+  color: var(--oma-muted) !important;
   font-size: 12px !important;
   cursor: pointer !important;
 }
 .oma-cal-cell-actions__btn:hover {
   border-style: solid !important;
   border-color: #1677ff !important;
-  color: #1677ff !important;
+  color: var(--oma-primary) !important;
 }
 
 /* Content chrome sticky */
@@ -991,8 +991,8 @@ button.oma-cal-item {
   justify-content: space-between !important;
   min-height: 48px !important;
   padding: 0 12px !important;
-  background: #fff !important;
-  border-bottom: 1px solid #e2e3e5 !important;
+  background: var(--oma-surface) !important;
+  border-bottom: 1px solid var(--oma-border) !important;
 }
 
 /* Hide brand remnants / page headers on content */
@@ -1015,8 +1015,8 @@ button.oma-cal-item {
   gap: 8px !important;
   min-height: 0 !important;
   padding: 8px 16px !important;
-  background: #fff !important;
-  border-bottom: 1px solid #eef0f2 !important;
+  background: var(--oma-surface) !important;
+  border-bottom: 1px solid var(--oma-workspace-border) !important;
 }
 .oma-content-chrome__trail {
   margin-inline-end: auto !important;
@@ -1030,8 +1030,8 @@ button.oma-cal-item {
 .oma-content-chrome__actions .ant-btn-default {
   height: 32px !important;
   padding-inline: 10px !important;
-  color: #333 !important;
-  border-color: #e2e3e5 !important;
+  color: var(--oma-ink) !important;
+  border-color: var(--oma-border) !important;
   font-size: 13px !important;
 }
 .oma-content-chrome__actions .ant-btn-primary {
@@ -1050,14 +1050,14 @@ button.oma-cal-item {
   gap: 10px !important;
   min-height: 44px !important;
   padding: 6px 12px !important;
-  background: #fff !important;
-  border-bottom: 1px solid #eef0f2 !important;
+  background: var(--oma-surface) !important;
+  border-bottom: 1px solid var(--oma-workspace-border) !important;
 }
 .oma-cal-span {
   display: inline-flex !important;
   padding: 2px !important;
   border-radius: 8px !important;
-  background: #f0f1f3 !important;
+  background: var(--oma-surface-muted) !important;
   gap: 0 !important;
 }
 .oma-cal-span__btn {
@@ -1066,13 +1066,13 @@ button.oma-cal-item {
   border-radius: 6px !important;
   border: 0 !important;
   background: transparent !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
 }
 .oma-cal-span__btn[data-active='true'] {
-  background: #fff !important;
-  color: #333 !important;
+  background: var(--oma-surface) !important;
+  color: var(--oma-ink) !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important;
 }
 
@@ -1082,7 +1082,7 @@ button.oma-cal-item {
   flex-direction: column !important;
   gap: 4px !important;
   padding: 6px 8px 4px !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
 }
 .oma-cal-campaign-bar {
   display: flex !important;
@@ -1092,9 +1092,9 @@ button.oma-cal-item {
   min-height: 24px !important;
   padding: 0 10px !important;
   border-radius: 4px !important;
-  border: 1px solid #eef0f2 !important;
-  background: #fafbfc !important;
-  color: #5e6166 !important;
+  border: 1px solid var(--oma-workspace-border) !important;
+  background: var(--oma-workspace-bg-subtle) !important;
+  color: var(--oma-muted) !important;
   font-size: 12px !important;
   line-height: 16px !important;
   white-space: nowrap !important;
@@ -1117,7 +1117,7 @@ button.oma-cal-item {
   border: 1px dashed #d0d2d6 !important;
   border-radius: 8px !important;
   padding: 5px 8px 6px !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
   gap: 2px !important;
 }
 .oma-cal-cell .oma-post-card--calendar[data-draft='true'] {
@@ -1134,7 +1134,7 @@ button.oma-cal-item {
   color: #3a3d42 !important;
 }
 .oma-cal-cell .oma-post-card__draft {
-  background: #eef0f2 !important;
+  background: var(--oma-workspace-border) !important;
   color: #6b6e74 !important;
   font-size: 10px !important;
   height: 15px !important;
@@ -1152,8 +1152,8 @@ button.oma-cal-item {
 
 /* Saved column Planable */
 .oma-cal-saved {
-  background: #fff !important;
-  border-inline-start: 1px solid #e8e9eb !important;
+  background: var(--oma-surface) !important;
+  border-inline-start: 1px solid var(--oma-workspace-border-card) !important;
   padding: 12px !important;
 }
 
@@ -1165,8 +1165,8 @@ button.oma-cal-item {
   gap: 12px !important;
   min-height: 48px !important;
   padding: 8px 12px !important;
-  background: #fff !important;
-  border-bottom: 1px solid #eef0f2 !important;
+  background: var(--oma-surface) !important;
+  border-bottom: 1px solid var(--oma-workspace-border) !important;
 }
 .oma-cal-toolbar__start {
   display: inline-flex !important;
@@ -1190,21 +1190,21 @@ button.oma-cal-item {
   padding: 0 !important;
   border: 0 !important;
   border-radius: 6px !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   background: transparent !important;
 }
 .oma-cal-nav__btn:hover {
-  background: #f0f1f3 !important;
+  background: var(--oma-surface-muted) !important;
 }
 .oma-cal-month-label {
   font-size: 14px !important;
   font-weight: 600 !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   margin-inline: 4px !important;
 }
 .oma-cal-request-approvals {
   height: 32px !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   font-size: 13px !important;
 }
 .oma-cal-ext-indicator {
@@ -1214,9 +1214,9 @@ button.oma-cal-item {
   height: 28px !important;
   padding: 0 8px !important;
   border-radius: 6px !important;
-  background: #f5f6f7 !important;
+  background: var(--oma-canvas) !important;
   font-size: 12px !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
 }
 .oma-cal-ext-dot {
   width: 8px !important;
@@ -1242,15 +1242,15 @@ button.oma-cal-item {
 
 /* Campaign bars more Planable */
 .oma-cal-campaign-bar {
-  background: #fff !important;
-  border: 1px solid #e8e9eb !important;
+  background: var(--oma-surface) !important;
+  border: 1px solid var(--oma-workspace-border-card) !important;
   border-radius: 4px !important;
   min-height: 22px !important;
   font-size: 12px !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
 }
 .oma-cal-campaign-bar__icon {
-  color: #8c8c8c !important;
+  color: var(--oma-workspace-ink-soft) !important;
   font-size: 11px !important;
 }
 
@@ -1337,7 +1337,7 @@ button.oma-cal-item {
   resize: vertical !important;
   font: inherit !important;
   font-size: 14px !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   outline: none !important;
 }
 .oma-cal-note-editor__toolbar {
@@ -1349,7 +1349,7 @@ button.oma-cal-item {
 }
 .oma-cal-note-editor__hint {
   font-size: 12px !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   margin-inline-end: auto !important;
 }
 .oma-cal-note-editor__swatches {
@@ -1393,8 +1393,8 @@ button.oma-cal-item {
   gap: 12px !important;
   min-height: 48px !important;
   padding: 0 12px !important;
-  background: #fff !important;
-  border-bottom: 1px solid #eef0f2 !important;
+  background: var(--oma-surface) !important;
+  border-bottom: 1px solid var(--oma-workspace-border) !important;
   position: relative !important;
   z-index: 20 !important;
 }
@@ -1417,18 +1417,18 @@ button.oma-cal-item {
   border: 0 !important;
   border-radius: 6px !important;
   background: transparent !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
   position: relative !important;
 }
 .oma-top-action:hover {
-  background: #f0f1f3 !important;
+  background: var(--oma-surface-muted) !important;
 }
 .oma-top-action--ghost {
-  border: 1px solid #e2e3e5 !important;
-  background: #fff !important;
+  border: 1px solid var(--oma-border) !important;
+  background: var(--oma-surface) !important;
 }
 .oma-top-action--primary {
   background: #1677ff !important;
@@ -1481,11 +1481,11 @@ button.oma-cal-item {
   background: transparent !important;
   font-size: 13px !important;
   font-weight: 500 !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   cursor: pointer !important;
 }
 .oma-view-menu__trigger:hover {
-  background: #f0f1f3 !important;
+  background: var(--oma-surface-muted) !important;
 }
 .oma-view-menu__list--card {
   position: absolute !important;
@@ -1496,8 +1496,8 @@ button.oma-cal-item {
   margin: 0 !important;
   padding: 6px !important;
   list-style: none !important;
-  background: #fff !important;
-  border: 1px solid #e8e9eb !important;
+  background: var(--oma-surface) !important;
+  border: 1px solid var(--oma-workspace-border-card) !important;
   border-radius: 10px !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;
 }
@@ -1511,18 +1511,18 @@ button.oma-cal-item {
   border: 0 !important;
   border-radius: 6px !important;
   background: transparent !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   font-size: 13px !important;
   cursor: pointer !important;
   text-align: start !important;
 }
 .oma-view-menu__item:hover,
 .oma-view-menu__item[data-selected='true'] {
-  background: #f5f6f7 !important;
+  background: var(--oma-canvas) !important;
 }
 .oma-view-menu__check {
   margin-inline-start: auto !important;
-  color: #1677ff !important;
+  color: var(--oma-primary) !important;
 }
 
 /* Card context menu */
@@ -1537,8 +1537,8 @@ button.oma-cal-item {
   z-index: 40 !important;
   min-width: 200px !important;
   padding: 6px !important;
-  background: #fff !important;
-  border: 1px solid #e8e9eb !important;
+  background: var(--oma-surface) !important;
+  border: 1px solid var(--oma-workspace-border-card) !important;
   border-radius: 10px !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;
 }
@@ -1550,13 +1550,13 @@ button.oma-cal-item {
   border: 0 !important;
   border-radius: 6px !important;
   background: transparent !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   font-size: 13px !important;
   text-align: start !important;
   cursor: pointer !important;
 }
 .oma-card-menu__item:hover {
-  background: #f5f6f7 !important;
+  background: var(--oma-canvas) !important;
 }
 .oma-cal-select {
   position: absolute !important;
@@ -1628,8 +1628,8 @@ button.oma-cal-item {
   z-index: 50 !important;
   width: 340px !important;
   padding: 14px !important;
-  background: #fff !important;
-  border: 1px solid #e8e9eb !important;
+  background: var(--oma-surface) !important;
+  border: 1px solid var(--oma-workspace-border-card) !important;
   border-radius: 16px !important;
   box-shadow: 0 12px 32px rgba(17, 24, 39, 0.14) !important;
 }
@@ -1640,7 +1640,7 @@ button.oma-cal-item {
   font-size: 13px !important;
 }
 .oma-ext-cal-pop__sync {
-  color: #8c8c8c !important;
+  color: var(--oma-workspace-ink-soft) !important;
   font-size: 12px !important;
 }
 .oma-ext-cal-pop__row {
@@ -1654,7 +1654,7 @@ button.oma-cal-item {
   margin-top: 8px !important;
   border: 0 !important;
   background: transparent !important;
-  color: #1677ff !important;
+  color: var(--oma-primary) !important;
   font-size: 13px !important;
   cursor: pointer !important;
 }
@@ -1670,9 +1670,9 @@ button.oma-cal-item {
   flex-direction: column !important;
   gap: 6px !important;
   padding: 8px !important;
-  border: 1px solid #e8e9eb !important;
+  border: 1px solid var(--oma-workspace-border-card) !important;
   border-radius: 10px !important;
-  background: #fff !important;
+  background: var(--oma-surface) !important;
   cursor: pointer !important;
 }
 .oma-media-library-item img {
@@ -1690,7 +1690,7 @@ button.oma-cal-item {
 .oma-content-filter-modal .oma-composer-fields label,
 [data-testid='demo-content-filter-sheet'] label {
   font-size: 13px !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
 }
 
 /* Content filters: right-side Planable-style panel, with compact separators and controls. */
@@ -1721,7 +1721,7 @@ button.oma-cal-item {
   flex: 0 0 auto;
   padding: 20px 22px 16px;
   margin-bottom: 0;
-  border-bottom: 1px solid #e2e3e5;
+  border-bottom: 1px solid var(--oma-border);
 }
 
 .oma-content-filter-modal .ant-modal-body {
@@ -1735,7 +1735,7 @@ button.oma-cal-item {
   flex: 0 0 auto;
   padding: 12px 16px;
   margin-top: 0;
-  border-top: 1px solid #e2e3e5;
+  border-top: 1px solid var(--oma-border);
 }
 
 .oma-content-filter-panel {
@@ -1762,7 +1762,7 @@ button.oma-cal-item {
 .oma-content-filter-sort label {
   display: grid;
   gap: 6px;
-  color: #333;
+  color: var(--oma-ink);
   font-size: 13px;
 }
 
@@ -1776,7 +1776,7 @@ button.oma-cal-item {
 
 .oma-content-filter-divider {
   height: 1px;
-  background: #e8e9eb;
+  background: var(--oma-workspace-border-card);
 }
 
 .oma-content-filter-panel > label,
@@ -1829,8 +1829,8 @@ button.oma-cal-item {
   flex-direction: column !important;
   width: min(360px, 100vw) !important;
   height: 100vh !important;
-  background: #fff !important;
-  border-inline-start: 1px solid #e8e9eb !important;
+  background: var(--oma-surface) !important;
+  border-inline-start: 1px solid var(--oma-workspace-border-card) !important;
   box-shadow: -8px 0 32px rgba(0, 0, 0, 0.08) !important;
 }
 .oma-filter-sidepanel__head {
@@ -1839,7 +1839,7 @@ button.oma-cal-item {
   justify-content: space-between !important;
   min-height: 52px !important;
   padding: 0 16px !important;
-  border-bottom: 1px solid #eef0f2 !important;
+  border-bottom: 1px solid var(--oma-workspace-border) !important;
   font-size: 15px !important;
 }
 .oma-filter-sidepanel__close {
@@ -1850,7 +1850,7 @@ button.oma-cal-item {
   background: transparent !important;
   font-size: 18px !important;
   cursor: pointer !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
 }
 .oma-filter-sidepanel__body {
   flex: 1 1 auto !important;
@@ -1863,27 +1863,27 @@ button.oma-cal-item {
   gap: 6px !important;
   margin-bottom: 12px !important;
   font-size: 13px !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
 }
 .oma-filter-sidepanel__foot {
   display: flex !important;
   gap: 8px !important;
   justify-content: flex-end !important;
   padding: 12px 16px !important;
-  border-top: 1px solid #eef0f2 !important;
+  border-top: 1px solid var(--oma-workspace-border) !important;
 }
 .oma-content-filter-eyebrow {
   margin: 12px 0 8px !important;
   font-size: 11px !important;
   font-weight: 600 !important;
   letter-spacing: 0.04em !important;
-  color: #8c8c8c !important;
+  color: var(--oma-workspace-ink-soft) !important;
   text-transform: uppercase !important;
 }
 .oma-content-filter-divider {
   height: 1px !important;
   margin: 16px 0 !important;
-  background: #eef0f2 !important;
+  background: var(--oma-workspace-border) !important;
 }
 
 /* Request approvals button */
@@ -1896,13 +1896,13 @@ button.oma-cal-item {
   border: 0 !important;
   border-radius: 6px !important;
   background: transparent !important;
-  color: #5e6166 !important;
+  color: var(--oma-muted) !important;
   font-size: 13px !important;
   cursor: pointer !important;
 }
 .oma-cal-request-approvals:hover {
-  background: #f0f1f3 !important;
-  color: #333 !important;
+  background: var(--oma-surface-muted) !important;
+  color: var(--oma-ink) !important;
 }
 
 /* Campaign span bars more Planable */
@@ -1913,10 +1913,10 @@ button.oma-cal-item {
   min-height: 24px !important;
   margin: 2px 2px 4px !important;
   padding: 0 10px !important;
-  border: 1px solid #e2e3e5 !important;
+  border: 1px solid var(--oma-border) !important;
   border-radius: 4px !important;
-  background: #fafbfc !important;
-  color: #5e6166 !important;
+  background: var(--oma-workspace-bg-subtle) !important;
+  color: var(--oma-muted) !important;
   font-size: 12px !important;
   overflow: hidden !important;
   white-space: nowrap !important;
@@ -1944,17 +1944,17 @@ button.oma-cal-item {
   border: 0 !important;
   border-radius: 6px !important;
   background: transparent !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
 }
 .oma-top-actions--content .oma-top-action:hover {
-  background: #f0f1f3 !important;
+  background: var(--oma-surface-muted) !important;
 }
 .oma-top-actions--content .oma-top-action--ghost {
-  border: 1px solid #e2e3e5 !important;
-  background: #fff !important;
+  border: 1px solid var(--oma-border) !important;
+  background: var(--oma-surface) !important;
 }
 .oma-top-actions--content .oma-top-action--primary {
   background: #1677ff !important;
@@ -1975,8 +1975,8 @@ button.oma-cal-item {
   margin: 0 !important;
   padding: 6px !important;
   list-style: none !important;
-  background: #fff !important;
-  border: 1px solid #e8e9eb !important;
+  background: var(--oma-surface) !important;
+  border: 1px solid var(--oma-workspace-border-card) !important;
   border-radius: 10px !important;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14) !important;
 }
@@ -2007,14 +2007,14 @@ button.oma-cal-item {
   padding: 0 8px !important;
   border: 1px dashed #d0d3d6 !important;
   border-radius: 6px !important;
-  background: #fff !important;
-  color: #5e6166 !important;
+  background: var(--oma-surface) !important;
+  color: var(--oma-muted) !important;
   font-size: 12px !important;
   cursor: pointer !important;
 }
 .oma-cal-cell-actions__btn:hover {
   border-color: #1677ff !important;
-  color: #1677ff !important;
+  color: var(--oma-primary) !important;
 }
 
 /* Campaign bar full span Planable style */
@@ -2028,8 +2028,8 @@ button.oma-cal-item {
   padding: 0 8px !important;
   border: 1px solid #e6e7e9 !important;
   border-radius: 4px !important;
-  background: #fff !important;
-  color: #5e6166 !important;
+  background: var(--oma-surface) !important;
+  color: var(--oma-muted) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   box-shadow: none !important;
@@ -2038,7 +2038,7 @@ button.oma-cal-item {
   text-overflow: ellipsis !important;
 }
 .oma-cal-campaign-bar__icon {
-  color: #8c8c8c !important;
+  color: var(--oma-workspace-ink-soft) !important;
   font-size: 11px !important;
 }
 
@@ -2050,10 +2050,10 @@ button.oma-cal-item {
   gap: 6px !important;
   height: 28px !important;
   padding: 0 10px !important;
-  border: 1px solid #e2e3e5 !important;
+  border: 1px solid var(--oma-border) !important;
   border-radius: 6px !important;
-  background: #fff !important;
-  color: #333 !important;
+  background: var(--oma-surface) !important;
+  color: var(--oma-ink) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
@@ -2082,8 +2082,8 @@ button.oma-cal-item {
   z-index: 30 !important;
   min-width: 200px !important;
   padding: 6px !important;
-  background: #fff !important;
-  border: 1px solid #e8e9eb !important;
+  background: var(--oma-surface) !important;
+  border: 1px solid var(--oma-workspace-border-card) !important;
   border-radius: 10px !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;
 }
@@ -2101,7 +2101,7 @@ button.oma-cal-item {
   padding: 0 4px !important;
   border: 0 !important;
   background: transparent !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   font-size: 13px !important;
   text-align: start !important;
   cursor: pointer !important;
@@ -2109,7 +2109,7 @@ button.oma-cal-item {
 }
 .oma-filter-accordion__row:hover,
 .oma-filter-accordion__row[data-open='true'] {
-  background: #f5f6f7 !important;
+  background: var(--oma-canvas) !important;
 }
 .oma-filter-accordion__ico {
   width: 18px !important;
@@ -2118,12 +2118,12 @@ button.oma-cal-item {
 }
 .oma-filter-accordion__caret {
   margin-inline-start: auto !important;
-  color: #8c8c8c !important;
+  color: var(--oma-workspace-ink-soft) !important;
   font-size: 10px !important;
 }
 .oma-filter-accordion__body {
   padding: 4px 8px 10px 28px !important;
-  background: #f7f8f9 !important;
+  background: var(--oma-workspace-bg) !important;
   border-radius: 0 0 8px 8px !important;
   margin-bottom: 4px !important;
 }
@@ -2133,11 +2133,11 @@ button.oma-cal-item {
   gap: 8px !important;
   min-height: 32px !important;
   font-size: 13px !important;
-  color: #333 !important;
+  color: var(--oma-ink) !important;
   cursor: pointer !important;
 }
 .oma-filter-check__count {
   margin-inline-start: auto !important;
-  color: #8c8c8c !important;
+  color: var(--oma-workspace-ink-soft) !important;
   font-size: 12px !important;
 }
