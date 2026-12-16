@@ -254,13 +254,17 @@ export default function ScanDetailPage() {
     scanComplete && !analysisRunning && scan.analysis_status !== 'ANALYZED';
   const crawlLabel = translated(t, `brand.scan.outcome.crawl.${scan.status}`, scan.status);
   const aiKey =
-    scan.analysis_status === 'SKIPPED' && scan.analysis_error_code === 'PLAN_FEATURE_REQUIRED'
-      ? 'SKIPPED_PLAN'
-      : scan.analysis_status === 'SKIPPED' && scan.analysis_error_code === 'AI_NOT_CONFIGURED'
-        ? 'SKIPPED_NOT_CONFIGURED'
-        : !scan.analysis_status || scan.analysis_status === 'NOT_REQUESTED'
-          ? 'NOT_RUN'
-          : scan.analysis_status;
+    scan.analysis_error_code === 'ENQUEUE_FAILED'
+      ? 'ENQUEUE_FAILED'
+      : scan.analysis_status === 'SKIPPED' && scan.analysis_error_code === 'PLAN_FEATURE_REQUIRED'
+        ? 'SKIPPED_PLAN'
+        : (scan.analysis_status === 'SKIPPED' || scan.analysis_status === 'NOT_REQUESTED') &&
+            (scan.analysis_error_code === 'AI_NOT_CONFIGURED' ||
+              scan.ai_availability === 'NOT_CONFIGURED')
+          ? 'SKIPPED_NOT_CONFIGURED'
+          : !scan.analysis_status || scan.analysis_status === 'NOT_REQUESTED'
+            ? 'NOT_RUN'
+            : scan.analysis_status;
   const aiLabel = translated(t, `brand.scan.outcome.ai.${aiKey}`, statusLabel(t, aiKey));
   const failure = errorCodeLabel(t, scan.error_code);
   const summary = scan.discovery_summary;

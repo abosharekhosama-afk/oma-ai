@@ -19,6 +19,19 @@ export function looksLikeSpaShell(html: string): boolean {
   const trimmed = html.trim();
   if (trimmed.length === 0) return false;
   const root = parseHtml(trimmed, { lowerCaseTagName: true });
+  const bodyText = (root.querySelector('body')?.text ?? '').replace(/\s+/g, ' ').trim();
+  // Explicit JS-required shells (Starbucks-style: skeleton + "requires
+  // JavaScript", zero catalog links/images in static HTML).
+  if (/requires javascript|enable javascript|javascript is (required|disabled)/i.test(bodyText)) {
+    return true;
+  }
+  if (
+    root.querySelector('#js-content') &&
+    root.querySelectorAll('a[href]').length < 5 &&
+    root.querySelectorAll('img').length === 0
+  ) {
+    return true;
+  }
   const mount =
     root.querySelector('#root') ??
     root.querySelector('#app') ??
@@ -30,6 +43,9 @@ export function looksLikeSpaShell(html: string): boolean {
   const hasReactHelmet = /react|vite|__NEXT_DATA__|ng-version/i.test(trimmed);
   return hasModuleScript || hasReactHelmet;
 }
+
+const STORE_LOCATOR_PATH =
+  /\/(store-?locator|find-?a-?store|stores?|locations?|branch(es)?)(\/|$)/i;
 
 export function shouldUseJsRender(input: {
   mode: JsRenderMode;
@@ -49,6 +65,8 @@ export function shouldUseJsRender(input: {
   }
   const mediaCount = input.productMediaCount ?? 0;
   const knownFields = input.knownFieldCount ?? 0;
+  // Store-locator pages never yield products; don't burn render budget.
+  if (STORE_LOCATOR_PATH.test(path)) return false;
   if (looksLikeSpaShell(input.html)) return true;
   if (input.mode === 'auto' && isLowValueCrawlPath(path)) return false;
   const productLike = isProductLikePathname(path) || isCatalogLikePath(path);

@@ -235,12 +235,22 @@ export class ScanService {
         }),
       ]);
     const catalogOfferings = catalogOfferingsFromDiscoveryRows(catalogRows);
+    const serialized = this.serializeScan(scan);
+    const coverageReport = (
+      serialized.coverage as { coverage_report?: { total_accounted?: unknown } } | null
+    )?.coverage_report;
+    // Single source: coverage total includes skipped pages that have no
+    // discoveredPage row (live 114 rows vs 116 accounted, 2026-12-16).
+    const summaryPages =
+      typeof coverageReport?.total_accounted === 'number'
+        ? coverageReport.total_accounted
+        : pagesDiscovered;
     return {
       data: {
-        ...this.serializeScan(scan),
+        ...serialized,
         profile_version_id: profile?.id ?? null,
         discovery_summary: {
-          pages: pagesDiscovered,
+          pages: summaryPages,
           products: productsDiscovered,
           services: servicesDiscovered,
         },

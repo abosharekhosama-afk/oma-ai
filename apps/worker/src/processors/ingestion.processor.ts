@@ -514,14 +514,38 @@ export function startIngestionProcessor(
             data: { status: brand?.status === 'READY_TO_SCAN' ? 'ACTIVE' : brand?.status },
           });
           if (scan.tenantId) {
-            await enqueueBrandAnalysis({
-              tenantId: scan.tenantId,
-              brandId: scan.brandId,
-              scanAttemptId: scan.id,
-              profileVersionId,
-              actorUserId: jobRun.actorUserId ?? scan.actorUserId,
-              correlationId: jobRun.correlationId,
-            });
+            try {
+              await enqueueBrandAnalysis({
+                tenantId: scan.tenantId,
+                brandId: scan.brandId,
+                scanAttemptId: scan.id,
+                profileVersionId,
+                actorUserId: jobRun.actorUserId ?? scan.actorUserId,
+                correlationId: jobRun.correlationId,
+              });
+            } catch (enqueueError) {
+              // Never fail a completed crawl because analysis enqueue broke,
+              // and never leave NOT_REQUESTED with no reason (live 2026-12-16).
+              log.error(
+                { err: enqueueError, scanId: scan.id },
+                'brand analysis enqueue failed after scan completion',
+              );
+              await prisma.scanAttempt
+                .updateMany({
+                  where: { id: scan.id, tenantId: scan.tenantId },
+                  data: {
+                    analysisStatus: 'FAILED',
+                    analysisErrorCode: 'ENQUEUE_FAILED',
+                  },
+                })
+                .catch(() => undefined);
+              await prisma.profileVersion
+                .updateMany({
+                  where: { id: profileVersionId, tenantId: scan.tenantId },
+                  data: { analysisStatus: 'FAILED' },
+                })
+                .catch(() => undefined);
+            }
           }
         }
 

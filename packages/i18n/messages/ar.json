@@ -4790,6 +4790,7 @@
   "brand.coverage.differentialDetail": "{added} جديدة، {changed} متغيرة، {removed} محذوفة، {unchanged} دون تغيير.",
   "brand.scan.outcome.ai.SKIPPED_PLAN": "تُخطّى — الخطة لا تشمل تحليل الذكاء الاصطناعي",
   "brand.scan.outcome.ai.SKIPPED_NOT_CONFIGURED": "تُخطّى — محرك الذكاء الاصطناعي غير مهيأ",
+  "brand.scan.outcome.ai.ENQUEUE_FAILED": "فشل — تعذّر إدراج التحليل، إعادة المحاولة متاحة",
   "brand.coverage.catalogQuality": "جودة الكتالوج",
   "brand.coverage.catalogQualityDetail": "رُفض {rejected} موقع فرع، وبقي {incomplete} منتج غير مكتمل مع تعليم حقوله الناقصة"
 }
