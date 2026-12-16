@@ -11,6 +11,8 @@ type AiUnavailableBannerProps = {
   budgetExhausted?: boolean;
   /** From GET /api/v1/ai/status — whether the API can queue live analysis / strategy AI. */
   platformAvailability?: 'AVAILABLE' | 'NOT_CONFIGURED' | 'BUDGET_EXHAUSTED' | null;
+  /** Env var names still missing for live AI (from /ai/status, never values). */
+  missingConfig?: string[];
   canRequestAnalysis?: boolean;
   /** True while the crawl is still running — no "ready/finished" claims yet. */
   scanInProgress?: boolean;
@@ -24,6 +26,7 @@ export function AiUnavailableBanner({
   analysisErrorCode,
   budgetExhausted,
   platformAvailability,
+  missingConfig,
   canRequestAnalysis,
   scanInProgress,
   onRequestAnalysis,
@@ -96,7 +99,7 @@ export function AiUnavailableBanner({
           <p>
             {analysisErrorCode === 'PLAN_FEATURE_REQUIRED'
               ? t('brand.ai.planRequiredBody')
-              : analysisErrorCode === 'AI_NOT_CONFIGURED'
+              : analysisErrorCode === 'AI_NOT_CONFIGURED' || analysisErrorCode === 'NOT_CONFIGURED'
                 ? t('brand.scan.outcome.ai.SKIPPED_NOT_CONFIGURED')
                 : t('brand.ai.pendingBody')}
           </p>
@@ -130,6 +133,11 @@ export function AiUnavailableBanner({
     <AiStrip variant="muted" testId="ai-analysis-status">
       <strong>{t('brand.ai.manualTitle')}</strong>
       <p>{t('brand.ai.unavailableBody')}</p>
+      {missingConfig && missingConfig.length > 0 ? (
+        <p className="oma-muted" data-testid="ai-missing-config">
+          {t('brand.ai.missingConfigBody').replace('{missing}', missingConfig.join(', '))}
+        </p>
+      ) : null}
     </AiStrip>
   );
 }

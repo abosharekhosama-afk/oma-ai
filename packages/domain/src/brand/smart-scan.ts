@@ -256,3 +256,22 @@ export function contentHasSettled(
     drift(last.textLength, prev.textLength) < 0.005
   );
 }
+
+/**
+ * Bump whenever extraction/render behaviour changes in a way that can find
+ * data an older scan missed (menu cards, JS-shell rendering, adoption).
+ * Copy-forward of unchanged pages is only valid within the same version:
+ * a page copied from an older extractor was never re-examined by the new
+ * one, so rescans would report "unchanged" forever with the old gaps.
+ */
+export const SCAN_EXTRACTOR_VERSION = 3;
+
+export function extractorVersionFromCoverage(coverage: unknown): number | null {
+  if (!coverage || typeof coverage !== 'object') return null;
+  const v = (coverage as { extractor_version?: unknown }).extractor_version;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+export function canCopyForwardUnchangedPage(previousExtractorVersion: number | null): boolean {
+  return previousExtractorVersion !== null && previousExtractorVersion >= SCAN_EXTRACTOR_VERSION;
+}

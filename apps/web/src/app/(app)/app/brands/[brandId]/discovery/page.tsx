@@ -152,6 +152,10 @@ export default function DiscoveryHubPage() {
                 { label: t('brand.discovery.statsProducts'), value: summary?.products ?? 0 },
                 { label: t('brand.discovery.statsServices'), value: summary?.services ?? 0 },
                 {
+                  label: t('brand.scan.pagesJsRendered'),
+                  value: scan?.coverage?.pages_js_rendered ?? 0,
+                },
+                {
                   label: t('brand.catalog.statsWithMedia'),
                   value: `${catalog.withMedia}/${catalog.total}`,
                   hint: t('brand.catalog.statsMediaTotal').replace(

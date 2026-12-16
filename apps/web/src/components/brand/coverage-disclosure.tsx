@@ -56,6 +56,12 @@ type CoverageSnapshot = {
   js_render_error_details?: string[];
   js_render_launch_detail?: string | null;
   js_render_mode?: string;
+  scan_engine?: string;
+  extractor_version?: number | null;
+  pages_refetched_extractor_upgrade?: number;
+  js_render_decision_reasons?: Record<string, number>;
+  js_render_budget?: number | null;
+  pages_js_render_not_adopted?: number;
   coverage_report?: {
     discovered: number;
     scanned: number;
@@ -217,18 +223,40 @@ export function CoverageDisclosure({
             <PageList pages={skipped} t={t} />
           </dd>
         </div>
-        {coverage?.js_render_mode && coverage.js_render_mode !== 'off' ? (
+        {coverage?.js_render_mode ? (
           <>
             <div>
               <dt>{t('brand.coverage.jsRender')}</dt>
               <dd data-testid="coverage-js-render">
                 {t('brand.coverage.jsRenderDetail')
+                  .replace('{engine}', coverage.scan_engine ?? '—')
                   .replace('{mode}', statusLabel(t, coverage.js_render_mode))
                   .replace('{rendered}', String(coverage.pages_js_rendered ?? 0))
                   .replace('{attempted}', String(coverage.pages_js_render_attempted ?? 0))
                   .replace('{failed}', String(coverage.pages_js_render_failed ?? 0))}
               </dd>
             </div>
+            {coverage.js_render_decision_reasons &&
+            Object.keys(coverage.js_render_decision_reasons).length > 0 ? (
+              <div>
+                <dt>{t('brand.coverage.jsRenderDecisions')}</dt>
+                <dd data-testid="coverage-js-render-decisions">
+                  {Object.entries(coverage.js_render_decision_reasons)
+                    .map(([reason, count]) => `${reason} ×${count}`)
+                    .join(' · ')}
+                </dd>
+              </div>
+            ) : null}
+            {(coverage.pages_refetched_extractor_upgrade ?? 0) > 0 ? (
+              <div>
+                <dt>{t('brand.coverage.extractorRefetch')}</dt>
+                <dd data-testid="coverage-extractor-refetch">
+                  {t('brand.coverage.extractorRefetchDetail')
+                    .replace('{count}', String(coverage.pages_refetched_extractor_upgrade))
+                    .replace('{version}', String(coverage.extractor_version ?? '—'))}
+                </dd>
+              </div>
+            ) : null}
             {(coverage.js_render_errors?.length ?? 0) > 0 ? (
               <div>
                 <dt>{t('brand.coverage.jsRenderErrors')}</dt>

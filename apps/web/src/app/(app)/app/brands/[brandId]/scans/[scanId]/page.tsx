@@ -63,6 +63,7 @@ export default function ScanDetailPage() {
   const [platformAiAvailability, setPlatformAiAvailability] = useState<
     'AVAILABLE' | 'NOT_CONFIGURED' | 'BUDGET_EXHAUSTED' | null
   >(null);
+  const [aiMissingConfig, setAiMissingConfig] = useState<string[]>([]);
   const liveRef = useRef<HTMLDivElement>(null);
   const lastAnnounced = useRef('');
   const pollFailRef = useRef(0);
@@ -70,20 +71,26 @@ export default function ScanDetailPage() {
   const [syncLost, setSyncLost] = useState(false);
 
   const loadScan = useCallback(async () => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setNetworkOnline(false);
-      setSyncLost(true);
-      throw new Error('offline');
+    // navigator.onLine is unreliable (false while other pages load in some
+    // webviews/automation): always attempt the fetch — success proves
+    // online, and only a failed fetch plus onLine=false means offline.
+    try {
+      const res = await api<{ data: ScanDetail }>(`/api/v1/brands/${brandId}/scans/${scanId}`, {
+        // Polled every 2s: skip the short GET cache or progress only moves every 12s.
+        cache: 'no-store',
+      });
+      setNetworkOnline(true);
+      setScan(res.data);
+      pollFailRef.current = 0;
+      setSyncLost(false);
+      return res.data;
+    } catch (err) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setNetworkOnline(false);
+        setSyncLost(true);
+      }
+      throw err;
     }
-    setNetworkOnline(true);
-    const res = await api<{ data: ScanDetail }>(`/api/v1/brands/${brandId}/scans/${scanId}`, {
-      // Polled every 2s: skip the short GET cache or progress only moves every 12s.
-      cache: 'no-store',
-    });
-    setScan(res.data);
-    pollFailRef.current = 0;
-    setSyncLost(false);
-    return res.data;
   }, [brandId, scanId]);
 
   // Connectivity is owned by the app-wide OfflineBanner (single listener); the scan page
@@ -118,10 +125,16 @@ export default function ScanDetailPage() {
   }, [brandId, loadScan]);
 
   useEffect(() => {
-    void api<{ data?: { availability?: 'AVAILABLE' | 'NOT_CONFIGURED' | 'BUDGET_EXHAUSTED' } }>(
-      '/api/v1/ai/status',
-    )
-      .then((res) => setPlatformAiAvailability(res.data?.availability ?? 'NOT_CONFIGURED'))
+    void api<{
+      data?: {
+        availability?: 'AVAILABLE' | 'NOT_CONFIGURED' | 'BUDGET_EXHAUSTED';
+        missing_config?: string[];
+      };
+    }>('/api/v1/ai/status')
+      .then((res) => {
+        setPlatformAiAvailability(res.data?.availability ?? 'NOT_CONFIGURED');
+        setAiMissingConfig(res.data?.missing_config ?? []);
+      })
       .catch(() => setPlatformAiAvailability('NOT_CONFIGURED'));
   }, []);
 
@@ -260,6 +273,7 @@ export default function ScanDetailPage() {
         ? 'SKIPPED_PLAN'
         : (scan.analysis_status === 'SKIPPED' || scan.analysis_status === 'NOT_REQUESTED') &&
             (scan.analysis_error_code === 'AI_NOT_CONFIGURED' ||
+              scan.analysis_error_code === 'NOT_CONFIGURED' ||
               scan.ai_availability === 'NOT_CONFIGURED')
           ? 'SKIPPED_NOT_CONFIGURED'
           : !scan.analysis_status || scan.analysis_status === 'NOT_REQUESTED'
@@ -293,6 +307,7 @@ export default function ScanDetailPage() {
           analysisStatus={scan.analysis_status}
           analysisErrorCode={scan.analysis_error_code}
           platformAvailability={platformAiAvailability}
+          missingConfig={aiMissingConfig}
           canRequestAnalysis={canRequestAnalysis}
           scanInProgress={inProgress}
           onRequestAnalysis={canRequestAnalysis ? () => void handleAnalyze() : undefined}

@@ -47,6 +47,24 @@ export function resolveAiAvailability(input: {
 export type AiEngineReason =
   'live' | 'test_adapter' | 'live_flag_off' | 'provider_key_missing' | 'budget_exhausted';
 
+const PROVIDER_KEY_ENV: Record<string, string> = {
+  openai: 'OPENAI_API_KEY',
+  grok: 'XAI_API_KEY',
+  groq: 'GROQ_API_KEY',
+  gemini: 'GEMINI_API_KEY',
+};
+
+/** Env var NAMES still missing for live AI (never values) — surfaces can name
+ * the exact config to set instead of a generic "unavailable". */
+export function aiMissingConfig(env: AiRuntimeEnv = process.env): string[] {
+  if (testAdapterAllowed(env)) return [];
+  const provider = env.AI_PROVIDER?.trim().toLowerCase() || 'openai';
+  const missing: string[] = [];
+  if (!isAiProviderConfigured(env)) missing.push(PROVIDER_KEY_ENV[provider] ?? 'OPENAI_API_KEY');
+  if (env.AI_LIVE_ENABLED !== 'true') missing.push('AI_LIVE_ENABLED=true');
+  return missing;
+}
+
 export type AiEngineStatus = {
   availability: AiServiceAvailability;
   /** Why the engine is in this state — the single reason every surface shows. */
@@ -55,6 +73,7 @@ export type AiEngineStatus = {
   providerConfigured: boolean;
   liveEnabled: boolean;
   testAdapter: boolean;
+  missingConfig: string[];
 };
 
 /**
@@ -87,7 +106,15 @@ export function resolveAiEngineStatus(
           : providerConfigured
             ? 'live_flag_off'
             : 'provider_key_missing';
-  return { availability, reason, provider, providerConfigured, liveEnabled, testAdapter };
+  return {
+    availability,
+    reason,
+    provider,
+    providerConfigured,
+    liveEnabled,
+    testAdapter,
+    missingConfig: aiMissingConfig(env),
+  };
 }
 
 export function defaultAiModels(
