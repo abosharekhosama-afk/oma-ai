@@ -379,11 +379,13 @@ export function startIngestionProcessor(
         ]);
 
         const coverage = {
-          pages_fetched: counts.pagesFetched,
-          pages_failed: counts.pagesFailed,
-          pages_skipped: counts.pagesSkipped,
+          // Single counter source: coverage_report reconciles fetched =
+          // scanned + unchanged, total = fetched + failed + skipped.
+          pages_fetched: counts.coverageReport?.fetched ?? counts.pagesFetched,
+          pages_failed: counts.coverageReport?.failed ?? counts.pagesFailed,
+          pages_skipped: counts.coverageReport?.skipped ?? counts.pagesSkipped,
           scan_max_pages: data.config?.max_pages ?? null,
-          pages_discovered: pagesDiscovered,
+          pages_discovered: counts.coverageReport?.total_accounted ?? pagesDiscovered,
           products_discovered: productsDiscovered,
           services_discovered: servicesDiscovered,
           pages_js_rendered: counts.pagesJsRendered ?? 0,
@@ -413,6 +415,10 @@ export function startIngestionProcessor(
                 ? liveCoverage.sitemap_documents_fetched
                 : 0,
           failed_pages: counts.failedPageSamples ?? [],
+          skipped_pages: counts.skippedPageSamples ?? [],
+          catalog_rejected_store_locations: counts.catalog?.rejectedStoreLocations ?? 0,
+          catalog_incomplete_products: counts.catalog?.incompleteProducts ?? 0,
+          catalog_incomplete_reasons: counts.catalog?.incompleteReasons ?? {},
           coverage_report: counts.coverageReport ?? null,
           differential: counts.differential ?? null,
           inventory_urls: counts.inventoryUrls ?? 0,
@@ -420,10 +426,35 @@ export function startIngestionProcessor(
           frontier_remaining: counts.frontierRemaining ?? 0,
           required_missing: usable
             ? []
-            : observations
-                .filter((o) => isRequiredForApproval(o.fieldKey) && o.isUnknown)
-                .map((o) => o.fieldKey),
-          unknown_fields: observations.filter((o) => o.isUnknown).map((o) => o.fieldKey),
+            : [
+                ...new Set(
+                  observations
+                    .filter((o) => isRequiredForApproval(o.fieldKey) && o.isUnknown)
+                    .map((o: { fieldKey: string }) => o.fieldKey),
+                ),
+              ],
+          // One chip per field with its page count, not one chip per page.
+          unknown_fields: [
+            ...new Set(
+              observations
+                .filter((o: { isUnknown: boolean }) => o.isUnknown)
+                .map((o: { fieldKey: string }) => o.fieldKey),
+            ),
+          ],
+          unknown_field_counts: Object.fromEntries(
+            [
+              ...new Set(
+                observations
+                  .filter((o: { isUnknown: boolean }) => o.isUnknown)
+                  .map((o: { fieldKey: string }) => o.fieldKey),
+              ),
+            ].map((key) => [
+              key,
+              observations.filter(
+                (o: { isUnknown: boolean; fieldKey: string }) => o.isUnknown && o.fieldKey === key,
+              ).length,
+            ]),
+          ),
           ai_availability: brandAiAvailabilityAfterScanComplete(),
         };
 

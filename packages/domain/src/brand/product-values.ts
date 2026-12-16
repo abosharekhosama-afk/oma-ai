@@ -2,7 +2,13 @@ import { parse as parseHtml } from 'node-html-parser';
 
 /** Where a product record came from — strongest first. */
 export type ProductExtractionSource =
-  'PLATFORM_API' | 'JSON_LD' | 'HYDRATION_JSON' | 'MICRODATA' | 'OPEN_GRAPH' | 'DOM_DETAIL';
+  | 'PLATFORM_API'
+  | 'JSON_LD'
+  | 'HYDRATION_JSON'
+  | 'MICRODATA'
+  | 'OPEN_GRAPH'
+  | 'DOM_DETAIL'
+  | 'DOM_LISTING';
 
 /** Default confidence per extraction source (0..1). */
 export const SOURCE_CONFIDENCE: Record<ProductExtractionSource, number> = {
@@ -12,6 +18,7 @@ export const SOURCE_CONFIDENCE: Record<ProductExtractionSource, number> = {
   MICRODATA: 0.85,
   OPEN_GRAPH: 0.75,
   DOM_DETAIL: 0.7,
+  DOM_LISTING: 0.6,
 };
 
 export type ProductAttribute = { label: string; value: string };

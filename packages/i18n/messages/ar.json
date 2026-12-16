@@ -4787,5 +4787,9 @@
   "brand.coverage.siteCoverageComplete": "أنهى الزحف كل الروابط المكتشفة.",
   "brand.coverage.siteCoverageIncomplete": "توقف الزحف قبل إنهاء الروابط — الروابط المتبقية لم تُمسح.",
   "brand.coverage.differential": "التغييرات منذ الفحص السابق",
-  "brand.coverage.differentialDetail": "{added} جديدة، {changed} متغيرة، {removed} محذوفة، {unchanged} دون تغيير."
+  "brand.coverage.differentialDetail": "{added} جديدة، {changed} متغيرة، {removed} محذوفة، {unchanged} دون تغيير.",
+  "brand.scan.outcome.ai.SKIPPED_PLAN": "تُخطّى — الخطة لا تشمل تحليل الذكاء الاصطناعي",
+  "brand.scan.outcome.ai.SKIPPED_NOT_CONFIGURED": "تُخطّى — محرك الذكاء الاصطناعي غير مهيأ",
+  "brand.coverage.catalogQuality": "جودة الكتالوج",
+  "brand.coverage.catalogQualityDetail": "رُفض {rejected} موقع فرع، وبقي {incomplete} منتج غير مكتمل مع تعليم حقوله الناقصة"
 }

@@ -106,10 +106,7 @@ export class ProductCatalogAccumulator {
     const product: ExtractedProduct = tag
       ? {
           ...rawProduct,
-          attributes: [
-            ...(rawProduct.attributes ?? []).filter((a) => a.label !== 'quality'),
-            tag,
-          ],
+          attributes: [...(rawProduct.attributes ?? []).filter((a) => a.label !== 'quality'), tag],
         }
       : rawProduct;
     const keys = keysOf(product);
@@ -141,6 +138,29 @@ export class ProductCatalogAccumulator {
 
   list(): CatalogEntry[] {
     return this.entries.map(({ product, pageUrls }) => ({ product, pageUrls }));
+  }
+
+  /** Rejected/incomplete counts with reasons — nothing vanishes silently. */
+  qualitySummary(): {
+    rejectedStoreLocations: number;
+    incompleteProducts: number;
+    incompleteReasons: Record<string, number>;
+  } {
+    const incompleteReasons: Record<string, number> = {};
+    let incompleteProducts = 0;
+    for (const entry of this.entries) {
+      const quality = assessExtractedProduct(entry.product);
+      if (quality.classification !== 'INCOMPLETE_PRODUCT') continue;
+      incompleteProducts += 1;
+      for (const field of quality.missingFields) {
+        incompleteReasons[field] = (incompleteReasons[field] ?? 0) + 1;
+      }
+    }
+    return {
+      rejectedStoreLocations: this.rejectedStoreLocations,
+      incompleteProducts,
+      incompleteReasons,
+    };
   }
 }
 

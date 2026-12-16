@@ -248,7 +248,8 @@ function productFromLd(
   const types = typeList(node);
   const isGroup = types.includes('productgroup');
   const isProduct =
-    isGroup || types.some((t) => ['product', 'individualproduct', 'productmodel'].includes(t));
+    isGroup ||
+    types.some((t) => ['product', 'individualproduct', 'productmodel', 'menuitem'].includes(t));
   if (!isProduct) return null;
   const name = cleanText(ldString(node.name), 200);
   if (!name || isGenericLabel(name)) return null;
@@ -333,6 +334,10 @@ export function productsFromJsonLd(
     seen.add(record);
     flat.push(record);
     if (record['@graph']) expand(record['@graph']);
+    // Menu / MenuSection containers nest sellable items (Starbucks-style menus).
+    for (const key of ['hasMenuItem', 'hasMenuSection', 'hasMenu', 'menuAddOn']) {
+      if (record[key]) expand(record[key]);
+    }
   };
   expand(nodes);
   for (const node of flat) {
@@ -1096,6 +1101,94 @@ export function mergeProductRecords(
   };
 }
 
+const MENU_PATH = /\/(menu|menus|قائمة|المنيو)(\/|$)/iu;
+const STORE_LINK_PATH = /\/(store-?locator|find-?a-?store|stores?|locations?|branch(es)?)(\/|$)/i;
+
+/**
+ * Listing/menu card extraction (Starbucks-style menu pages): sellable items
+ * presented as cards linking to detail pages, with no Product JSON-LD.
+ * Requires a name plus price or image; unpriced menu items are kept as
+ * incomplete products (quality gate marks missing fields), never dropped.
+ * Store-locator links are excluded here and by the quality gate.
+ */
+export function productsFromListingCards(
+  root: HTMLElement,
+  pageUrl: string,
+  cap = DEFAULT_MAX_PRODUCT_MEDIA,
+): ExtractedProduct[] {
+  if (!isListingUrl(pageUrl) && !MENU_PATH.test(new URL(pageUrl).pathname)) return [];
+  const body = root.querySelector('body') ?? root;
+  const heading = cleanText(textOf(body.querySelectorAll('h1').find((el) => !isExcluded(el))), 120);
+  const out: ExtractedProduct[] = [];
+  const seen = new Set<string>();
+  for (const anchor of body.querySelectorAll('a[href]')) {
+    if (out.length >= 200) break;
+    if (isExcluded(anchor)) continue;
+    const href = absolute(anchor.getAttribute('href') ?? undefined, pageUrl);
+    if (!href || href === pageUrl) continue;
+    let pathname = '';
+    try {
+      pathname = new URL(href).pathname;
+    } catch {
+      continue;
+    }
+    if (STORE_LINK_PATH.test(pathname) || /\.xml(\.gz)?$/i.test(pathname)) continue;
+    const card = parentEl(anchor) ?? anchor;
+    const nameEl =
+      anchor.querySelector('h2, h3, h4, strong, [class*="name"], [class*="title"]') ??
+      card.querySelector('h2, h3, h4, strong, [class*="name"], [class*="title"]');
+    const img = anchor.querySelector('img') ?? card.querySelector('img');
+    const name = cleanText(
+      textOf(nameEl) || anchor.getAttribute('aria-label') || img?.getAttribute('alt') || '',
+      200,
+    );
+    if (!name || name.length < 3 || isGenericLabel(name)) continue;
+    const priceEl = card.querySelector('[class*="price"], [data-price]');
+    const parsedPrice = parsePriceText(priceEl ? textOf(priceEl) : textOf(card));
+    // Without a price element, only trust numbers carrying a currency —
+    // menu cards also show calories/sizes that are not prices.
+    const price =
+      priceEl || parsedPrice.currency ? parsedPrice : { amount: undefined, currency: undefined };
+    const imgSrc =
+      img?.getAttribute('src') ??
+      largestFromSrcset(img?.getAttribute('srcset') ?? undefined) ??
+      undefined;
+    const mediaUrl = absolute(imgSrc, pageUrl);
+    if (!price.amount && !mediaUrl) continue;
+    // Detail-ish link: deeper than the listing page, or a product/menu item path.
+    const pageDepth = new URL(pageUrl).pathname.split('/').filter(Boolean).length;
+    const linkDepth = pathname.split('/').filter(Boolean).length;
+    if (!isProductDetailUrl(href) && linkDepth <= pageDepth && !MENU_PATH.test(pathname)) {
+      continue;
+    }
+    const key = `${href}|${productNameKey(name)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const segments = pathname.split('/').filter(Boolean);
+    const category =
+      heading && !isGenericLabel(heading)
+        ? heading
+        : cleanText(
+            decodeURIComponent(segments[segments.length - 2] ?? '').replace(/[-_]+/g, ' '),
+            120,
+          );
+    out.push({
+      kind: 'PRODUCT',
+      name,
+      category: category || undefined,
+      priceAmount: price.amount,
+      priceCurrency: price.currency,
+      media: mediaUrl
+        ? curateProductMedia([{ kind: 'IMAGE', url: mediaUrl }], { base: pageUrl, cap })
+        : [],
+      sourceUrl: href,
+      extractionSource: 'DOM_LISTING',
+      confidence: SOURCE_CONFIDENCE.DOM_LISTING,
+    });
+  }
+  return out;
+}
+
 export function detectPageProducts(input: {
   root: HTMLElement;
   pageUrl: string;
@@ -1110,6 +1203,9 @@ export function detectPageProducts(input: {
   ];
   const og = productFromOpenGraph(root, pageUrl, cap);
   if (og) structured.push(og);
+  if (!structured.some((p) => p.kind === 'PRODUCT')) {
+    structured.push(...productsFromListingCards(root, pageUrl, cap));
+  }
 
   const merged: ExtractedProduct[] = [];
   for (const product of structured) {

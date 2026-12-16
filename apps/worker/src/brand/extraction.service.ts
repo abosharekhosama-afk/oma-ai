@@ -70,6 +70,9 @@ function sleep(ms: number): Promise<void> {
 }
 
 function enqueueCrawlUrl(frontier: CrawlFrontier, url: string, depth: number) {
+  // Sitemap documents are inventory, not pages (fetching as HTML failed with
+  // "Unexpected content type application/xml" on Starbucks child sitemaps).
+  if (/\.xml(\.gz)?($|\?)/i.test(url)) return;
   frontier.push(url, depth);
 }
 
@@ -82,6 +85,9 @@ export type CatalogScanStats = {
   productsWithMedia: number;
   productMediaImported: number;
   productMediaSkipped: number;
+  rejectedStoreLocations: number;
+  incompleteProducts: number;
+  incompleteReasons: Record<string, number>;
 };
 
 /** Persists the merged catalog once per scan and attaches each product's own media. */
@@ -276,6 +282,9 @@ export async function runExtractionForScan(input: {
     productsWithMedia: 0,
     productMediaImported: 0,
     productMediaSkipped: 0,
+    rejectedStoreLocations: 0,
+    incompleteProducts: 0,
+    incompleteReasons: {},
   };
 
   const visited = new Set<string>();
@@ -360,6 +369,10 @@ export async function runExtractionForScan(input: {
   const jsRenderMode = resolveEffectiveJsRenderMode(process.env);
   let jsRenderBudget = maxJsRenderPagesFromEnv();
   const failedPageSamples: Array<{ url: string; reason: string }> = [];
+  const skippedPageSamples: Array<{ url: string; reason: string }> = [];
+  const recordSkipped = (url: string, reason: string) => {
+    if (skippedPageSamples.length < 48) skippedPageSamples.push({ url, reason });
+  };
   const maxFailedSamples = 48;
   const maxFetchAttempts =
     maxPages + Math.max(0, Number(process.env.BRAND_SCANNER_MAX_FAILED_ATTEMPTS ?? '20') || 20);
@@ -569,6 +582,7 @@ export async function runExtractionForScan(input: {
     const crawledPathname = new URL(normalizedUrl).pathname;
     if (crawledPathname.includes('/cdn-cgi/')) {
       pagesSkipped += 1;
+      recordSkipped(normalizedUrl, 'CDN_CGI');
       continue;
     }
 
@@ -681,6 +695,7 @@ export async function runExtractionForScan(input: {
     if (robots === 'DISALLOW') {
       pagesSkipped += 1;
       pagesSkippedRobots += 1;
+      recordSkipped(normalizedUrl, 'ROBOTS');
       await getPrisma().discoveredPage.create({
         data: {
           id: newId(),
@@ -720,6 +735,7 @@ export async function runExtractionForScan(input: {
         const seedMiss = isMarketingSeedPathname(pagePath(normalizedUrl));
         if (seedMiss) {
           pagesSkipped += 1;
+          recordSkipped(normalizedUrl, 'MARKETING_SEED_MISS');
           await getPrisma().discoveredPage.create({
             data: {
               id: newId(),
@@ -739,6 +755,7 @@ export async function runExtractionForScan(input: {
         }
         if (fetched.status === 429) {
           pagesSkipped += 1;
+          recordSkipped(normalizedUrl, 'HTTP_429_RATE_LIMIT');
           if (failedPageSamples.length < maxFailedSamples) {
             failedPageSamples.push({ url: normalizedUrl, reason: 'HTTP_429_RATE_LIMIT' });
           }
@@ -858,6 +875,7 @@ export async function runExtractionForScan(input: {
       const pageCanonHash = canonicalHash(pageCanonical);
       if (seenCanonicalHashes.has(pageCanonHash)) {
         pagesSkipped += 1;
+        recordSkipped(normalizedUrl, 'CANONICAL_DUPLICATE');
         continue;
       }
       seenCanonicalHashes.add(pageCanonHash);
@@ -970,6 +988,22 @@ export async function runExtractionForScan(input: {
       if (failedPageSamples.length < maxFailedSamples) {
         failedPageSamples.push({ url: normalizedUrl, reason });
       }
+      await getPrisma()
+        .discoveredPage.create({
+          data: {
+            id: newId(),
+            tenantId: input.tenantId,
+            brandId: input.brandId,
+            scanAttemptId: input.scanAttemptId,
+            url: normalizedUrl,
+            canonicalUrl: normalizedUrl,
+            canonicalHash: hash,
+            classification: 'OTHER',
+            fetchStatus: 'FAILED',
+            failureReason: reason,
+          },
+        })
+        .catch(() => undefined);
     }
   }
 
@@ -981,6 +1015,7 @@ export async function runExtractionForScan(input: {
     pagesSkipped,
   });
 
+  Object.assign(catalogStats, catalog.qualitySummary());
   Object.assign(
     catalogStats,
     await persistCatalog({
@@ -1037,6 +1072,7 @@ export async function runExtractionForScan(input: {
     urlsFromSitemap,
     sitemapDocumentsFetched: sitemapDocumentsFetchedTotal,
     failedPageSamples,
+    skippedPageSamples,
     pagesJsRendered,
     pagesJsRenderAttempted,
     pagesJsRenderFailed,

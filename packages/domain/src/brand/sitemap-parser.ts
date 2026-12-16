@@ -30,6 +30,15 @@ export type ParsedSitemap = {
 const ENTRY_RE = /<(?:url|sitemap)\s*>[\s\S]*?<\/\s*(?:url|sitemap)\s*>/gi;
 const LASTMOD_RE = /<lastmod\s*>\s*([^<]+)\s*<\/lastmod\s*>/i;
 
+/** True for sitemap document URLs (…/sitemap-menu.xml, sitemap.xml.gz). */
+export function isSitemapDocumentUrl(raw: string): boolean {
+  try {
+    return /\.xml(\.gz)?$/i.test(new URL(raw).pathname);
+  } catch {
+    return /\.xml(\.gz)?($|\?)/i.test(raw);
+  }
+}
+
 export function parseSitemapXml(xml: string, limit = 500): ParsedSitemap {
   const entries: SitemapEntry[] = [];
   let block: RegExpExecArray | null;
@@ -53,12 +62,17 @@ export function parseSitemapXml(xml: string, limit = 500): ParsedSitemap {
   const isIndex = /<sitemapindex[\s>]/i.test(xml);
   const isUrlset = /<urlset[\s>]/i.test(xml);
   if (isIndex) {
-    return { kind: 'index', urls: [], sitemaps: entries.map((e) => e.url), entries };
+    return { kind: 'index', urls: [], sitemaps: entries.map((e) => e.url), entries: [] };
   }
+  // Some sites (Starbucks) list child sitemaps as plain <url> entries inside a
+  // urlset. Route .xml documents to the sitemap queue, never the page frontier
+  // (fetching them as HTML failed with "Unexpected content type application/xml").
+  const pageEntries = entries.filter((e) => !isSitemapDocumentUrl(e.url));
+  const sitemapEntries = entries.filter((e) => isSitemapDocumentUrl(e.url));
   return {
     kind: isUrlset ? 'urlset' : 'unknown',
-    urls: entries.map((e) => e.url),
-    sitemaps: [],
-    entries,
+    urls: pageEntries.map((e) => e.url),
+    sitemaps: sitemapEntries.map((e) => e.url),
+    entries: pageEntries,
   };
 }

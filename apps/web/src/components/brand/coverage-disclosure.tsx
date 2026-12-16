@@ -38,6 +38,9 @@ function PageList({
 type CoverageSnapshot = {
   required_missing?: string[];
   unknown_fields?: string[];
+  unknown_field_counts?: Record<string, number>;
+  catalog_rejected_store_locations?: number;
+  catalog_incomplete_products?: number;
   failed_pages?: { url: string; reason: string }[];
   skipped_pages?: { url: string; reason: string }[];
   pages_fetched?: number;
@@ -157,6 +160,17 @@ export function CoverageDisclosure({
             </dd>
           </div>
         ) : null}
+        {coverage?.catalog_rejected_store_locations != null ||
+        coverage?.catalog_incomplete_products != null ? (
+          <div>
+            <dt>{t('brand.coverage.catalogQuality')}</dt>
+            <dd data-testid="coverage-catalog-quality">
+              {t('brand.coverage.catalogQualityDetail')
+                .replace('{rejected}', String(coverage.catalog_rejected_store_locations ?? 0))
+                .replace('{incomplete}', String(coverage.catalog_incomplete_products ?? 0))}
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt>{t('brand.coverage.requiredMissing')}</dt>
           <dd data-testid="coverage-required-missing">
@@ -176,9 +190,15 @@ export function CoverageDisclosure({
           <dd data-testid="coverage-unknown-fields">
             {unknownFields.length ? (
               <ul className="oma-brand-tag-list">
-                {unknownFields.map((k) => (
-                  <li key={k}>{fieldLabel(t, k)}</li>
-                ))}
+                {[...new Set(unknownFields)].map((k) => {
+                  const count = coverage?.unknown_field_counts?.[k];
+                  return (
+                    <li key={k}>
+                      {fieldLabel(t, k)}
+                      {count && count > 1 ? ` ×${count}` : ''}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               t('brand.coverage.noneListed')
