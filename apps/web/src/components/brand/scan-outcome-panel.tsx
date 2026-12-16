@@ -18,7 +18,10 @@ function analysisLabel(
   if (status === 'SKIPPED' && errorCode === 'PLAN_FEATURE_REQUIRED') {
     return t('brand.scan.outcome.ai.SKIPPED_PLAN');
   }
-  if (status === 'SKIPPED' && errorCode === 'AI_NOT_CONFIGURED') {
+  if (errorCode === 'ENQUEUE_FAILED') {
+    return t('brand.scan.outcome.ai.ENQUEUE_FAILED');
+  }
+  if ((status === 'SKIPPED' || status === 'NOT_REQUESTED') && errorCode === 'AI_NOT_CONFIGURED') {
     return t('brand.scan.outcome.ai.SKIPPED_NOT_CONFIGURED');
   }
   if (!status || status === 'NOT_REQUESTED') {

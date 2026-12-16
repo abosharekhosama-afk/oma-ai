@@ -1105,6 +1105,26 @@ const MENU_PATH = /\/(menu|menus|قائمة|المنيو)(\/|$)/iu;
 const STORE_LINK_PATH = /\/(store-?locator|find-?a-?store|stores?|locations?|branch(es)?)(\/|$)/i;
 
 /**
+ * Listing cards live inside menu/product-card containers that EXCLUDE_TOKENS
+ * bans for detail pages. For listing extraction only chrome (header/footer/
+ * nav/breadcrumb/related) disqualifies a card.
+ */
+const LISTING_EXCLUDE_TOKENS =
+  /(related|recommend|similar|upsell|cross-?sell|recently|(^|[\s_-])(site-)?header([\s_-]|$)|footer|navbar|(^|[\s_-])nav([\s_-]|$)|mega-?menu|breadcrumb|newsletter|announcement|cookie|modal|popup)/i;
+
+function isExcludedForListing(el: HTMLElement): boolean {
+  let cur: HTMLElement | null = el;
+  while (cur) {
+    const tag = cur.tagName?.toLowerCase() ?? '';
+    if (EXCLUDED_TAGS.has(tag)) return true;
+    const tokens = tokensOf(cur);
+    if (tokens && LISTING_EXCLUDE_TOKENS.test(tokens)) return true;
+    cur = parentEl(cur);
+  }
+  return false;
+}
+
+/**
  * Listing/menu card extraction (Starbucks-style menu pages): sellable items
  * presented as cards linking to detail pages, with no Product JSON-LD.
  * Requires a name plus price or image; unpriced menu items are kept as
@@ -1118,12 +1138,15 @@ export function productsFromListingCards(
 ): ExtractedProduct[] {
   if (!isListingUrl(pageUrl) && !MENU_PATH.test(new URL(pageUrl).pathname)) return [];
   const body = root.querySelector('body') ?? root;
-  const heading = cleanText(textOf(body.querySelectorAll('h1').find((el) => !isExcluded(el))), 120);
+  const heading = cleanText(
+    textOf(body.querySelectorAll('h1').find((el) => !isExcludedForListing(el))),
+    120,
+  );
   const out: ExtractedProduct[] = [];
   const seen = new Set<string>();
   for (const anchor of body.querySelectorAll('a[href]')) {
     if (out.length >= 200) break;
-    if (isExcluded(anchor)) continue;
+    if (isExcludedForListing(anchor)) continue;
     const href = absolute(anchor.getAttribute('href') ?? undefined, pageUrl);
     if (!href || href === pageUrl) continue;
     let pathname = '';
@@ -1135,11 +1158,23 @@ export function productsFromListingCards(
     if (STORE_LINK_PATH.test(pathname) || /\.xml(\.gz)?$/i.test(pathname)) continue;
     const card = parentEl(anchor) ?? anchor;
     const nameEl =
-      anchor.querySelector('h2, h3, h4, strong, [class*="name"], [class*="title"]') ??
-      card.querySelector('h2, h3, h4, strong, [class*="name"], [class*="title"]');
+      anchor.querySelector(
+        'h2, h3, h4, strong, [class*="name"], [class*="title"], [data-e2e*="name"], [data-testid*="name"]',
+      ) ??
+      card.querySelector(
+        'h2, h3, h4, strong, [class*="name"], [class*="title"], [data-e2e*="name"], [data-testid*="name"]',
+      );
     const img = anchor.querySelector('img') ?? card.querySelector('img');
+    const anchorTextName = textOf(anchor)
+      .split(/\s{2,}|\n/)
+      .map((part) => part.trim())
+      .find((part) => part.length >= 3 && part.length <= 120 && !/^\d+$/.test(part));
     const name = cleanText(
-      textOf(nameEl) || anchor.getAttribute('aria-label') || img?.getAttribute('alt') || '',
+      textOf(nameEl) ||
+        anchor.getAttribute('aria-label') ||
+        img?.getAttribute('alt') ||
+        anchorTextName ||
+        '',
       200,
     );
     if (!name || name.length < 3 || isGenericLabel(name)) continue;
@@ -1149,10 +1184,7 @@ export function productsFromListingCards(
     // menu cards also show calories/sizes that are not prices.
     const price =
       priceEl || parsedPrice.currency ? parsedPrice : { amount: undefined, currency: undefined };
-    const imgSrc =
-      img?.getAttribute('src') ??
-      largestFromSrcset(img?.getAttribute('srcset') ?? undefined) ??
-      undefined;
+    const imgSrc = img ? (imageUrlOf(img) ?? undefined) : undefined;
     const mediaUrl = absolute(imgSrc, pageUrl);
     if (!price.amount && !mediaUrl) continue;
     // Detail-ish link: deeper than the listing page, or a product/menu item path.

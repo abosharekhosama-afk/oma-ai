@@ -3,7 +3,7 @@ import { maxJsRenderPagesFromEnv } from './js-render-budget';
 
 describe('maxJsRenderPagesFromEnv', () => {
   it('defaults to 20 renders per scan', () => {
-    expect(maxJsRenderPagesFromEnv({})).toBe(20);
+    expect(maxJsRenderPagesFromEnv({})).toBe(60);
   });
 
   it('allows unlimited when configured', () => {

@@ -4790,6 +4790,7 @@
   "brand.coverage.differentialDetail": "{added} new, {changed} changed, {removed} removed, {unchanged} unchanged pages.",
   "brand.scan.outcome.ai.SKIPPED_PLAN": "Skipped — plan does not include AI analysis",
   "brand.scan.outcome.ai.SKIPPED_NOT_CONFIGURED": "Skipped — AI engine not configured",
+  "brand.scan.outcome.ai.ENQUEUE_FAILED": "Failed — could not queue analysis, retry available",
   "brand.coverage.catalogQuality": "Catalog quality",
   "brand.coverage.catalogQualityDetail": "{rejected} store locations rejected, {incomplete} incomplete products kept with missing fields marked"
 }
