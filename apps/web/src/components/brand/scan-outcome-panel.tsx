@@ -10,8 +10,18 @@ type Props = {
   compact?: boolean;
 };
 
-function analysisLabel(t: (k: string) => string, status?: string | null): string {
-  if (!status || status === 'NOT_REQUESTED' || status === 'SKIPPED') {
+function analysisLabel(
+  t: (k: string) => string,
+  status?: string | null,
+  errorCode?: string | null,
+): string {
+  if (status === 'SKIPPED' && errorCode === 'PLAN_FEATURE_REQUIRED') {
+    return t('brand.scan.outcome.ai.SKIPPED_PLAN');
+  }
+  if (status === 'SKIPPED' && errorCode === 'AI_NOT_CONFIGURED') {
+    return t('brand.scan.outcome.ai.SKIPPED_NOT_CONFIGURED');
+  }
+  if (!status || status === 'NOT_REQUESTED') {
     return t('brand.scan.outcome.ai.NOT_RUN');
   }
   const key = `brand.scan.outcome.ai.${status}`;
@@ -54,7 +64,7 @@ export function ScanOutcomePanel({ scan, compact }: Props) {
           <dt>{t('brand.scan.aiOutcomeLabel')}</dt>
           <dd>
             <span className="oma-badge" data-testid="scan-analysis-status-readable">
-              {analysisLabel(t, aiStatus)}
+              {analysisLabel(t, aiStatus, scan.analysis_error_code)}
             </span>
             {aiStatus === 'FAILED' ? (
               <p className="oma-muted">

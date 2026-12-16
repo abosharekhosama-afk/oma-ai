@@ -12,6 +12,8 @@ type AiUnavailableBannerProps = {
   /** From GET /api/v1/ai/status — whether the API can queue live analysis / strategy AI. */
   platformAvailability?: 'AVAILABLE' | 'NOT_CONFIGURED' | 'BUDGET_EXHAUSTED' | null;
   canRequestAnalysis?: boolean;
+  /** True while the crawl is still running — no "ready/finished" claims yet. */
+  scanInProgress?: boolean;
   onRequestAnalysis?: () => void;
   requestBusy?: boolean;
 };
@@ -23,6 +25,7 @@ export function AiUnavailableBanner({
   budgetExhausted,
   platformAvailability,
   canRequestAnalysis,
+  scanInProgress,
   onRequestAnalysis,
   requestBusy,
 }: AiUnavailableBannerProps) {
@@ -49,6 +52,10 @@ export function AiUnavailableBanner({
         <p>{t('brand.ai.analyzingBody')}</p>
       </AiStrip>
     );
+  }
+
+  if (scanInProgress && analysisStatus !== 'QUEUED' && analysisStatus !== 'ANALYZING') {
+    return null;
   }
 
   if (analysisStatus === 'ANALYZED') {
@@ -90,7 +97,7 @@ export function AiUnavailableBanner({
             {analysisErrorCode === 'PLAN_FEATURE_REQUIRED'
               ? t('brand.ai.planRequiredBody')
               : analysisErrorCode === 'AI_NOT_CONFIGURED'
-                ? t('brand.ai.pendingBody')
+                ? t('brand.scan.outcome.ai.SKIPPED_NOT_CONFIGURED')
                 : t('brand.ai.pendingBody')}
           </p>
         </AiStrip>

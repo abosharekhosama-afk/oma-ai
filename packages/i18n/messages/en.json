@@ -4787,5 +4787,9 @@
   "brand.coverage.siteCoverageComplete": "The crawl finished the whole discovered frontier.",
   "brand.coverage.siteCoverageIncomplete": "The crawl stopped before finishing the frontier — remaining URLs were not scanned.",
   "brand.coverage.differential": "Changes since previous scan",
-  "brand.coverage.differentialDetail": "{added} new, {changed} changed, {removed} removed, {unchanged} unchanged pages."
+  "brand.coverage.differentialDetail": "{added} new, {changed} changed, {removed} removed, {unchanged} unchanged pages.",
+  "brand.scan.outcome.ai.SKIPPED_PLAN": "Skipped — plan does not include AI analysis",
+  "brand.scan.outcome.ai.SKIPPED_NOT_CONFIGURED": "Skipped — AI engine not configured",
+  "brand.coverage.catalogQuality": "Catalog quality",
+  "brand.coverage.catalogQualityDetail": "{rejected} store locations rejected, {incomplete} incomplete products kept with missing fields marked"
 }

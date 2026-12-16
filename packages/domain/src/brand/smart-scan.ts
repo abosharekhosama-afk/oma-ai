@@ -143,6 +143,12 @@ export type ScanCoverageReport = {
   deduped: number;
   skipped_robots: number;
   skipped_other: number;
+  /** scanned + unchanged — the single "pages fetched" figure everywhere. */
+  fetched: number;
+  /** skipped_robots + skipped_other. */
+  skipped: number;
+  /** fetched + failed + skipped — reconciles with discoveredPage row count. */
+  total_accounted: number;
   remaining: number;
   /** (scanned + unchanged) / discovered, 0–100, one decimal. */
   coverage_percent: number;
@@ -175,6 +181,9 @@ export function computeScanCoverage(input: {
     deduped: input.deduped,
     skipped_robots: input.skippedRobots,
     skipped_other: skippedOther,
+    fetched: input.scanned + unchanged,
+    skipped: input.skippedRobots + skippedOther,
+    total_accounted: accounted,
     remaining: input.remaining,
     coverage_percent: pct(input.scanned + unchanged),
     accounted_percent: pct(accounted),
