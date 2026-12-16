@@ -1512,7 +1512,7 @@
   "brand.coverage.skippedPages": "Skipped pages",
   "brand.coverage.noneListed": "None listed",
   "brand.coverage.jsRender": "JavaScript rendering",
-  "brand.coverage.jsRenderDetail": "Mode: {mode}. Rendered: {rendered} / attempted: {attempted} / failed: {failed}.",
+  "brand.coverage.jsRenderDetail": "Engine: {engine}. Mode: {mode}. Rendered: {rendered} / attempted: {attempted} / failed: {failed}.",
   "brand.coverage.jsRenderErrors": "JS render errors",
   "brand.coverage.jsRenderErrorDetails": "JS render diagnostics",
   "brand.coverage.jsRenderPartialHint": "Some pages timed out or blocked render — static HTML is still saved. Try auto mode, or increase the worker render timeout when many timeouts appear in diagnostics below.",
@@ -4792,5 +4792,9 @@
   "brand.scan.outcome.ai.SKIPPED_NOT_CONFIGURED": "Skipped — AI engine not configured",
   "brand.scan.outcome.ai.ENQUEUE_FAILED": "Failed — could not queue analysis, retry available",
   "brand.coverage.catalogQuality": "Catalog quality",
-  "brand.coverage.catalogQualityDetail": "{rejected} store locations rejected, {incomplete} incomplete products kept with missing fields marked"
+  "brand.coverage.catalogQualityDetail": "{rejected} store locations rejected, {incomplete} incomplete products kept with missing fields marked",
+  "brand.ai.missingConfigBody": "Missing server configuration: {missing}. Set it on the API and worker services, then re-run analysis.",
+  "brand.coverage.jsRenderDecisions": "JS render decisions",
+  "brand.coverage.extractorRefetch": "Extractor upgrade refetch",
+  "brand.coverage.extractorRefetchDetail": "{count} unchanged pages refetched and re-rendered by extractor v{version}."
 }

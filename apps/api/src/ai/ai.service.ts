@@ -63,6 +63,8 @@ export function aiStatus() {
     availability: engine.availability,
     reason: engine.reason,
     provider_configured: configured,
+    ai_provider: engine.provider,
+    missing_config: engine.missingConfig,
     state: testAdapter
       ? 'proposal_ready'
       : resolveAiPublicState({

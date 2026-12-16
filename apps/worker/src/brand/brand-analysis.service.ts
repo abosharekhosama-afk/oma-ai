@@ -128,7 +128,7 @@ export async function runBrandProfileAnalysis(input: {
     await markAnalysis(input.tenantId, input.scanAttemptId, input.profileVersionId, {
       analysisStatus: 'SKIPPED',
       aiAvailability: 'NOT_CONFIGURED',
-      analysisErrorCode: 'NOT_CONFIGURED',
+      analysisErrorCode: 'AI_NOT_CONFIGURED',
     });
     return {
       ok: true,

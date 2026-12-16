@@ -97,6 +97,70 @@ export function renderedExtractImprovesStatic(input: {
   );
 }
 
+export type JsRenderDecisionReason =
+  | 'render_shell'
+  | 'render_catalog_empty'
+  | 'render_always'
+  | 'skip_mode_off'
+  | 'skip_static_sufficient'
+  | 'skip_store_locator'
+  | 'skip_low_value'
+  | 'skip_heuristic'
+  | 'skip_budget_exhausted';
+
+/** Single render decision with its reason, so coverage can report why pages
+ * were or were not JS-rendered instead of a bare rendered count. */
+export function decideJsRender(input: {
+  mode: JsRenderMode;
+  html: string;
+  pageUrl: string;
+  productCount: number;
+  productMediaCount?: number;
+  knownFieldCount?: number;
+  staticSufficient: boolean;
+  budgetRemaining: number;
+}): { render: boolean; reason: JsRenderDecisionReason } {
+  if (input.mode === 'off') return { render: false, reason: 'skip_mode_off' };
+  if (input.staticSufficient && input.mode !== 'always') {
+    return { render: false, reason: 'skip_static_sufficient' };
+  }
+  let path = '/';
+  try {
+    path = new URL(input.pageUrl).pathname;
+  } catch {
+    /* shell check below */
+  }
+  if (input.mode !== 'always' && STORE_LOCATOR_PATH.test(path)) {
+    return { render: false, reason: 'skip_store_locator' };
+  }
+  const shell = looksLikeSpaShell(input.html);
+  const wants =
+    input.mode === 'always' ||
+    shell ||
+    shouldUseJsRender({
+      mode: input.mode,
+      html: input.html,
+      pageUrl: input.pageUrl,
+      productCount: input.productCount,
+      productMediaCount: input.productMediaCount,
+      knownFieldCount: input.knownFieldCount,
+    });
+  if (!wants) {
+    return {
+      render: false,
+      reason: isLowValueCrawlPath(path) ? 'skip_low_value' : 'skip_heuristic',
+    };
+  }
+  if (input.mode !== 'always' && input.budgetRemaining <= 0) {
+    return { render: false, reason: 'skip_budget_exhausted' };
+  }
+  return {
+    render: true,
+    reason:
+      input.mode === 'always' ? 'render_always' : shell ? 'render_shell' : 'render_catalog_empty',
+  };
+}
+
 export function shouldAdoptRenderedExtraction(
   mode: JsRenderMode,
   staticProductCount: number,
@@ -105,8 +169,15 @@ export function shouldAdoptRenderedExtraction(
   renderedProductCount: number,
   renderedKnownFieldCount: number,
   renderedProductMediaCount: number,
+  extra?: { staticIsShell?: boolean; staticLinkCount?: number; renderedLinkCount?: number },
 ): boolean {
   if (mode === 'always') return true;
+  // A JS shell's static extraction is near-empty; adopting the rendered
+  // extraction when it carries more links is what lets the frontier reach
+  // menu/product detail pages at all, even before any product is found.
+  if (extra?.staticIsShell && (extra.renderedLinkCount ?? 0) > (extra.staticLinkCount ?? 0)) {
+    return true;
+  }
   return renderedExtractImprovesStatic({
     staticProductCount,
     staticKnownFieldCount,

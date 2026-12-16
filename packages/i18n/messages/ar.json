@@ -1512,7 +1512,7 @@
   "brand.coverage.skippedPages": "صفحات متخطاة",
   "brand.coverage.noneListed": "لا شيء مدرج",
   "brand.coverage.jsRender": "رسم JavaScript",
-  "brand.coverage.jsRenderDetail": "الوضع: {mode}. نجح الرسم: {rendered} / محاولات: {attempted} / فشل: {failed}.",
+  "brand.coverage.jsRenderDetail": "المحرك: {engine}. الوضع: {mode}. نجح الرسم: {rendered} / محاولات: {attempted} / فشل: {failed}.",
   "brand.coverage.jsRenderErrors": "أخطاء رسم JavaScript",
   "brand.coverage.jsRenderErrorDetails": "تشخيص رسم JavaScript",
   "brand.coverage.jsRenderPartialHint": "بعض الصفحات انتهت مهلة الرسم أو فشل التحميل — ما زال HTML الثابت محفوظاً. جرّب الوضع التلقائي، أو زِد مهلة الرسم على Worker عند تكرار انتهاء المهلة في التشخيص أدناه.",
@@ -4792,5 +4792,9 @@
   "brand.scan.outcome.ai.SKIPPED_NOT_CONFIGURED": "تُخطّى — محرك الذكاء الاصطناعي غير مهيأ",
   "brand.scan.outcome.ai.ENQUEUE_FAILED": "فشل — تعذّر إدراج التحليل، إعادة المحاولة متاحة",
   "brand.coverage.catalogQuality": "جودة الكتالوج",
-  "brand.coverage.catalogQualityDetail": "رُفض {rejected} موقع فرع، وبقي {incomplete} منتج غير مكتمل مع تعليم حقوله الناقصة"
+  "brand.coverage.catalogQualityDetail": "رُفض {rejected} موقع فرع، وبقي {incomplete} منتج غير مكتمل مع تعليم حقوله الناقصة",
+  "brand.ai.missingConfigBody": "إعدادات خادم ناقصة: {missing}. عيّنها على خدمتي API والworker ثم أعد تشغيل التحليل.",
+  "brand.coverage.jsRenderDecisions": "قرارات عرض JavaScript",
+  "brand.coverage.extractorRefetch": "إعادة جلب لترقية المستخرج",
+  "brand.coverage.extractorRefetchDetail": "أُعيد جلب {count} صفحة ثابتة وعرضها بالمستخرج v{version}."
 }

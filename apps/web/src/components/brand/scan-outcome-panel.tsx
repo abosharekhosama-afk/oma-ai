@@ -21,7 +21,10 @@ function analysisLabel(
   if (errorCode === 'ENQUEUE_FAILED') {
     return t('brand.scan.outcome.ai.ENQUEUE_FAILED');
   }
-  if ((status === 'SKIPPED' || status === 'NOT_REQUESTED') && errorCode === 'AI_NOT_CONFIGURED') {
+  if (
+    (status === 'SKIPPED' || status === 'NOT_REQUESTED') &&
+    (errorCode === 'AI_NOT_CONFIGURED' || errorCode === 'NOT_CONFIGURED')
+  ) {
     return t('brand.scan.outcome.ai.SKIPPED_NOT_CONFIGURED');
   }
   if (!status || status === 'NOT_REQUESTED') {

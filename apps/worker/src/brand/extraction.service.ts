@@ -16,6 +16,11 @@ import {
   scanMaxSitemapDocuments,
   scanRequestsPerSecond,
   staticDataSufficient,
+  SCAN_EXTRACTOR_VERSION,
+  canCopyForwardUnchangedPage,
+  decideJsRender,
+  extractorVersionFromCoverage,
+  looksLikeSpaShell,
   canonicalHash,
   canonicalizeUrl,
   contentHash,
@@ -41,7 +46,6 @@ import {
   SCAN_CANCELLED_MESSAGE,
   shouldAdoptRenderedExtraction,
   productMediaUrlCount,
-  shouldUseJsRender,
   productAttributesJson,
   type WebsiteConnectorPort,
 } from '@oma/domain';
@@ -325,8 +329,18 @@ export async function runExtractionForScan(input: {
       finishedAt: { not: null },
     },
     orderBy: { finishedAt: 'desc' },
-    select: { id: true, finishedAt: true },
+    select: { id: true, finishedAt: true, coverageJson: true },
   });
+  let previousExtractorVersion: number | null = null;
+  try {
+    previousExtractorVersion = extractorVersionFromCoverage(
+      previousScan?.coverageJson ? JSON.parse(previousScan.coverageJson) : null,
+    );
+  } catch {
+    previousExtractorVersion = null;
+  }
+  const copyForwardAllowed = canCopyForwardUnchangedPage(previousExtractorVersion);
+  let pagesRefetchedExtractorUpgrade = 0;
   const previousPageHashes = new Map<string, string>();
   const previousPageByKey = new Map<
     string,
@@ -368,6 +382,9 @@ export async function runExtractionForScan(input: {
   const scanRenderEngine = resolveScanRenderEngine(process.env);
   const jsRenderMode = resolveEffectiveJsRenderMode(process.env);
   let jsRenderBudget = maxJsRenderPagesFromEnv();
+  const jsRenderBudgetInitial = jsRenderBudget;
+  const jsRenderDecisionReasons: Record<string, number> = {};
+  let pagesJsRenderNotAdopted = 0;
   const failedPageSamples: Array<{ url: string; reason: string }> = [];
   const skippedPageSamples: Array<{ url: string; reason: string }> = [];
   const recordSkipped = (url: string, reason: string) => {
@@ -595,7 +612,8 @@ export async function runExtractionForScan(input: {
       previousPage &&
       lastmod &&
       Date.parse(lastmod) <= previousScan.finishedAt.getTime() &&
-      !resuming
+      !resuming &&
+      copyForwardAllowed
     ) {
       try {
         const pageId = newId();
@@ -690,6 +708,17 @@ export async function runExtractionForScan(input: {
       }
     }
 
+    if (
+      previousScan?.finishedAt &&
+      previousPage &&
+      lastmod &&
+      Date.parse(lastmod) <= previousScan.finishedAt.getTime() &&
+      !copyForwardAllowed
+    ) {
+      // Unchanged by lastmod but extracted by an older extractor version:
+      // refetch + re-render once so new extraction can find missed data.
+      pagesRefetchedExtractorUpgrade += 1;
+    }
     const host = new URL(normalizedUrl).host;
     const robots = await input.connector.evaluateRobots(host, pagePath(normalizedUrl));
     if (robots === 'DISALLOW') {
@@ -818,22 +847,24 @@ export async function runExtractionForScan(input: {
       }
       let extracted = extractPageContent(fetched.finalUrl, htmlBody);
       let pageUsedRendered = false;
-      const wantsJsRender =
-        !staticDataSufficient({
+      const decision = decideJsRender({
+        mode: jsRenderMode,
+        html: htmlBody,
+        pageUrl: normalizedUrl,
+        productCount: extracted.products.length,
+        productMediaCount: productMediaUrlCount(extracted.products),
+        knownFieldCount: extracted.fields.filter((f) => !f.isUnknown).length,
+        staticSufficient: staticDataSufficient({
           html: htmlBody,
           productCount: extracted.products.length,
           productMediaCount: productMediaUrlCount(extracted.products),
           knownFieldCount: extracted.fields.filter((f) => !f.isUnknown).length,
-        }) &&
-        shouldUseJsRender({
-          mode: jsRenderMode,
-          html: htmlBody,
-          pageUrl: normalizedUrl,
-          productCount: extracted.products.length,
-          productMediaCount: productMediaUrlCount(extracted.products),
-          knownFieldCount: extracted.fields.filter((f) => !f.isUnknown).length,
-        }) &&
-        (jsRenderMode === 'always' || jsRenderBudget > 0);
+        }),
+        budgetRemaining: jsRenderBudget,
+      });
+      jsRenderDecisionReasons[decision.reason] =
+        (jsRenderDecisionReasons[decision.reason] ?? 0) + 1;
+      const wantsJsRender = decision.render;
       if (wantsJsRender) {
         await ensureScanNotAborted(input.shouldAbort);
         if (jsRenderMode !== 'always') jsRenderBudget -= 1;
@@ -852,12 +883,19 @@ export async function runExtractionForScan(input: {
               renderedExtracted.products.length,
               renderedKnown,
               productMediaUrlCount(renderedExtracted.products),
+              {
+                staticIsShell: looksLikeSpaShell(htmlBody),
+                staticLinkCount: extracted.links.length,
+                renderedLinkCount: renderedExtracted.links.length,
+              },
             )
           ) {
             htmlBody = renderedHtml;
             extracted = renderedExtracted;
             pageUsedRendered = true;
             pagesJsRendered += 1;
+          } else {
+            pagesJsRenderNotAdopted += 1;
           }
         } catch (err) {
           pagesJsRenderFailed += 1;
@@ -1081,6 +1119,12 @@ export async function runExtractionForScan(input: {
     jsRenderLaunchDetail,
     jsRenderMode,
     scanEngine: scanEngineCoverageLabel(scanRenderEngine),
+    extractorVersion: SCAN_EXTRACTOR_VERSION,
+    previousExtractorVersion,
+    pagesRefetchedExtractorUpgrade,
+    jsRenderDecisionReasons,
+    jsRenderBudgetInitial,
+    pagesJsRenderNotAdopted,
     stopReason,
     coverageReport,
     differential,

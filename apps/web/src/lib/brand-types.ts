@@ -72,7 +72,12 @@ export type ScanDetail = {
     pages_js_rendered?: number;
     pages_js_render_attempted?: number;
     pages_js_render_failed?: number;
-    scan_engine?: 'SCRAPE' | 'LEGACY_JS';
+    scan_engine?: 'SCRAPE' | 'LEGACY_JS' | 'SMART_JS';
+    extractor_version?: number | null;
+    pages_refetched_extractor_upgrade?: number;
+    js_render_decision_reasons?: Record<string, number>;
+    js_render_budget?: number | null;
+    pages_js_render_not_adopted?: number;
     js_render_errors?: string[];
     js_render_error_details?: string[];
     js_render_launch_detail?: string | null;
