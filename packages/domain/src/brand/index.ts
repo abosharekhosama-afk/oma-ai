@@ -25,6 +25,7 @@ export * from './crawl-seeds';
 export * from './js-render-heuristic';
 export * from './scan-render-engine';
 export * from './hydration-json-extract';
+export * from './json-api-discovery';
 export * from './extract-page-content';
 export * from './js-render-budget';
 export * from './js-render-error';

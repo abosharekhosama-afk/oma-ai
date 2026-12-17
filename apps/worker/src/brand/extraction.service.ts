@@ -26,6 +26,11 @@ import {
   contentHash,
   discoveryTierForField,
   extractPageContent,
+  discoverJsonApiEndpoints,
+  discoverScriptBundleUrls,
+  fetchJsonApiProducts,
+  JSON_API_MAX_BUNDLES_PER_SCAN,
+  JSON_API_MAX_BYTES,
   inferCrawlStopReason,
   isBrandFixtureConnectorEnabled,
   isInCrawlScope,
@@ -393,6 +398,24 @@ export async function runExtractionForScan(input: {
   const maxFailedSamples = 48;
   const maxFetchAttempts =
     maxPages + Math.max(0, Number(process.env.BRAND_SCANNER_MAX_FAILED_ATTEMPTS ?? '20') || 20);
+  // Browserless JS-data path: same-origin JSON endpoints + script bundles
+  // referenced by crawled pages, mined after the crawl when catalog is thin.
+  const jsonApiEndpointSet = new Set<string>();
+  const scriptBundleUrlSet = new Set<string>();
+  const collectJsDataReferences = (pageUrl: string, html: string) => {
+    if (jsonApiEndpointSet.size < 24) {
+      for (const endpoint of discoverJsonApiEndpoints(pageUrl, html)) {
+        jsonApiEndpointSet.add(endpoint);
+        if (jsonApiEndpointSet.size >= 24) break;
+      }
+    }
+    if (scriptBundleUrlSet.size < 12) {
+      for (const bundle of discoverScriptBundleUrls(pageUrl, html)) {
+        scriptBundleUrlSet.add(bundle);
+        if (scriptBundleUrlSet.size >= 12) break;
+      }
+    }
+  };
   let urlsFromSitemap = 0;
   let sitemapDocumentsFetchedTotal = 0;
   let urlsFromHomeBootstrap = 0;
@@ -537,6 +560,7 @@ export async function runExtractionForScan(input: {
           catalogStats.platformProducts = platform.products.length;
           for (const product of platform.products) catalog.add(product);
         }
+        collectJsDataReferences(fetched.finalUrl, fetched.body);
         const extracted = extractPageContent(fetched.finalUrl, fetched.body);
         for (const link of extracted.links) {
           if (link.rel.includes('nofollow')) continue;
@@ -845,6 +869,7 @@ export async function runExtractionForScan(input: {
         for (const product of platform.products) catalog.add(product);
         // Optional boost only: empty platform API must not reduce page-crawl priority.
       }
+      collectJsDataReferences(fetched.finalUrl, htmlBody);
       let extracted = extractPageContent(fetched.finalUrl, htmlBody);
       let pageUsedRendered = false;
       const decision = decideJsRender({
@@ -1045,6 +1070,77 @@ export async function runExtractionForScan(input: {
     }
   }
 
+  // JSON-API phase (no browser): when static + embedded-state extraction left
+  // the catalog thin, mine referenced same-origin catalog/menu JSON endpoints.
+  // Bounded, robots-honouring, polite; public endpoints only.
+  let jsonApiEndpointsDiscovered = jsonApiEndpointSet.size;
+  let jsonApiEndpointsTried = 0;
+  let jsonApiEndpointsFailed = 0;
+  let jsonApiBundlesFetched = 0;
+  let jsonApiFailures: Array<{ url: string; reason: string }> = [];
+  if (!fixtureCrawl && catalog.size < 50 && Date.now() < deadline) {
+    await ensureScanNotAborted(input.shouldAbort);
+    if (jsonApiEndpointSet.size === 0) {
+      for (const bundleUrl of [...scriptBundleUrlSet].slice(0, JSON_API_MAX_BUNDLES_PER_SCAN)) {
+        if (Date.now() >= deadline) break;
+        try {
+          const robots = await input.connector.evaluateRobots(
+            new URL(bundleUrl).host,
+            pagePath(bundleUrl),
+          );
+          if (robots === 'DISALLOW') continue;
+          const waitMs = lastFetchStartedAt + politenessIntervalMs - Date.now();
+          if (waitMs > 0) await sleep(waitMs);
+          lastFetchStartedAt = Date.now();
+          const bundle = await input.connector.fetchPublic({
+            url: bundleUrl,
+            maxBytes: JSON_API_MAX_BYTES,
+            accept: 'script',
+          });
+          jsonApiBundlesFetched += 1;
+          if (bundle.status < 400) {
+            for (const endpoint of discoverJsonApiEndpoints(bundle.finalUrl, bundle.body)) {
+              jsonApiEndpointSet.add(endpoint);
+            }
+          }
+        } catch {
+          // bundle mining is best-effort
+        }
+        if (jsonApiEndpointSet.size > 0) break;
+      }
+      jsonApiEndpointsDiscovered = jsonApiEndpointSet.size;
+    }
+    if (jsonApiEndpointSet.size > 0) {
+      const apiStats = await fetchJsonApiProducts({
+        pageUrl: input.startUrl,
+        endpoints: [...jsonApiEndpointSet],
+        deadlineMs: deadline,
+        robotsAllows: async (url) =>
+          (await input.connector.evaluateRobots(new URL(url).host, pagePath(url))) !== 'DISALLOW',
+        fetchJson: async (url) => {
+          const waitMs = lastFetchStartedAt + politenessIntervalMs - Date.now();
+          if (waitMs > 0) await sleep(waitMs);
+          lastFetchStartedAt = Date.now();
+          const fetched = await input.connector.fetchPublic({
+            url,
+            maxBytes: JSON_API_MAX_BYTES,
+            accept: 'json',
+          });
+          return {
+            status: fetched.status,
+            contentType: fetched.contentType,
+            body: fetched.body,
+            finalUrl: fetched.finalUrl,
+          };
+        },
+      });
+      jsonApiEndpointsTried = apiStats.endpointsTried;
+      jsonApiEndpointsFailed = apiStats.endpointsFailed;
+      jsonApiFailures = apiStats.failures.slice(0, 12);
+      for (const product of apiStats.products) catalog.add(product, product.sourceUrl);
+    }
+  }
+
   await emitProgress({
     progressPercent: scanCatalogProgressPercent(),
     status: 'EXTRACTING',
@@ -1132,5 +1228,15 @@ export async function runExtractionForScan(input: {
     pagesUnchanged,
     frontierRemaining: frontier.size,
     catalog: catalogStats,
+    productSourceCounts: catalog.list().reduce<Record<string, number>>((counts, entry) => {
+      const source = entry.product.extractionSource ?? 'UNKNOWN';
+      counts[source] = (counts[source] ?? 0) + 1;
+      return counts;
+    }, {}),
+    jsonApiEndpointsDiscovered,
+    jsonApiEndpointsTried,
+    jsonApiEndpointsFailed,
+    jsonApiBundlesFetched,
+    jsonApiFailures,
   };
 }

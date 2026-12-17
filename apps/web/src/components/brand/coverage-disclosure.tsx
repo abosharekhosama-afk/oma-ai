@@ -62,6 +62,14 @@ type CoverageSnapshot = {
   js_render_decision_reasons?: Record<string, number>;
   js_render_budget?: number | null;
   pages_js_render_not_adopted?: number;
+  product_source_counts?: Record<string, number>;
+  embedded_state_products?: number;
+  json_api_products?: number;
+  json_api_endpoints_discovered?: number;
+  json_api_endpoints_tried?: number;
+  json_api_endpoints_failed?: number;
+  json_api_bundles_fetched?: number;
+  json_api_failures?: { url: string; reason: string }[];
   coverage_report?: {
     discovered: number;
     scanned: number;
@@ -223,6 +231,26 @@ export function CoverageDisclosure({
             <PageList pages={skipped} t={t} />
           </dd>
         </div>
+        {coverage?.product_source_counts || coverage?.json_api_endpoints_discovered != null ? (
+          <div>
+            <dt>{t('brand.coverage.jsData')}</dt>
+            <dd data-testid="coverage-js-data">
+              {t('brand.coverage.jsDataDetail')
+                .replace('{embedded}', String(coverage.embedded_state_products ?? 0))
+                .replace('{apiProducts}', String(coverage.json_api_products ?? 0))
+                .replace('{discovered}', String(coverage.json_api_endpoints_discovered ?? 0))
+                .replace('{tried}', String(coverage.json_api_endpoints_tried ?? 0))
+                .replace('{failed}', String(coverage.json_api_endpoints_failed ?? 0))
+                .replace('{bundles}', String(coverage.json_api_bundles_fetched ?? 0))}
+              {coverage.product_source_counts &&
+              Object.keys(coverage.product_source_counts).length > 0
+                ? ` (${Object.entries(coverage.product_source_counts)
+                    .map(([source, count]) => `${source} ×${count}`)
+                    .join(' · ')})`
+                : ''}
+            </dd>
+          </div>
+        ) : null}
         {coverage?.js_render_mode ? (
           <>
             <div>

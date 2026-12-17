@@ -4796,5 +4796,9 @@
   "brand.ai.missingConfigBody": "Missing server configuration: {missing}. Set it on the API and worker services, then re-run analysis.",
   "brand.coverage.jsRenderDecisions": "JS render decisions",
   "brand.coverage.extractorRefetch": "Extractor upgrade refetch",
-  "brand.coverage.extractorRefetchDetail": "{count} unchanged pages refetched and re-rendered by extractor v{version}."
+  "brand.coverage.extractorRefetchDetail": "{count} unchanged pages refetched and re-rendered by extractor v{version}.",
+  "brand.discovery.sourceEmbeddedState": "Embedded page data",
+  "brand.discovery.sourceJsonApi": "Site JSON API",
+  "brand.coverage.jsData": "JavaScript data (no browser)",
+  "brand.coverage.jsDataDetail": "Embedded-state products: {embedded}. JSON-API products: {apiProducts}. Endpoints discovered: {discovered}, tried: {tried}, failed: {failed}. Script bundles mined: {bundles}."
 }

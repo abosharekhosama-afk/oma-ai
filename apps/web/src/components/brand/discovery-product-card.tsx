@@ -45,7 +45,13 @@ function extractionSourceKey(source: string | null | undefined): string | null {
     case 'OPEN_GRAPH':
       return 'brand.discovery.sourceOpenGraph';
     case 'DOM_DETAIL':
+    case 'DOM_LISTING':
       return 'brand.discovery.sourcePage';
+    case 'EMBEDDED_STATE':
+    case 'HYDRATION_JSON':
+      return 'brand.discovery.sourceEmbeddedState';
+    case 'JSON_API':
+      return 'brand.discovery.sourceJsonApi';
     default:
       return null;
   }

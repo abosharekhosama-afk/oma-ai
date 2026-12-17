@@ -5,6 +5,8 @@ export type ProductExtractionSource =
   | 'PLATFORM_API'
   | 'JSON_LD'
   | 'HYDRATION_JSON'
+  | 'EMBEDDED_STATE'
+  | 'JSON_API'
   | 'MICRODATA'
   | 'OPEN_GRAPH'
   | 'DOM_DETAIL'
@@ -15,6 +17,8 @@ export const SOURCE_CONFIDENCE: Record<ProductExtractionSource, number> = {
   PLATFORM_API: 0.97,
   JSON_LD: 0.92,
   HYDRATION_JSON: 0.86,
+  EMBEDDED_STATE: 0.84,
+  JSON_API: 0.88,
   MICRODATA: 0.85,
   OPEN_GRAPH: 0.75,
   DOM_DETAIL: 0.7,
