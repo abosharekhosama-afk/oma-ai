@@ -522,3 +522,52 @@
     padding-inline: 6px;
   }
 }
+
+/* Compact, equal-height brand and action controls. */
+.oma-competitor-analytics .oma-pa-top__end .oma-pa-btn,
+.oma-competitor-picker__trigger {
+  min-block-size: 32px;
+  block-size: 32px;
+  padding-block: 4px;
+  font-size: 10px;
+  line-height: 1;
+}
+.oma-competitor-picker {
+  flex-basis: 148px;
+}
+.oma-competitor-picker__trigger strong {
+  min-inline-size: 0;
+  max-inline-size: 100px;
+  font-size: 10px;
+}
+/* The header action row scrolls horizontally; a fixed menu prevents it from clipping the brand list. */
+.oma-competitor-picker__menu {
+  position: fixed;
+  inset-inline-end: 20px;
+  inset-block-start: 72px;
+  min-inline-size: 240px;
+  max-block-size: min(360px, calc(100dvh - 88px));
+}
+.oma-competitor-picker__menu button {
+  min-block-size: 38px;
+}
+@media (max-width: 700px) {
+  .oma-competitor-analytics .oma-pa-top__end .oma-pa-btn,
+  .oma-competitor-picker__trigger {
+    min-block-size: 30px;
+    block-size: 30px;
+    padding-inline: 7px;
+    font-size: 9px;
+  }
+  .oma-competitor-picker {
+    flex-basis: 126px;
+  }
+  .oma-competitor-picker__trigger strong {
+    max-inline-size: 82px;
+  }
+  .oma-competitor-picker__menu {
+    inset-inline: 12px;
+    inset-block-start: 58px;
+    min-inline-size: 0;
+  }
+}
