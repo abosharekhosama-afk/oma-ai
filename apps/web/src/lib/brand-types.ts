@@ -82,6 +82,14 @@ export type ScanDetail = {
     js_render_error_details?: string[];
     js_render_launch_detail?: string | null;
     js_render_mode?: string;
+    product_source_counts?: Record<string, number>;
+    embedded_state_products?: number;
+    json_api_products?: number;
+    json_api_endpoints_discovered?: number;
+    json_api_endpoints_tried?: number;
+    json_api_endpoints_failed?: number;
+    json_api_bundles_fetched?: number;
+    json_api_failures?: { url: string; reason: string }[];
     scan_max_pages?: number;
     pages_discovered?: number;
     products_discovered?: number;

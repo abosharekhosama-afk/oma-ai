@@ -22,7 +22,7 @@ describe('hydration-json-extract', () => {
     expect(products[0]).toMatchObject({
       name: 'Wireless Headset',
       skuPublic: 'WH-1',
-      extractionSource: 'HYDRATION_JSON',
+      extractionSource: 'EMBEDDED_STATE',
     });
   });
 });

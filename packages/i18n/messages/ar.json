@@ -4796,5 +4796,9 @@
   "brand.ai.missingConfigBody": "إعدادات خادم ناقصة: {missing}. عيّنها على خدمتي API والworker ثم أعد تشغيل التحليل.",
   "brand.coverage.jsRenderDecisions": "قرارات عرض JavaScript",
   "brand.coverage.extractorRefetch": "إعادة جلب لترقية المستخرج",
-  "brand.coverage.extractorRefetchDetail": "أُعيد جلب {count} صفحة ثابتة وعرضها بالمستخرج v{version}."
+  "brand.coverage.extractorRefetchDetail": "أُعيد جلب {count} صفحة ثابتة وعرضها بالمستخرج v{version}.",
+  "brand.discovery.sourceEmbeddedState": "بيانات مضمّنة بالصفحة",
+  "brand.discovery.sourceJsonApi": "واجهة JSON للموقع",
+  "brand.coverage.jsData": "بيانات جافاسكربت (دون متصفح)",
+  "brand.coverage.jsDataDetail": "منتجات الحالة المضمّنة: {embedded}. منتجات واجهة JSON: {apiProducts}. نقاط مكتشفة: {discovered}، جُرّبت: {tried}، فشلت: {failed}. حزم سكربت فُحصت: {bundles}."
 }

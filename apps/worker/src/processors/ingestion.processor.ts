@@ -422,6 +422,16 @@ export function startIngestionProcessor(
                 : 0,
           failed_pages: counts.failedPageSamples ?? [],
           skipped_pages: counts.skippedPageSamples ?? [],
+          product_source_counts: counts.productSourceCounts ?? {},
+          embedded_state_products:
+            (counts.productSourceCounts?.EMBEDDED_STATE ?? 0) +
+            (counts.productSourceCounts?.HYDRATION_JSON ?? 0),
+          json_api_products: counts.productSourceCounts?.JSON_API ?? 0,
+          json_api_endpoints_discovered: counts.jsonApiEndpointsDiscovered ?? 0,
+          json_api_endpoints_tried: counts.jsonApiEndpointsTried ?? 0,
+          json_api_endpoints_failed: counts.jsonApiEndpointsFailed ?? 0,
+          json_api_bundles_fetched: counts.jsonApiBundlesFetched ?? 0,
+          json_api_failures: counts.jsonApiFailures ?? [],
           catalog_rejected_store_locations: counts.catalog?.rejectedStoreLocations ?? 0,
           catalog_incomplete_products: counts.catalog?.incompleteProducts ?? 0,
           catalog_incomplete_reasons: counts.catalog?.incompleteReasons ?? {},
