@@ -69,6 +69,8 @@ type CoverageSnapshot = {
   json_api_endpoints_tried?: number;
   json_api_endpoints_failed?: number;
   json_api_bundles_fetched?: number;
+  json_api_patterns_seen?: number;
+  json_api_rejected_cross_origin?: number;
   json_api_failures?: { url: string; reason: string }[];
   coverage_report?: {
     discovered: number;
@@ -242,6 +244,14 @@ export function CoverageDisclosure({
                 .replace('{tried}', String(coverage.json_api_endpoints_tried ?? 0))
                 .replace('{failed}', String(coverage.json_api_endpoints_failed ?? 0))
                 .replace('{bundles}', String(coverage.json_api_bundles_fetched ?? 0))}
+              {coverage.json_api_patterns_seen != null
+                ? ` · ${t('brand.coverage.jsDataPatterns')
+                    .replace('{patterns}', String(coverage.json_api_patterns_seen))
+                    .replace(
+                      '{crossOrigin}',
+                      String(coverage.json_api_rejected_cross_origin ?? 0),
+                    )}`
+                : ''}
               {coverage.product_source_counts &&
               Object.keys(coverage.product_source_counts).length > 0
                 ? ` (${Object.entries(coverage.product_source_counts)

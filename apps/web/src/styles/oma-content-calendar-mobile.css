@@ -420,3 +420,17 @@ html body [data-testid='demo-content-calendar'][data-cal-span='week'] .oma-cal-c
     padding-inline: 0 !important;
   }
 }
+
+/* Dashed add buttons: hover/focus only on pointer devices; on touch they
+   appear for the tapped (selected) cell only, not every cell. */
+html body [data-testid='demo-content-calendar'] .oma-cal-cell-actions {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+html body [data-testid='demo-content-calendar'] .oma-cal-cell:hover .oma-cal-cell-actions,
+html body [data-testid='demo-content-calendar'] .oma-cal-cell:focus-within .oma-cal-cell-actions,
+html body [data-testid='demo-content-calendar'] .oma-cal-cell[data-selected='true'] .oma-cal-cell-actions {
+  opacity: 1;
+  pointer-events: auto;
+}

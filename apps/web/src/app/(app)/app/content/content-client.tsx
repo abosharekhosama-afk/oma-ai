@@ -1414,7 +1414,7 @@ function CardFloatingMenu({
       : []),
     {
       action: 'mark-as-published',
-      label: isAr ? 'تعليمليم كمنشور' : 'Mark as published',
+      label: isAr ? 'تعليم كمنشور' : 'Mark as published',
       icon: <CheckCircleOutlined />,
       disabled: String(src.status || '').startsWith('PUBLISHED') || Boolean(src.publishedAt),
     },

@@ -303,4 +303,6 @@
 
 .admin-hub__denied {
   max-width: 420px;
+  font-family: var(--font-arabic, var(--font-cairo, 'Cairo')), system-ui, sans-serif;
 }
+.admin-hub__denied h1 { font-weight: 800; line-height: 1.45; }

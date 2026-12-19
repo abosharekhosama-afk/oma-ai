@@ -26,7 +26,7 @@ import {
   contentHash,
   discoveryTierForField,
   extractPageContent,
-  discoverJsonApiEndpoints,
+  discoverJsonApiEndpointsWithStats,
   discoverScriptBundleUrls,
   fetchJsonApiProducts,
   JSON_API_MAX_BUNDLES_PER_SCAN,
@@ -401,10 +401,15 @@ export async function runExtractionForScan(input: {
   // Browserless JS-data path: same-origin JSON endpoints + script bundles
   // referenced by crawled pages, mined after the crawl when catalog is thin.
   const jsonApiEndpointSet = new Set<string>();
+  let jsonApiPatternsSeen = 0;
+  let jsonApiRejectedCrossOrigin = 0;
   const scriptBundleUrlSet = new Set<string>();
   const collectJsDataReferences = (pageUrl: string, html: string) => {
     if (jsonApiEndpointSet.size < 24) {
-      for (const endpoint of discoverJsonApiEndpoints(pageUrl, html)) {
+      const found = discoverJsonApiEndpointsWithStats(pageUrl, html);
+      jsonApiPatternsSeen += found.patternsSeen;
+      jsonApiRejectedCrossOrigin += found.rejectedCrossOrigin;
+      for (const endpoint of found.endpoints) {
         jsonApiEndpointSet.add(endpoint);
         if (jsonApiEndpointSet.size >= 24) break;
       }
@@ -1099,9 +1104,10 @@ export async function runExtractionForScan(input: {
           });
           jsonApiBundlesFetched += 1;
           if (bundle.status < 400) {
-            for (const endpoint of discoverJsonApiEndpoints(bundle.finalUrl, bundle.body)) {
-              jsonApiEndpointSet.add(endpoint);
-            }
+            const found = discoverJsonApiEndpointsWithStats(bundle.finalUrl, bundle.body);
+            jsonApiPatternsSeen += found.patternsSeen;
+            jsonApiRejectedCrossOrigin += found.rejectedCrossOrigin;
+            for (const endpoint of found.endpoints) jsonApiEndpointSet.add(endpoint);
           }
         } catch {
           // bundle mining is best-effort
@@ -1238,5 +1244,7 @@ export async function runExtractionForScan(input: {
     jsonApiEndpointsFailed,
     jsonApiBundlesFetched,
     jsonApiFailures,
+    jsonApiPatternsSeen,
+    jsonApiRejectedCrossOrigin,
   };
 }

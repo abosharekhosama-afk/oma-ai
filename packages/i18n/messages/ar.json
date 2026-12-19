@@ -4802,5 +4802,6 @@
   "brand.discovery.sourceEmbeddedState": "بيانات مضمّنة بالصفحة",
   "brand.discovery.sourceJsonApi": "واجهة JSON للموقع",
   "brand.coverage.jsData": "بيانات جافاسكربت (دون متصفح)",
-  "brand.coverage.jsDataDetail": "منتجات الحالة المضمّنة: {embedded}. منتجات واجهة JSON: {apiProducts}. نقاط مكتشفة: {discovered}، جُرّبت: {tried}، فشلت: {failed}. حزم سكربت فُحصت: {bundles}."
+  "brand.coverage.jsDataDetail": "منتجات الحالة المضمّنة: {embedded}. منتجات واجهة JSON: {apiProducts}. نقاط مكتشفة: {discovered}، جُرّبت: {tried}، فشلت: {failed}. حزم سكربت فُحصت: {bundles}.",
+  "brand.coverage.jsDataPatterns": "أنماط مفحوصة {patterns}، مرفوضة لنطاق مختلف {crossOrigin}"
 }
