@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect } from 'react';
 import { registerCatalog, type Catalog, type Locale } from '@oma/i18n';
 
 /**
@@ -22,6 +22,24 @@ export function I18nCatalog({ locale }: { locale: Locale }) {
   const payload = (globalThis as { __OMA_CATALOG__?: { locale: Locale; messages: Catalog } })
     .__OMA_CATALOG__;
   if (payload && payload.locale === locale) registerCatalog(locale, payload.messages);
+  useEffect(() => {
+    // Fallback: if the catalog script failed to load, the UI would render raw
+    // keys. Fetch it once and reload so the first real render has messages;
+    // sessionStorage guards against a reload loop if it keeps failing.
+    const current = (globalThis as { __OMA_CATALOG__?: { locale: Locale } }).__OMA_CATALOG__;
+    if (current && current.locale === locale) return;
+    const guard = `oma.i18n-catalog-reload.${locale}`;
+    try {
+      if (window.sessionStorage.getItem(guard)) return;
+      window.sessionStorage.setItem(guard, '1');
+    } catch {
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = `/oma-i18n/${locale}.js`;
+    script.onload = () => window.location.reload();
+    document.head.appendChild(script);
+  }, [locale]);
   return null;
 }
 
