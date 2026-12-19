@@ -3,24 +3,14 @@ import Script from 'next/script';
 import { Cairo } from 'next/font/google';
 import { MOBILE_OPS_ATTR, MOBILE_OPS_VALUE } from '../lib/mobile-ops-flag';
 import { cookies, headers } from 'next/headers';
-import { getCatalog, resolveDir, resolveLocale, t, type Locale } from '@oma/i18n';
+import { resolveDir, resolveLocale, t, type Locale } from '@oma/i18n';
+import { i18nCatalogUrl } from '../lib/i18n-catalog-script';
 import { publicSiteIndexable, resolvePublicSiteUrl } from '../lib/public-site';
-import { OmaAntdProvider } from '../components/ui/oma-antd-provider';
 import { I18nCatalog, LocaleProvider } from '../lib/locale-context';
 import './globals.css';
 import '../styles/oma-fonts.css';
-import '../styles/ui-polish.css';
-import '../styles/oma-mobile-cascade-final.css';
 import '../styles/oma-typography-unified.css';
-import '../styles/oma-responsive-density.css';
-import '../styles/oma-brand-responsive.css';
-import '../styles/oma-workspace-surfaces.css';
-import '../styles/oma-shimmer-mobile.css';
-import '../styles/oma-mobile-feed-surfaces.css';
-import '../styles/oma-content-calendar-mobile.css';
-import '../styles/oma-list-virtualization.css';
 import '../styles/theme-dark.css';
-import '../styles/settings-panel.css';
 
 const cairo = Cairo({
   subsets: ['arabic', 'latin'],
@@ -97,11 +87,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <a href="#main" className="oma-skip-link">
           {t(locale, 'shell.skip')}
         </a>
-        {/* Must stay before every client component: registers the browser's messages. */}
-        <I18nCatalog locale={locale} messages={getCatalog(locale)} />
-        <OmaAntdProvider locale={locale}>
-          <LocaleProvider locale={locale}>{children}</LocaleProvider>
-        </OmaAntdProvider>
+        {/* Cacheable hashed catalog script (immutable), loaded before hydration;
+            I18nCatalog registers it. Ant provider lives in the (app) layout. */}
+        <Script id="oma-i18n-catalog" strategy="beforeInteractive" src={i18nCatalogUrl(locale)} />
+        <I18nCatalog locale={locale} />
+        <LocaleProvider locale={locale}>{children}</LocaleProvider>
       </body>
     </html>
   );
