@@ -595,6 +595,32 @@ function calendarStateWhere(value: string | undefined) {
 }
 
 /** 409 SCHEDULE_BLOCKED with every blocker, so the UI can show what to fix. */
+/** Calendar date-range filter: planned OR scheduled inside [from,to), optionally plus undated (saved column). */
+export function dateRangeWhere(from?: string, to?: string, includeUndated?: boolean) {
+  if (!from && !to) return {};
+  const start = from ? parseOptionalDate(from, 'from') : null;
+  const end = to ? parseOptionalDate(to, 'to') : null;
+  if (start && end && end <= start) {
+    throw new DomainError(
+      'VALIDATION_FAILED',
+      'to must be after from',
+      400,
+      'errors.validation_failed',
+    );
+  }
+  const range = {
+    ...(start ? { gte: start } : {}),
+    ...(end ? { lt: end } : {}),
+  };
+  return {
+    OR: [
+      { plannedAt: range },
+      { scheduledAt: range },
+      ...(includeUndated ? [{ plannedAt: null, scheduledAt: null }] : []),
+    ],
+  };
+}
+
 function assertScheduleReady(readiness: ScheduleReadiness, policy: ApprovalPolicy) {
   if (readiness.ready) return;
   throw new DomainError(
@@ -660,6 +686,10 @@ export class ContentService {
       clientAudience?: boolean;
       /** planned | scheduled | unplanned (DEC-023). */
       calendarState?: string;
+      /** ISO date range for calendar month fetch: planned/scheduled in [from,to). */
+      from?: string;
+      to?: string;
+      includeUndated?: boolean;
     },
   ) {
     const brand = await getPrisma().brandWorkspace.findFirst({
@@ -678,6 +708,9 @@ export class ContentService {
       ...(query.channel ? { channel: query.channel } : {}),
       ...(query.clientAudience ? { clientVisible: true } : {}),
       ...calendarStateWhere(query.calendarState),
+      ...(query.from || query.to
+        ? { AND: [dateRangeWhere(query.from, query.to, query.includeUndated)] }
+        : {}),
       ...(query.includeArchived ? {} : { archivedAt: null }),
       ...(query.q
         ? {
@@ -690,20 +723,27 @@ export class ContentService {
       ...(query.cursor ? { id: { lt: query.cursor } } : {}),
     });
 
-    const rows = await getPrisma().contentItem.findMany({
-      where,
-      orderBy: { updatedAt: 'desc' },
-      take: limit + 1,
-      include: {
-        publishTargets: { include: { socialPage: { select: { network: true, status: true } } } },
-      },
-    });
+    const [rows, policy] = await Promise.all([
+      getPrisma().contentItem.findMany({
+        where,
+        orderBy: { updatedAt: 'desc' },
+        take: limit + 1,
+        include: {
+          publishTargets: { include: { socialPage: { select: { network: true, status: true } } } },
+        },
+      }),
+      this.policyForBrand(tenantId, brandId),
+    ]);
     const hasMore = rows.length > limit;
     const data = hasMore ? rows.slice(0, limit) : rows;
-    const policy = await this.policyForBrand(tenantId, brandId);
 
     const mapped = data.map((row) => mapContent(row, policy));
-    const enriched = await this.enrichPillarNames(tenantId, await this.enrichContentNames(mapped));
+    const [withNames, withPillars] = await Promise.all([
+      this.enrichContentNames(mapped),
+      this.enrichPillarNames(tenantId, mapped),
+    ]);
+    const pillarById = new Map(withPillars.map((r) => [r.id, r.pillar_name]));
+    const enriched = withNames.map((r) => ({ ...r, pillar_name: pillarById.get(r.id) ?? null }));
     return {
       data: enriched,
       page: { next_cursor: hasMore ? (data[data.length - 1]?.id ?? null) : null, limit },
@@ -715,7 +755,7 @@ export class ContentService {
    * chip instead of internal labels (`pillar:…`, `plan-slot:…`).
    */
   private async enrichPillarNames<
-    T extends { strategy_version_id: string | null; pillar_key: string | null },
+    T extends { id: string; strategy_version_id: string | null; pillar_key: string | null },
   >(
     tenantId: string,
     rows: T[],
@@ -746,7 +786,7 @@ export class ContentService {
   }
 
   /** Resolve assignee display names so the UI never shows raw user ULIDs. */
-  private async enrichContentNames<T extends { assignee_user_id: string | null }>(
+  private async enrichContentNames<T extends { id: string; assignee_user_id: string | null }>(
     rows: T[],
   ): Promise<Array<T & { assignee_name: string | null }>> {
     if (!rows.length) return [];

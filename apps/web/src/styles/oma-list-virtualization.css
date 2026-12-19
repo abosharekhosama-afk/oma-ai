@@ -42,3 +42,23 @@
     content-visibility: visible;
   }
 }
+
+/* Deliverables + campaigns cards (2026-12-19 speed pass) */
+.oma-plx-deliv-card {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 260px;
+}
+.oma-campaign-card {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 180px;
+}
+.oma-plx-deliv-card:focus-within,
+.oma-campaign-card:focus-within {
+  content-visibility: visible;
+}
+@media print {
+  .oma-plx-deliv-card,
+  .oma-campaign-card {
+    content-visibility: visible;
+  }
+}

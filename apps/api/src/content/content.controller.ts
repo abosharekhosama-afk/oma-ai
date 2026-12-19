@@ -61,10 +61,16 @@ export class ContentController {
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
     @Query('calendar_state') calendarState?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('include_undated') includeUndated?: string,
   ) {
     this.requireTenant(req);
     return contentService.list(req.oma!.tenantId!, brandId, {
       calendarState,
+      from,
+      to,
+      includeUndated: includeUndated === 'true' || includeUndated === '1',
       campaignId,
       status,
       track,
