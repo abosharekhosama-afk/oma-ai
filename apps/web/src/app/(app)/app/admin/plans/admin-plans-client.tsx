@@ -11,6 +11,12 @@ import {
 } from '../../../../../lib/platform-admin-api';
 import { useToast } from '../../../../../components/ui/toast';
 
+const GROUPS: Array<{ titleEn: string; titleAr: string; keys: string[] }> = [
+  { titleEn: 'Workspace', titleAr: 'مساحة العمل', keys: ['brands', 'social_accounts', 'seats', 'guests'] },
+  { titleEn: 'Content & AI', titleAr: 'المحتوى والذكاء', keys: ['scheduled_posts_per_month', 'ai_credits_per_month', 'approval_level'] },
+  { titleEn: 'Storage & listening', titleAr: 'التخزين والاستماع', keys: ['storage_bytes', 'listening_keywords', 'mentions_per_month'] },
+];
+
 const LIMIT_FIELDS: Array<{ key: string; labelEn: string; labelAr: string; hint?: string }> = [
   { key: 'brands', labelEn: 'Brands', labelAr: 'العلامات' },
   { key: 'social_accounts', labelEn: 'Social accounts', labelAr: 'حسابات اجتماعية' },
@@ -128,15 +134,18 @@ export default function AdminPlansClient() {
           ? 'تعديلات الأسعار والحدود تُخزَّن في قاعدة البيانات وتُطبَّق فوراً على مساحات العمل الجديدة والحالية.'
           : 'Price and limit edits persist to the database and apply immediately to new and existing workspaces.'}
       </p>
+      <div className="admin-plans">
       {plans.map((plan) => {
         const d = drafts[plan.code];
         if (!d) return null;
+        const dirty = JSON.stringify(d) !== JSON.stringify(emptyDraft(plan));
         return (
-          <section key={plan.code} className="admin-hub__card admin-hub__form">
-            <h2>
-              {isAr ? plan.name_ar : plan.name_en}{' '}
-              <span className="admin-hub__tag">{plan.code}</span>
-            </h2>
+          <section key={plan.code} className={`admin-hub__card admin-hub__form admin-plan admin-plan--${plan.code}`}>
+            <div className="admin-plan__head">
+              <h2 style={{ margin: 0 }}>{isAr ? plan.name_ar : plan.name_en}</h2>
+              <span className={`admin-badge admin-badge--${plan.code}`}>{plan.code}</span>
+            </div>
+            <div className="admin-plan__price"><strong>${d.priceMonthly}</strong><span className="admin-hub__muted">{isAr ? '/ شهر' : '/ month'}</span></div>
             <div className="admin-hub__row">
               <label className="admin-hub__field">
                 <span>{isAr ? 'السعر الشهري (USD)' : 'Monthly price (USD)'}</span>
@@ -155,30 +164,36 @@ export default function AdminPlansClient() {
                 />
               </label>
             </div>
-            <div className="admin-hub__limit-grid">
-              {LIMIT_FIELDS.map((f) => (
-                <label key={f.key} className="admin-hub__field">
-                  <span>{isAr ? f.labelAr : f.labelEn}</span>
-                  <input
-                    value={d.limits[f.key] ?? ''}
-                    placeholder={isAr ? 'فارغ = غير محدود' : 'empty = unlimited'}
-                    onChange={(e) => setDraftField(plan.code, f.key, e.target.value, true)}
-                  />
-                  {f.hint ? <small className="admin-hub__muted">{f.hint}</small> : null}
-                </label>
-              ))}
-            </div>
+            {GROUPS.map((g) => (
+              <div key={g.titleEn} className="admin-plan__group">
+                <h4>{isAr ? g.titleAr : g.titleEn}</h4>
+                <div className="admin-hub__limit-grid">
+                  {LIMIT_FIELDS.filter((f) => g.keys.includes(f.key)).map((f) => (
+                    <label key={f.key} className="admin-hub__field">
+                      <span>{isAr ? f.labelAr : f.labelEn}</span>
+                      <input value={d.limits[f.key] ?? ''} placeholder={isAr ? 'فارغ = غير محدود' : 'empty = unlimited'}
+                        onChange={(e) => setDraftField(plan.code, f.key, e.target.value, true)} />
+                      {f.hint ? <small className="admin-hub__muted">{f.hint}</small> : null}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <div className="admin-plan__foot">
             <Button
               htmlType="button"
               type="primary"
               disabled={busy === plan.code}
               onClick={() => void save(plan.code)}
             >
-              {busy === plan.code ? (isAr ? 'جارٍ الحفظ…' : 'Saving…') : isAr ? 'حفظ' : 'Save'}
+              {busy === plan.code ? (isAr ? 'جارٍ الحفظ…' : 'Saving…') : isAr ? 'حفظ الخطة' : 'Save plan'}
             </Button>
+            {dirty ? <span className="admin-plan__dirty">{isAr ? 'تعديلات غير محفوظة' : 'Unsaved changes'}</span> : null}
+            </div>
           </section>
         );
       })}
+      </div>
     </div>
   );
 }

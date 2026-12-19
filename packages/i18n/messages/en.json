@@ -2552,6 +2552,8 @@
   "errors.website_http_error": "This website returned an error page. Check the address, or try a category or product page URL from the same site.",
   "errors.validation": "Please check the highlighted fields.",
   "errors.validation_failed": "Please check the information and try again.",
+  "errors.support_target_not_member": "This user is not an active member of the selected workspace. Pick a member of that workspace.",
+  "errors.support_target_inactive": "This user account is not active, so a client session cannot be opened.",
   "errors.publish_no_channel": "Select at least one channel before publishing.",
   "errors.website_not_connected": "Connect the brand website first.",
   "errors.network": "You appear to be offline. Check your connection and try again.",

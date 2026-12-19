@@ -15,6 +15,8 @@ import {
   type AdminMetrics,
 } from '../../../../lib/platform-admin-api';
 import { useToast } from '../../../../components/ui/toast';
+import Link from 'next/link';
+import { ShellIcon } from '../../../../components/shell/shell-icons';
 
 function formatUsd(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
@@ -150,6 +152,39 @@ export default function AdminOverviewClient() {
     <div className="admin-hub__stack">
       <h1>{isAr ? 'لوحة الإدارة العليا' : 'Super Admin overview'}</h1>
 
+      <div className="admin-dash__kpis">
+        <Kpi label={isAr ? 'تقدير الإيراد الشهري' : 'MRR estimate'} value={metrics ? formatUsd(metrics.mrr_usd_cents_estimate) : '…'} sub={isAr ? 'من الاشتراكات النشطة' : 'From active subscriptions'} />
+        <Kpi label={isAr ? 'اشتراكات نشطة' : 'Active subscriptions'} value={metrics ? String(metrics.active_subscriptions) : '…'} />
+        <Kpi label={isAr ? 'المشتركون' : 'Subscribers'} value={metrics ? String(metrics.tenants_total) : '…'} sub={metrics ? (isAr ? `${metrics.tenants_active} نشط · ${metrics.tenants_suspended} موقوف` : `${metrics.tenants_active} active · ${metrics.tenants_suspended} suspended`) : undefined} />
+        <Kpi label="WorkDrive" value={metrics ? (metrics.workdrive.master_configured ? (isAr ? 'مُكوَّن' : 'Configured') : (isAr ? 'غير مُكوَّن' : 'Not configured')) : '…'} sub={metrics?.workdrive.latest_reconcile_at ? new Date(metrics.workdrive.latest_reconcile_at).toLocaleString(isAr ? 'ar' : 'en') : undefined} />
+      </div>
+
+      <div className="admin-dash__cols">
+        <section className="admin-hub__card">
+          <h3>{isAr ? 'توزيع المشتركين' : 'Subscriber mix'}</h3>
+          {metrics && metrics.tenants_total > 0 ? (
+            <>
+              <Bar label={isAr ? 'نشط' : 'Active'} value={metrics.tenants_active} total={metrics.tenants_total} tone="ok" />
+              <Bar label={isAr ? 'موقوف' : 'Suspended'} value={metrics.tenants_suspended} total={metrics.tenants_total} tone="bad" />
+              <Bar label={isAr ? 'اشتراكات نشطة' : 'Active subs'} value={metrics.active_subscriptions} total={metrics.tenants_total} tone="" />
+            </>
+          ) : (
+            <p className="admin-empty">{isAr ? 'لا بيانات مشتركين بعد.' : 'No subscriber data yet.'}</p>
+          )}
+        </section>
+        <section className="admin-hub__card">
+          <h3>{isAr ? 'إجراءات سريعة' : 'Quick actions'}</h3>
+          <div className="admin-dash__quick">
+            <Link href="/app/admin/tenants"><ShellIcon name="company" size={16} />{isAr ? 'المشتركون' : 'Subscribers'}</Link>
+            <Link href="/app/admin/plans"><ShellIcon name="settings" size={16} />{isAr ? 'الخطط والأسعار' : 'Plans & pricing'}</Link>
+            <Link href="/app/admin/billing"><ShellIcon name="analytics" size={16} />{isAr ? 'الفوترة' : 'Billing'}</Link>
+            <Link href="/app/admin/cases"><ShellIcon name="requests" size={16} />{isAr ? 'تذاكر الدعم' : 'Support tickets'}</Link>
+            <Link href="/app/admin/support"><ShellIcon name="filter" size={16} />{isAr ? 'التشخيص' : 'Diagnostics'}</Link>
+            <Link href="/app/admin/team"><ShellIcon name="team" size={16} />{isAr ? 'فريق الدعم' : 'Support team'}</Link>
+          </div>
+        </section>
+      </div>
+
       <section className="admin-hub__card" data-testid="admin-integrations-health">
         <h3>{isAr ? 'الذكاء الاصطناعي ومسح المواقع' : 'AI & website scan health'}</h3>
         {integrations ? (
@@ -262,34 +297,6 @@ export default function AdminOverviewClient() {
         )}
       </section>
 
-      <div className="admin-hub__grid">
-        <MetricCard
-          title={isAr ? 'تقدير MRR' : 'MRR estimate'}
-          value={metrics ? formatUsd(metrics.mrr_usd_cents_estimate) : '…'}
-        />
-        <MetricCard
-          title={isAr ? 'اشتراكات نشطة' : 'Active subscriptions'}
-          value={metrics ? String(metrics.active_subscriptions) : '…'}
-        />
-        <MetricCard
-          title={isAr ? 'مستأجرون' : 'Tenants'}
-          value={metrics ? String(metrics.tenants_total) : '…'}
-        />
-        <MetricCard
-          title={isAr ? 'WorkDrive' : 'WorkDrive'}
-          value={
-            metrics
-              ? metrics.workdrive.master_configured
-                ? isAr
-                  ? 'مُكوَّن'
-                  : 'Configured'
-                : isAr
-                  ? 'غير مُكوَّن'
-                  : 'Not configured'
-              : '…'
-          }
-        />
-      </div>
       {metrics?.workdrive.latest_reconcile_at ? (
         <section className="admin-hub__card">
           <h3>{isAr ? 'تخزين المنصة' : 'Platform storage'}</h3>
@@ -346,11 +353,23 @@ export default function AdminOverviewClient() {
   );
 }
 
-function MetricCard({ title, value }: { title: string; value: string }) {
+function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="admin-hub__card">
-      <h3>{title}</h3>
-      <p>{value}</p>
+    <div className="admin-dash__kpi">
+      <p className="admin-dash__kpi-label">{label}</p>
+      <p className="admin-dash__kpi-value">{value}</p>
+      {sub ? <p className="admin-dash__kpi-sub">{sub}</p> : null}
+    </div>
+  );
+}
+
+function Bar({ label, value, total, tone }: { label: string; value: number; total: number; tone: string }) {
+  const pct = total > 0 ? Math.round((value / total) * 100) : 0;
+  return (
+    <div className="admin-dash__bar-row">
+      <span>{label}</span>
+      <span className="admin-dash__bar-track"><span className={`admin-dash__bar-fill${tone ? ` admin-dash__bar-fill--${tone}` : ''}`} style={{ width: `${pct}%`, display: 'block' }} /></span>
+      <strong>{value} · {pct}%</strong>
     </div>
   );
 }

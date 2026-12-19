@@ -88,10 +88,9 @@ export class SupportController {
     });
     setSessionCookie(res, result.token);
     ensureCsrfCookie(req, res);
-    const origin = process.env.WEB_ORIGIN ?? 'http://127.0.0.1:3000';
     return {
       data: {
-        redirect_url: `${origin}${result.redirect_path}`,
+        redirect_url: result.redirect_path,
         tenant_id: result.tenant_id,
       },
     };

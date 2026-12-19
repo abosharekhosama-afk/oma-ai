@@ -56,7 +56,9 @@ export type ErrorCode =
   | 'BRAND_PROFILE_NOT_APPROVED'
   | 'WORKSPACE_LIMIT_REACHED'
   | 'SERVICE_UNAVAILABLE'
-  | 'EMAIL_NOT_VERIFIED';
+  | 'EMAIL_NOT_VERIFIED'
+  | 'IMPERSONATION_TARGET_NOT_MEMBER'
+  | 'IMPERSONATION_TARGET_INACTIVE';
 
 export class DomainError extends Error {
   constructor(

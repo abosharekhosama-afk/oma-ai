@@ -31,6 +31,7 @@ export default function AdminSupportClient() {
   const [storage, setStorage] = useState<Record<string, unknown> | null>(null);
   const [failures, setFailures] = useState<Array<Record<string, unknown>>>([]);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!support && !superAdmin) {
     return <p>{isAr ? 'غير مصرّح.' : 'Not authorized.'}</p>;
@@ -42,7 +43,7 @@ export default function AdminSupportClient() {
       const res = await supportLookup(q.trim());
       setLookup({ users: res.data.users, tenants: res.data.tenants });
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Lookup failed', 'danger');
+      const m = err instanceof Error ? err.message : 'Lookup failed'; setError(m); toast.push(m, 'danger');
     } finally {
       setBusy(false);
     }
@@ -50,18 +51,23 @@ export default function AdminSupportClient() {
 
   async function loadDiagnostics(tenantId: string) {
     setSelectedTenant(tenantId);
+    setSelectedUser('');
     setBusy(true);
     try {
-      const [s, st, f] = await Promise.all([
+      const [s, st, f, members] = await Promise.all([
         supportTenantSocial(tenantId),
         supportTenantStorage(tenantId),
         supportPublishingFailures(tenantId),
+        supportLookup('', 'user', tenantId),
       ]);
       setSocial(s.data);
       setStorage(st.data);
       setFailures(f.data);
+      // Only active members of this workspace can be entered as client.
+      setLookup((prev) => ({ tenants: prev?.tenants ?? [], users: members.data.users }));
+      if (members.data.users.length === 1) setSelectedUser(members.data.users[0]!.id);
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Diagnostics failed', 'danger');
+      const m = err instanceof Error ? err.message : 'Diagnostics failed'; setError(m); toast.push(m, 'danger');
     } finally {
       setBusy(false);
     }
@@ -86,7 +92,7 @@ export default function AdminSupportClient() {
       toast.push(isAr ? 'تم تفعيل جلسة العميل' : 'Client session active', 'success');
       window.location.href = assumed.data.redirect_url;
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Impersonation failed', 'danger');
+      const m = err instanceof Error ? err.message : 'Impersonation failed'; setError(m); toast.push(m, 'danger');
     } finally {
       setBusy(false);
     }
@@ -107,44 +113,47 @@ export default function AdminSupportClient() {
 
   return (
     <div className="admin-hub__stack">
-      <h1>{isAr ? 'مركز الدعم الفني' : 'Support specialist hub'}</h1>
+      <h1>{isAr ? 'التشخيص' : 'Diagnostics'}</h1>
+      <ol className="admin-diag__steps">
+        <li className="admin-diag__step" data-done={lookup ? 'true' : 'false'}>1 · {isAr ? 'ابحث عن العميل' : 'Find client'}</li>
+        <li className="admin-diag__step" data-done={selectedTenant ? 'true' : 'false'}>2 · {isAr ? 'اختر المشترك' : 'Pick subscriber'}</li>
+        <li className="admin-diag__step" data-done={selectedUser ? 'true' : 'false'}>3 · {isAr ? 'اختر المستخدم' : 'Pick user'}</li>
+        <li className="admin-diag__step" data-done={reason.trim().length >= 8 ? 'true' : 'false'}>4 · {isAr ? 'السبب والدخول' : 'Reason & enter'}</li>
+      </ol>
+      {error ? <p className="admin-diag__error" role="alert">{error}</p> : null}
 
       <section className="admin-hub__card">
         <h3>{isAr ? 'بحث العملاء' : 'Client lookup'}</h3>
-        <div className="admin-hub__row">
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={isAr ? 'بريد، اسم، معرّف' : 'Email, name, or id'}
-          />
-          <Button htmlType="button" onClick={() => void runLookup()} disabled={busy}>
-            {isAr ? 'بحث' : 'Search'}
-          </Button>
-        </div>
+        <form className="admin-search" role="search" onSubmit={(e) => { e.preventDefault(); setError(null); void runLookup(); }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={isAr ? 'بريد، اسم، معرّف…' : 'Email, name, or id…'} aria-label={isAr ? 'بحث العملاء' : 'Client lookup'} />
+          <Button htmlType="submit" disabled={busy}>{isAr ? 'بحث' : 'Search'}</Button>
+        </form>
         {lookup ? (
           <div className="admin-hub__row" style={{ alignItems: 'flex-start', marginTop: '1rem' }}>
             <div>
               <strong>{isAr ? 'مستأجرون' : 'Tenants'}</strong>
-              <ul>
+              <ul className="admin-diag__pick">
                 {lookup.tenants.map((t) => (
                   <li key={t.id}>
-                    <button type="button" onClick={() => void loadDiagnostics(t.id)}>
-                      {t.name} ({t.slug})
+                    <button type="button" data-selected={selectedTenant === t.id ? 'true' : 'false'} aria-pressed={selectedTenant === t.id} onClick={() => { setError(null); void loadDiagnostics(t.id); }}>
+                      <span>{t.name}</span><span className="admin-hub__muted">{t.slug}</span>
                     </button>
                   </li>
                 ))}
+                {lookup.tenants.length === 0 ? <li className="admin-empty">{isAr ? 'لا مشتركين مطابقين.' : 'No matching subscribers.'}</li> : null}
               </ul>
             </div>
             <div>
               <strong>{isAr ? 'مستخدمون' : 'Users'}</strong>
-              <ul>
+              <ul className="admin-diag__pick">
                 {lookup.users.map((u) => (
                   <li key={u.id}>
-                    <button type="button" onClick={() => setSelectedUser(u.id)}>
-                      {u.name} — {u.email}
+                    <button type="button" data-selected={selectedUser === u.id ? 'true' : 'false'} aria-pressed={selectedUser === u.id} onClick={() => setSelectedUser(u.id)}>
+                      <span>{u.name}</span><span className="admin-hub__muted">{u.email}</span>
                     </button>
                   </li>
                 ))}
+                {lookup.users.length === 0 ? <li className="admin-empty">{isAr ? 'لا مستخدمين مطابقين.' : 'No matching users.'}</li> : null}
               </ul>
             </div>
           </div>
@@ -202,8 +211,8 @@ export default function AdminSupportClient() {
       <section className="admin-hub__card">
         <h3>{isAr ? 'دخول كعميل' : 'Login as customer'}</h3>
         <p style={{ fontSize: '0.85rem' }}>
-          {isAr ? 'المستأجر:' : 'Tenant:'} {selectedTenant || '—'} · {isAr ? 'المستخدم:' : 'User:'}{' '}
-          {selectedUser || '—'}
+          {isAr ? 'المشترك:' : 'Subscriber:'} {lookup?.tenants.find((t) => t.id === selectedTenant)?.name ?? (selectedTenant ? '✓' : '—')} · {isAr ? 'المستخدم:' : 'User:'}{' '}
+          {lookup?.users.find((u) => u.id === selectedUser)?.name ?? (selectedUser ? '✓' : '—')}
         </p>
         <textarea
           value={reason}
@@ -211,7 +220,7 @@ export default function AdminSupportClient() {
           placeholder={isAr ? 'سبب تذكرة الدعم (8+ أحرف)' : 'Support ticket reason (8+ chars)'}
         />
         <div className="admin-hub__row" style={{ marginTop: '0.5rem' }}>
-          <Button htmlType="button" disabled={busy} onClick={() => void impersonate()}>
+          <Button htmlType="button" disabled={busy || !selectedTenant || !selectedUser || reason.trim().length < 8} onClick={() => { setError(null); void impersonate(); }}>
             {isAr ? 'افتح لوحة العميل' : 'Open client workspace'}
           </Button>
         </div>
