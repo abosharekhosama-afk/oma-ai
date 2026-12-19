@@ -159,31 +159,29 @@ export class CampaignService {
     const data = hasMore ? rows.slice(0, limit) : rows;
 
     const ids = data.map((r) => r.id);
-    const counts = ids.length
-      ? await getPrisma().contentItem.groupBy({
-          by: ['campaignId'],
-          where: {
-            tenantId,
-            campaignId: { in: ids },
-            archivedAt: null,
-          },
-          _count: { _all: true },
-        })
-      : [];
+    // Perf: counts + review hint from two groupBy aggregates in parallel,
+    // not every content row of the page campaigns.
+    const [counts, approvalGroups] = ids.length
+      ? await Promise.all([
+          getPrisma().contentItem.groupBy({
+            by: ['campaignId'],
+            where: { tenantId, campaignId: { in: ids }, archivedAt: null },
+            _count: { _all: true },
+          }),
+          getPrisma().contentItem.groupBy({
+            by: ['campaignId', 'approvalState', 'status'],
+            where: { tenantId, campaignId: { in: ids }, archivedAt: null },
+            _count: { _all: true },
+          }),
+        ])
+      : [[], []];
     const countMap = new Map(counts.map((c) => [c.campaignId, c._count._all]));
-
-    const approvalRows = ids.length
-      ? await getPrisma().contentItem.findMany({
-          where: { tenantId, campaignId: { in: ids }, archivedAt: null },
-          select: { campaignId: true, approvalState: true, status: true },
-        })
-      : [];
     const byCampaign = new Map<string, string[]>();
-    for (const a of approvalRows) {
-      if (!a.campaignId) continue;
-      const list = byCampaign.get(a.campaignId) ?? [];
-      list.push(a.approvalState, a.status);
-      byCampaign.set(a.campaignId, list);
+    for (const g of approvalGroups) {
+      if (!g.campaignId) continue;
+      const list = byCampaign.get(g.campaignId) ?? [];
+      list.push(g.approvalState, g.status);
+      byCampaign.set(g.campaignId, list);
     }
 
     return {
@@ -204,14 +202,19 @@ export class CampaignService {
     if (!row) {
       throw new DomainError('NOT_FOUND', 'Campaign not found', 404, 'errors.not_found');
     }
-    const contentCount = await getPrisma().contentItem.count({
-      where: { tenantId, campaignId, archivedAt: null },
-    });
-    const approvalRows = await getPrisma().contentItem.findMany({
-      where: { tenantId, campaignId, archivedAt: null },
-      select: { approvalState: true, status: true },
-    });
-    const hint = deriveCampaignReviewHint(approvalRows.flatMap((a) => [a.approvalState, a.status]));
+    const [contentCount, approvalGroups] = await Promise.all([
+      getPrisma().contentItem.count({
+        where: { tenantId, campaignId, archivedAt: null },
+      }),
+      getPrisma().contentItem.groupBy({
+        by: ['approvalState', 'status'],
+        where: { tenantId, campaignId, archivedAt: null },
+        _count: { _all: true },
+      }),
+    ]);
+    const hint = deriveCampaignReviewHint(
+      approvalGroups.flatMap((g) => [g.approvalState, g.status]),
+    );
     return {
       data: mapCampaign(row, { content_count: contentCount, review_hint: hint }),
     };

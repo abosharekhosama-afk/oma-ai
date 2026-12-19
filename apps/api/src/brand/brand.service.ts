@@ -79,37 +79,57 @@ export class BrandService {
     const hasMore = rows.length > limit;
     const data = hasMore ? rows.slice(0, limit) : rows;
     const brandIds = data.map((b) => b.id);
-    const sources = await getPrisma().websiteSource.findMany({
-      where: { brandId: { in: brandIds }, replacedAt: null },
-    });
-    const sourceByBrand = new Map(sources.map((s) => [s.brandId, s]));
-    const prefs = brandIds.length
-      ? await getPrisma().contentPreferences.findMany({
-          where: { tenantId, brandId: { in: brandIds } },
-          select: { brandId: true, defaultTimezone: true },
-        })
-      : [];
-    const tzByBrand = new Map(prefs.map((p) => [p.brandId, p.defaultTimezone]));
-    const latestScans = brandIds.length
-      ? await getPrisma().scanAttempt.findMany({
-          where: { tenantId, brandId: { in: brandIds } },
-          orderBy: { createdAt: 'desc' },
-        })
-      : [];
-    const scanByBrand = new Map<string, (typeof latestScans)[number]>();
-    for (const scan of latestScans) {
-      if (!scanByBrand.has(scan.brandId)) scanByBrand.set(scan.brandId, scan);
-    }
-    const latestProfiles = brandIds.length
-      ? await getPrisma().profileVersion.findMany({
-          where: { tenantId, brandId: { in: brandIds } },
-          orderBy: { createdAt: 'desc' },
-        })
-      : [];
-    const profileByBrand = new Map<string, (typeof latestProfiles)[number]>();
-    for (const profile of latestProfiles) {
-      if (!profileByBrand.has(profile.brandId)) profileByBrand.set(profile.brandId, profile);
-    }
+    // Perf: one parallel round; latest-per-brand via distinct+select instead
+    // of loading every scan/profile row (incl. coverage/sections JSON).
+    const [sources, prefs, latestScans, latestProfiles] = await Promise.all([
+      getPrisma().websiteSource.findMany({
+        where: { brandId: { in: brandIds }, replacedAt: null },
+        select: { brandId: true, normalizedUrl: true },
+      }),
+      brandIds.length
+        ? getPrisma().contentPreferences.findMany({
+            where: { tenantId, brandId: { in: brandIds } },
+            select: { brandId: true, defaultTimezone: true },
+          })
+        : Promise.resolve([]),
+      brandIds.length
+        ? getPrisma().scanAttempt.findMany({
+            where: { tenantId, brandId: { in: brandIds } },
+            orderBy: [{ brandId: 'asc' }, { createdAt: 'desc' }],
+            distinct: ['brandId'],
+            select: { id: true, brandId: true, status: true },
+          })
+        : Promise.resolve([]),
+      brandIds.length
+        ? getPrisma().profileVersion.findMany({
+            where: { tenantId, brandId: { in: brandIds } },
+            orderBy: [{ brandId: 'asc' }, { createdAt: 'desc' }],
+            distinct: ['brandId'],
+            select: { id: true, brandId: true, status: true },
+          })
+        : Promise.resolve([]),
+    ]);
+    const sourceByBrand = new Map<string, { brandId: string; normalizedUrl: string }>(
+      sources.map((s: { brandId: string; normalizedUrl: string }) => [s.brandId, s]),
+    );
+    const tzByBrand = new Map(
+      prefs.map((p: { brandId: string; defaultTimezone: string | null }) => [
+        p.brandId,
+        p.defaultTimezone,
+      ]),
+    );
+    const scanByBrand = new Map<string, { brandId: string; id: string; status: string }>(
+      latestScans.map((scan: { brandId: string; id: string; status: string }) => [
+        scan.brandId,
+        scan,
+      ]),
+    );
+    const profileByBrand = new Map<string, { brandId: string; id: string; status: string }>(
+      latestProfiles.map((profile: { brandId: string; id: string; status: string }) => [
+        profile.brandId,
+        profile,
+      ]),
+    );
     return {
       data: data.map((b) => {
         const scan = scanByBrand.get(b.id);

@@ -35,7 +35,7 @@ import {
 
 const TERMINAL = new Set(['SUCCEEDED', 'PARTIAL', 'FAILED', 'CANCELLED']);
 const PHASES = ['QUEUED', 'CRAWLING', 'EXTRACTING', 'ANALYZING'] as const;
-const POLL_MS = 2000;
+const POLL_MS = 4000; // perf: halved poll load, progress stays live
 
 function phaseIndex(status: string): number {
   if (status === 'SUCCEEDED' || status === 'PARTIAL') return PHASES.length;

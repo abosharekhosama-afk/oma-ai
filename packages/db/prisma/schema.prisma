@@ -376,6 +376,7 @@ model Membership {
   @@index([tenantId, status])
   @@index([tenantId, membershipKind])
   @@index([userId])
+  @@index([tenantId, status, createdAt])
 }
 
 model Invitation {
@@ -504,6 +505,7 @@ model Notification {
 
   @@unique([tenantId, dedupeKey])
   @@index([recipientUserId, createdAt])
+  @@index([tenantId, recipientUserId, readAt, createdAt])
 }
 
 model RecoveryToken {
@@ -949,6 +951,7 @@ model DiscoveredPage {
 
   @@unique([scanAttemptId, canonicalHash])
   @@index([tenantId, scanAttemptId])
+  @@index([tenantId, scanAttemptId, discoveredAt, id])
 }
 
 model DiscoveredProductService {
@@ -989,6 +992,7 @@ model DiscoveredProductService {
   @@unique([scanAttemptId, dedupeKey])
   @@index([tenantId, scanAttemptId])
   @@index([tenantId, brandId, dedupeKey])
+  @@index([tenantId, scanAttemptId, name, id])
 }
 
 /// Stable product identity across scans: one row per (brand, dedupeKey). Each scan writes a new
@@ -1112,6 +1116,7 @@ model EvidenceExcerpt {
   insightClaims    InsightClaim[]
 
   @@index([tenantId, scanAttemptId])
+  @@index([tenantId, scanAttemptId, fetchedAt, id])
 }
 
 /// Profile sections stored as JSON document on ProfileVersion.sectionsJson (overview, catalog, etc.)
@@ -1141,6 +1146,7 @@ model ProfileVersion {
   approvalRecord             ApprovalRecord?
 
   @@index([tenantId, brandId, createdAt])
+  @@index([tenantId, scanAttemptId, createdAt])
 }
 
 model InsightClaim {
@@ -1624,6 +1630,7 @@ model StrategySeoKeyword {
   version           StrategyVersion      @relation(fields: [strategyVersionId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, strategyVersionId])
+  @@index([strategyVersionId, sortOrder])
 }
 
 model StrategyContentGap {
@@ -1645,6 +1652,7 @@ model StrategyContentGap {
   version           StrategyVersion        @relation(fields: [strategyVersionId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, strategyVersionId])
+  @@index([strategyVersionId, sortOrder])
 }
 
 model StrategyPaidAllocation {
@@ -1814,6 +1822,7 @@ model StrategyExperiment {
   version           StrategyVersion            @relation(fields: [strategyVersionId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, strategyVersionId])
+  @@index([strategyVersionId, sortOrder])
 }
 
 // ─── Campaign & Content (operations domain) ───────────────────────────
@@ -1899,6 +1908,7 @@ model Campaign {
   @@index([tenantId, brandId])
   @@index([brandId, status])
   @@index([tenantId, status])
+  @@index([tenantId, brandId, updatedAt])
 }
 
 model ContentItem {
@@ -2004,6 +2014,8 @@ model ContentItem {
   @@index([tenantId, strategyVersionId, pillarKey])
   @@index([tenantId, brandId, brandProductId])
   @@index([tenantId, brandId, discoveredProductId])
+  @@index([tenantId, brandId, updatedAt])
+  @@index([tenantId, approvalState, updatedAt])
 }
 
 /// An A/B caption test: two posts with different hooks, published separately (one week apart on
@@ -2294,6 +2306,8 @@ model WorkRequest {
   @@index([brandId, status])
   @@index([contentId])
   @@index([strategyVersionId])
+  @@index([tenantId, brandId, updatedAt])
+  @@index([tenantId, status, updatedAt])
 }
 
 enum WorkTaskStatus {
@@ -2360,6 +2374,9 @@ model WorkTask {
   @@index([brandId, status])
   @@index([requestId])
   @@index([briefId])
+  @@index([tenantId, brandId, updatedAt])
+  @@index([tenantId, assigneeUserId, status, dueAt])
+  @@index([tenantId, status, dueAt])
 }
 
 enum BriefStatus {
@@ -2505,6 +2522,8 @@ model WorkDeliverable {
   @@index([brandId, status])
   @@index([requestId])
   @@index([taskId])
+  @@index([tenantId, brandId, updatedAt])
+  @@index([tenantId, reviewStatus, updatedAt])
 }
 
 /// Production parity with demo multi-version review.
@@ -3116,6 +3135,7 @@ model MediaAsset {
   @@index([status, lastCheckedAt])
   @@index([tenantId, storageProvider, createdAt])
   @@index([tenantId, status])
+  @@index([tenantId, createdAt, id])
 }
 
 /// Catalog plan (seeded from packages/domain billing plans).

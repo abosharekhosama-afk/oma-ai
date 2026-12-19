@@ -36,7 +36,7 @@ import { BrandHubCard } from '../../../../../components/brand/brand-hub-card';
 import { hasBrandContent, hasPlanRequestsCommitted } from '../../../../../lib/brand-pipeline-hints';
 
 const SCAN_TERMINAL = new Set(['SUCCEEDED', 'PARTIAL', 'FAILED', 'CANCELLED']);
-const SCAN_POLL_MS = 2000;
+const SCAN_POLL_MS = 4000; // perf: halved poll load, progress stays live
 
 export default function BrandDetailPage() {
   const t = useT();

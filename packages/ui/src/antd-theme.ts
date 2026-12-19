@@ -65,4 +65,4 @@ export const omaAntdTheme = {
 } as const;
 
 export const omaArabicFontFamily =
-  "var(--font-tajawal), 'Tajawal', 'Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+  "var(--font-cairo, 'Cairo'), 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif";
