@@ -96,8 +96,9 @@ export default function AdminTeamClient() {
           : 'Create or promote users with SUPPORT_SPECIALIST to access the support hub without Super Admin powers.'}
       </p>
 
-      <section className="admin-hub__card admin-hub__form">
+      <section className="admin-hub__card admin-hub__form admin-team__add">
         <h2>{isAr ? 'إضافة أخصائي دعم' : 'Add support specialist'}</h2>
+        <div className="admin-team__grid">
         <label className="admin-hub__field">
           <span>{isAr ? 'البريد الإلكتروني' : 'Email'}</span>
           <input
@@ -124,13 +125,17 @@ export default function AdminTeamClient() {
             autoComplete="new-password"
           />
         </label>
+        </div>
+        <div className="admin-hub__row">
         <Button
           htmlType="button"
+          type="primary"
           disabled={busy || !email.trim()}
           onClick={() => void createSupportUser()}
         >
           {isAr ? 'إنشاء / ترقية' : 'Create / promote'}
         </Button>
+        </div>
         {tempPassword ? (
           <p className="admin-hub__notice" role="status">
             {isAr ? 'كلمة مرور مؤقتة (انسخها الآن): ' : 'Temporary password (copy now): '}
@@ -139,7 +144,7 @@ export default function AdminTeamClient() {
         ) : null}
       </section>
 
-      <table className="admin-hub__table">
+      <div className="admin-table-wrap"><table className="admin-hub__table">
         <thead>
           <tr>
             <th>{isAr ? 'المستخدم' : 'User'}</th>
@@ -151,12 +156,12 @@ export default function AdminTeamClient() {
         <tbody>
           {rows.map((u) => (
             <tr key={u.id}>
-              <td>
-                <div>{u.name}</div>
-                <div style={{ fontSize: '0.75rem', opacity: 0.7 }}>{u.email}</div>
-              </td>
-              <td>{u.system_role}</td>
-              <td>{u.status}</td>
+              <td><div className="admin-avatar-cell">
+                <span className="admin-hub__avatar admin-hub__avatar--initials" aria-hidden="true">{(u.name || u.email).trim().charAt(0).toUpperCase()}</span>
+                <span><div>{u.name}</div><div style={{ fontSize: '0.75rem', opacity: 0.7 }}>{u.email}</div></span>
+              </div></td>
+              <td><span className={`admin-badge ${u.system_role === 'SUPPORT_SPECIALIST' ? 'admin-badge--pro' : 'admin-badge--starter'}`}>{u.system_role}</span></td>
+              <td><span className={`admin-badge ${u.status === 'ACTIVE' ? 'admin-badge--active' : 'admin-badge--suspended'}`}>{u.status}</span></td>
               <td>
                 {u.system_role === 'SUPPORT_SPECIALIST' ? (
                   <Button htmlType="button" onClick={() => void revoke(u.id)}>
@@ -167,7 +172,7 @@ export default function AdminTeamClient() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }

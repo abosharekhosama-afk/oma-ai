@@ -169,6 +169,8 @@ import {
 import {
   loadContentWorkspace,
   loadContentWorkspaceRest,
+  listContentMonth,
+  prefetchContentMonth,
   resetContentWorkspaceLoadCoalescing,
   getContentPreferences,
   createContentProduction,
@@ -1290,6 +1292,8 @@ function CardFloatingMenu({
   canEdit = true,
   onAction,
   onClose,
+  onHoverKeep,
+  onHoverLeave,
 }: {
   open: boolean;
   pos: { top: number; left: number } | null;
@@ -1311,6 +1315,8 @@ function CardFloatingMenu({
   campaigns?: Array<{ id: string; name: string }>;
   onAction: (action: CardMenuAction, id: string, arg?: string) => void;
   onClose: () => void;
+  onHoverKeep?: () => void;
+  onHoverLeave?: () => void;
 }) {
   const t = useT();
   const isAr = String(_locale || '')
@@ -1473,6 +1479,12 @@ function CardFloatingMenu({
       }}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
+      onMouseEnter={() => onHoverKeep?.()}
+      onMouseLeave={() => onHoverLeave?.()}
+      onFocus={() => onHoverKeep?.()}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onHoverLeave?.();
+      }}
     >
       {campaignStep ? (
         <>
@@ -1666,18 +1678,15 @@ export default function ContentPage() {
   const [cardMenuId, setCardMenuId] = useState<string | null>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
+  const menuCloseTimerRef = useRef<number | null>(null);
   const [extCalOpen, setExtCalOpen] = useState(false);
   const [holidayIds, setHolidayIds] = useState<HolidayCalendarId[]>(() =>
     defaultHolidayCalendarsForTimezone('Asia/Jerusalem'),
   );
   const [holidayFollowTz, setHolidayFollowTz] = useState(true);
   const [workspaceTz, setWorkspaceTz] = useState('Asia/Jerusalem');
-  const [savedOpen, setSavedOpen] = useState(true);
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth <= 1024) {
-      setSavedOpen(false);
-    }
-  }, []);
+  // Saved column closed by default; user opens it manually (Osama 2026-12-19).
+  const [savedOpen, setSavedOpen] = useState(false);
   const [policy, setPolicy] = useState<ApprovalPolicy>('OPTIONAL');
 
   const policyFor = useCallback((item?: object | null) => approvalPolicyOf(item, policy), [policy]);
@@ -1925,6 +1934,42 @@ export default function ContentPage() {
       setLoading(false);
     }
   }, [isAr, locale]);
+
+  /* Calendar month fetch: narrow range per visible month, cached; adjacent prefetched idle. */
+  const brandIdsKey = brands.map((b) => b.id).join(',');
+  useEffect(() => {
+    if (!brandIdsKey || view !== 'calendar') return;
+    const ids = brandIdsKey.split(',');
+    let cancelled = false;
+    void listContentMonth(ids, cursor.year, cursor.monthIndex)
+      .then((items) => {
+        if (cancelled || !items.length) return;
+        setRows((prev) => {
+          const byId = new Map(prev.map((r) => [r.id, r]));
+          let changed = false;
+          for (const item of items) {
+            const row = toContentRow(item);
+            if (!byId.has(row.id)) changed = true;
+            byId.set(row.id, row);
+          }
+          return changed ? [...byId.values()] : prev;
+        });
+      })
+      .catch(() => undefined);
+    const prevMonth =
+      cursor.monthIndex === 0
+        ? { y: cursor.year - 1, m: 11 }
+        : { y: cursor.year, m: cursor.monthIndex - 1 };
+    const nextMonth =
+      cursor.monthIndex === 11
+        ? { y: cursor.year + 1, m: 0 }
+        : { y: cursor.year, m: cursor.monthIndex + 1 };
+    prefetchContentMonth(ids, nextMonth.y, nextMonth.m);
+    prefetchContentMonth(ids, prevMonth.y, prevMonth.m);
+    return () => {
+      cancelled = true;
+    };
+  }, [brandIdsKey, cursor.year, cursor.monthIndex, view]);
 
   useEffect(() => {
     if (!cardMenuId && !viewMenuOpen && !extCalOpen) return;
@@ -3598,6 +3643,10 @@ export default function ContentPage() {
 
   /* ── Card hover with delay (calendar). Click on the actions button opens immediately. ── */
   function scheduleCardMenu(itemId: string, target: HTMLElement) {
+    if (menuCloseTimerRef.current) {
+      window.clearTimeout(menuCloseTimerRef.current);
+      menuCloseTimerRef.current = null;
+    }
     if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current);
     hoverTimerRef.current = window.setTimeout(() => {
       if (!target.matches(':hover')) return;
@@ -3609,6 +3658,22 @@ export default function ContentPage() {
     if (hoverTimerRef.current) {
       window.clearTimeout(hoverTimerRef.current);
       hoverTimerRef.current = null;
+    }
+    // Hide the open menu when the cursor leaves the card, with a short grace
+    // period so the cursor can travel onto the floating menu itself.
+    if (menuCloseTimerRef.current) window.clearTimeout(menuCloseTimerRef.current);
+    menuCloseTimerRef.current = window.setTimeout(() => {
+      setCardMenuId((current) => {
+        if (current) setMenuPos(null);
+        return null;
+      });
+    }, 180);
+  }
+
+  function keepCardMenu() {
+    if (menuCloseTimerRef.current) {
+      window.clearTimeout(menuCloseTimerRef.current);
+      menuCloseTimerRef.current = null;
     }
   }
 
@@ -4857,6 +4922,13 @@ export default function ContentPage() {
                                         scheduleCardMenu(item.id, e.currentTarget)
                                       }
                                       onMouseLeave={() => cancelCardMenu()}
+                                      onFocus={(e) => scheduleCardMenu(item.id, e.currentTarget)}
+                                      onBlur={(e) => {
+                                        if (
+                                          !e.currentTarget.contains(e.relatedTarget as Node | null)
+                                        )
+                                          cancelCardMenu();
+                                      }}
                                     >
                                       {approvalMode ? (
                                         <label
@@ -7707,6 +7779,8 @@ export default function ContentPage() {
           setCardMenuId(null);
           setMenuPos(null);
         }}
+        onHoverKeep={keepCardMenu}
+        onHoverLeave={cancelCardMenu}
       />
 
       <PlanableComposeCard

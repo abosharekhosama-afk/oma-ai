@@ -102,13 +102,44 @@
   background: #253041;
   border-color: #253041;
 }
+.plx-btn:not(:disabled):hover {
+  filter: brightness(0.97);
+  box-shadow: 0 2px 10px rgb(15 23 42 / 0.12);
+}
+.plx-btn--dark:not(:disabled):hover {
+  filter: none;
+  box-shadow: 0 4px 14px rgb(15 23 42 / 0.28);
+}
+.plx-btn:focus-visible {
+  outline: 2px solid var(--oma-accent, #056dff);
+  outline-offset: 2px;
+}
 .plx-btn:disabled {
-  opacity: 0.65;
+  opacity: 1;
   cursor: not-allowed;
+  background: var(--oma-home-day-bg);
+  border-color: var(--oma-workspace-border-strong);
+  color: var(--oma-ink-faint);
+  box-shadow: none;
+}
+.plx-btn--dark:disabled {
+  background: #8b96a8;
+  border-color: #8b96a8;
+  color: #fff;
 }
 .plx-btn:disabled:hover {
   filter: none;
-  background: #2e3a4e;
+  box-shadow: none;
+}
+html[data-theme='dark'] .plx-btn:disabled {
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.18);
+  color: rgb(255 255 255 / 0.45);
+}
+html[data-theme='dark'] .plx-btn--dark:disabled {
+  background: rgb(255 255 255 / 0.22);
+  border-color: transparent;
+  color: rgb(255 255 255 / 0.75);
 }
 
 .plx-auth-social-row {

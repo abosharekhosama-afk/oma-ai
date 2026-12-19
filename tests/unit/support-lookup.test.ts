@@ -11,3 +11,16 @@ describe('SupportService.lookup validation', () => {
     await expect(svc.lookup({ q: 'a' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 });
+
+describe('SupportService.lookup tenant-scoped members', () => {
+  it('allows empty query when listing a tenant members (validation passes to DB layer)', async () => {
+    const svc = new SupportService(
+      { write: async () => ({}) } as never,
+      { createSessionForUser: async () => ({}) } as never,
+    );
+    // No DB in unit env: must fail past validation, not with VALIDATION_FAILED.
+    await expect(svc.lookup({ q: '', type: 'user', tenant_id: 't1' })).rejects.not.toMatchObject({
+      code: 'VALIDATION_FAILED',
+    });
+  });
+});

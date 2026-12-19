@@ -285,13 +285,25 @@ export function contentMediaUrls(row: {
 
 export async function listContentForBrand(
   brandId: string,
-  query?: { campaignId?: string; status?: string; track?: string; q?: string },
+  query?: {
+    campaignId?: string;
+    status?: string;
+    track?: string;
+    q?: string;
+    /** Calendar month range [from,to) ISO; includeUndated keeps saved column. */
+    from?: string;
+    to?: string;
+    includeUndated?: boolean;
+  },
 ): Promise<ApiContent[]> {
   const params = new URLSearchParams();
   if (query?.campaignId) params.set('campaignId', query.campaignId);
   if (query?.status) params.set('status', query.status);
   if (query?.track) params.set('track', query.track);
   if (query?.q) params.set('q', query.q);
+  if (query?.from) params.set('from', query.from);
+  if (query?.to) params.set('to', query.to);
+  if (query?.includeUndated) params.set('include_undated', 'true');
   params.set('limit', '200');
   const qs = params.toString();
   const res = await api<{ data: ApiContent[] }>(
@@ -307,6 +319,41 @@ export async function listAllContent(brandIds: string[]): Promise<ApiContent[]> 
     listContentForBrand(id).catch(() => [] as ApiContent[]),
   );
   return batches.flat();
+}
+
+/* ── Calendar month cache: visited months reopen instantly; adjacent prefetched idle ── */
+const monthRangeCache = new Map<string, Promise<ApiContent[]>>();
+export function calendarMonthRange(year: number, monthIndex: number): { from: string; to: string } {
+  // Pad a week each side so spill-over grid days are covered.
+  const from = new Date(Date.UTC(year, monthIndex, 1 - 7)).toISOString();
+  const to = new Date(Date.UTC(year, monthIndex + 1, 1 + 7)).toISOString();
+  return { from, to };
+}
+export function listContentMonth(
+  brandIds: string[],
+  year: number,
+  monthIndex: number,
+): Promise<ApiContent[]> {
+  const { from, to } = calendarMonthRange(year, monthIndex);
+  const key = `${brandIds.slice().sort().join(',')}|${from}|${to}`;
+  const hit = monthRangeCache.get(key);
+  if (hit) return hit;
+  const run = mapLimit(brandIds, BRAND_FETCH_CONCURRENCY, (id) =>
+    listContentForBrand(id, { from, to, includeUndated: true }).catch(() => [] as ApiContent[]),
+  ).then((batches) => batches.flat());
+  monthRangeCache.set(key, run);
+  // Keep cache small: current ± neighbours are what matter.
+  if (monthRangeCache.size > 12) {
+    const oldest = monthRangeCache.keys().next().value;
+    if (oldest && oldest !== key) monthRangeCache.delete(oldest);
+  }
+  void run.catch(() => monthRangeCache.delete(key));
+  return run;
+}
+export function prefetchContentMonth(brandIds: string[], year: number, monthIndex: number) {
+  const run = () => void listContentMonth(brandIds, year, monthIndex).catch(() => undefined);
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 3000 });
+  else if (typeof window !== 'undefined') window.setTimeout(run, 400);
 }
 
 export async function getContentProduction(contentId: string): Promise<{

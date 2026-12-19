@@ -10,6 +10,7 @@ import {
   adminTenantDetail,
 } from '../../../../../lib/platform-admin-api';
 import { useToast } from '../../../../../components/ui/toast';
+import { ShellIcon } from '../../../../../components/shell/shell-icons';
 
 type TenantRow = {
   id: string;
@@ -37,6 +38,7 @@ export default function AdminTenantsClient() {
   const [limitSocial, setLimitSocial] = useState('');
   const [limitAi, setLimitAi] = useState('');
   const [limitPosts, setLimitPosts] = useState('');
+  const [menuId, setMenuId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!superAdmin) return;
@@ -126,17 +128,17 @@ export default function AdminTenantsClient() {
   return (
     <div className="admin-hub__stack">
       <h1>{isAr ? 'إدارة المستأجرين' : 'Tenant management'}</h1>
-      <div className="admin-hub__row">
+      <form className="admin-search" role="search" onSubmit={(e) => { e.preventDefault(); setCursor(null); setRows([]); void load(); }}>
+        <span className="admin-search__icon"><ShellIcon name="search" size={16} /></span>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={isAr ? 'بحث بالاسم أو المعرّف' : 'Search name, slug, or id'}
+          placeholder={isAr ? 'بحث بالاسم أو المعرّف…' : 'Search name, slug, or id…'}
           aria-label={isAr ? 'بحث' : 'Search'}
         />
-        <Button htmlType="button" onClick={() => void load()} disabled={busy}>
-          {isAr ? 'بحث' : 'Search'}
-        </Button>
-      </div>
+        <Button htmlType="submit" disabled={busy}>{isAr ? 'بحث' : 'Search'}</Button>
+      </form>
+      <div className="admin-table-wrap">
       <table className="admin-hub__table">
         <thead>
           <tr>
@@ -144,7 +146,7 @@ export default function AdminTenantsClient() {
             <th>{isAr ? 'الحالة' : 'Status'}</th>
             <th>{isAr ? 'الخطة' : 'Plan'}</th>
             <th>{isAr ? 'التخزين' : 'Storage'}</th>
-            <th />
+            <th>{isAr ? 'إجراءات' : 'Actions'}</th>
           </tr>
         </thead>
         <tbody>
@@ -154,25 +156,35 @@ export default function AdminTenantsClient() {
                 <div>{t.name}</div>
                 <div style={{ fontSize: '0.75rem', opacity: 0.7 }}>{t.slug}</div>
               </td>
-              <td>{t.status}</td>
+              <td><span className={`admin-badge admin-badge--${t.status === 'ACTIVE' ? 'active' : 'suspended'}`}>{t.status}</span></td>
               <td>
-                {t.plan_code ?? '—'} / {t.subscription_status ?? '—'}
+                <span className={`admin-badge admin-badge--${t.plan_code ?? 'none'}`}>{t.plan_code ?? (isAr ? 'بلا خطة' : 'No plan')}</span>
+                <div style={{ fontSize: '0.75rem', opacity: 0.7, marginTop: 4 }}>{t.subscription_status ?? '—'}</div>
               </td>
               <td>{t.storage_mode}</td>
-              <td className="admin-hub__actions">
-                <Button htmlType="button" onClick={() => void openEdit(t.id)}>
-                  {isAr ? 'خطة وحدود' : 'Plan & limits'}
-                </Button>
-                {t.status === 'ACTIVE' ? (
-                  <Button htmlType="button" onClick={() => void suspend(t.id)}>
-                    {isAr ? 'إيقاف' : 'Suspend'}
-                  </Button>
+              <td className="admin-actions">
+                <button type="button" className="admin-actions__btn" aria-haspopup="menu" aria-expanded={menuId === t.id}
+                  aria-label={isAr ? 'إجراءات' : 'Actions'} title={isAr ? 'إجراءات' : 'Actions'}
+                  onClick={() => setMenuId(menuId === t.id ? null : t.id)}>⋯</button>
+                {menuId === t.id ? (
+                  <div className="admin-actions__card" role="menu">
+                    <button type="button" role="menuitem" className="admin-actions__item" onClick={() => { setMenuId(null); void openEdit(t.id); }}>
+                      <ShellIcon name="settings" size={16} />{isAr ? 'خطة وحدود' : 'Plan & limits'}
+                    </button>
+                    {t.status === 'ACTIVE' ? (
+                      <button type="button" role="menuitem" className="admin-actions__item admin-actions__item--danger" onClick={() => { setMenuId(null); void suspend(t.id); }}>
+                        <ShellIcon name="filter" size={16} />{isAr ? 'إيقاف المشترك' : 'Suspend subscriber'}
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      {rows.length === 0 && !busy ? <p className="admin-empty">{isAr ? 'لا مشتركون مطابقون.' : 'No matching subscribers.'}</p> : null}
+      </div>
       {nextCursor ? (
         <Button htmlType="button" disabled={busy} onClick={() => setCursor(nextCursor)}>
           {isAr ? 'المزيد' : 'Load more'}

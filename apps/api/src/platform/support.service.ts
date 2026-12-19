@@ -18,7 +18,9 @@ export class SupportService {
 
   async lookup(input: { q: string; type?: string; tenant_id?: string }) {
     const q = input.q?.trim() ?? '';
-    if (q.length < LOOKUP_MIN) {
+    const tenantScopedMembers =
+      Boolean(input.tenant_id?.trim()) && (input.type ?? '').toLowerCase() === 'user';
+    if (q.length < LOOKUP_MIN && !tenantScopedMembers) {
       throw new DomainError(
         'VALIDATION_FAILED',
         `Query must be at least ${LOOKUP_MIN} characters`,
@@ -34,11 +36,18 @@ export class SupportService {
       type === 'all' || type === 'user'
         ? await prisma.user.findMany({
             where: {
-              OR: [
-                { email: { contains: q, mode: 'insensitive' } },
-                { name: { contains: q, mode: 'insensitive' } },
-                { id: q },
-              ],
+              ...(tenantId
+                ? { memberships: { some: { tenantId, status: 'ACTIVE' as const } } }
+                : {}),
+              ...(q
+                ? {
+                    OR: [
+                      { email: { contains: q, mode: 'insensitive' as const } },
+                      { name: { contains: q, mode: 'insensitive' as const } },
+                      { id: q },
+                    ],
+                  }
+                : {}),
             },
             select: {
               id: true,
@@ -46,6 +55,10 @@ export class SupportService {
               name: true,
               status: true,
               systemRole: true,
+              memberships: {
+                where: { status: 'ACTIVE' },
+                select: { tenantId: true, status: true },
+              },
             },
             take: LOOKUP_TAKE,
             orderBy: { createdAt: 'desc' },
@@ -100,6 +113,7 @@ export class SupportService {
           name: u.name,
           status: u.status,
           system_role: u.systemRole,
+          memberships: u.memberships.map((m) => ({ tenant_id: m.tenantId, status: m.status })),
         })),
         tenants: tenants.map((t) => ({
           id: t.id,
@@ -306,6 +320,21 @@ export class SupportService {
       );
     }
     const prisma = getPrisma();
+    const [targetUser, targetTenant] = await Promise.all([
+      prisma.user.findUnique({ where: { id: input.target_user_id }, select: { status: true } }),
+      prisma.tenant.findUnique({ where: { id: input.tenant_id }, select: { id: true } }),
+    ]);
+    if (!targetTenant) {
+      throw new DomainError('NOT_FOUND', 'Tenant not found', 404, 'errors.not_found');
+    }
+    if (!targetUser || targetUser.status !== 'ACTIVE') {
+      throw new DomainError(
+        'IMPERSONATION_TARGET_INACTIVE',
+        'Target user account is not active',
+        400,
+        'errors.support_target_inactive',
+      );
+    }
     const membership = await prisma.membership.findFirst({
       where: {
         tenantId: input.tenant_id,
@@ -316,10 +345,10 @@ export class SupportService {
     });
     if (!membership) {
       throw new DomainError(
-        'VALIDATION_FAILED',
+        'IMPERSONATION_TARGET_NOT_MEMBER',
         'Target user is not an active member of this workspace',
         400,
-        'errors.validation_failed',
+        'errors.support_target_not_member',
       );
     }
 

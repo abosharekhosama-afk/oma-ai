@@ -12,6 +12,7 @@ export function supportLookup(q: string, type?: string, tenantId?: string) {
         name: string;
         status: string;
         system_role: string;
+        memberships?: Array<{ tenant_id: string; status: string }>;
       }>;
       tenants: Array<{
         id: string;
