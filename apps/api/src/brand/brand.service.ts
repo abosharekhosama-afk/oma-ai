@@ -236,27 +236,37 @@ export class BrandService {
       where: tenantWhere(tenantId, { id: brandId, deletedAt: null }),
     });
     if (!brand) throw new DomainError('NOT_FOUND', 'Not found', 404, 'errors.not_found');
-    const source = brand.primaryWebsiteSourceId
-      ? await getPrisma().websiteSource.findFirst({
-          where: { id: brand.primaryWebsiteSourceId, tenantId },
-        })
-      : null;
-    const latestScan = await getPrisma().scanAttempt.findFirst({
-      where: tenantWhere(tenantId, { brandId }),
-      orderBy: { createdAt: 'desc' },
-    });
-    const latestProfile = await getPrisma().profileVersion.findFirst({
-      where: tenantWhere(tenantId, { brandId }),
-      orderBy: { createdAt: 'desc' },
-    });
-    const activeStrategyCount = await getPrisma().strategy.count({
-      where: tenantWhere(tenantId, { brandId, status: 'ACTIVE' }),
-    });
-    const currentStrategy = await resolveEffectiveCurrentStrategy(
-      tenantId,
-      brandId,
-      brand.currentApprovedStrategyId,
-    );
+    // Everything below depends only on the brand row: fetch in parallel with
+    // summary selects (latestProfile previously dragged sectionsJson along).
+    const [source, latestScan, latestProfile, activeStrategyCount, currentStrategy, timezone] =
+      await Promise.all([
+        brand.primaryWebsiteSourceId
+          ? getPrisma().websiteSource.findFirst({
+              where: { id: brand.primaryWebsiteSourceId, tenantId },
+              select: {
+                id: true,
+                normalizedUrl: true,
+                validationStatus: true,
+                sourceRevision: true,
+              },
+            })
+          : Promise.resolve(null),
+        getPrisma().scanAttempt.findFirst({
+          where: tenantWhere(tenantId, { brandId }),
+          orderBy: { createdAt: 'desc' },
+          select: { id: true, status: true, jobRunId: true, connectorMode: true },
+        }),
+        getPrisma().profileVersion.findFirst({
+          where: tenantWhere(tenantId, { brandId }),
+          orderBy: { createdAt: 'desc' },
+          select: { id: true, status: true },
+        }),
+        getPrisma().strategy.count({
+          where: tenantWhere(tenantId, { brandId, status: 'ACTIVE' }),
+        }),
+        resolveEffectiveCurrentStrategy(tenantId, brandId, brand.currentApprovedStrategyId),
+        brandTimezone(tenantId, brand.id),
+      ]);
     return {
       data: {
         id: brand.id,
@@ -292,7 +302,7 @@ export class BrandService {
         archived_at: brand.archivedAt?.toISOString() ?? null,
         logo_url: brand.logoUrl,
         logo_asset_id: brand.logoAssetId,
-        timezone: await brandTimezone(tenantId, brand.id),
+        timezone,
         updated_at: brand.updatedAt.toISOString(),
       },
     };

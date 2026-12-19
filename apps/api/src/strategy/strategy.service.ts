@@ -77,6 +77,14 @@ export class StrategyService {
   private async requireBrand(tenantId: string, brandId: string) {
     const brand = await getPrisma().brandWorkspace.findFirst({
       where: tenantWhere(tenantId, { id: brandId }),
+      select: {
+        id: true,
+        tenantId: true,
+        status: true,
+        version: true,
+        currentApprovedStrategyId: true,
+        currentApprovedProfileVersionId: true,
+      },
     });
     if (!brand) throw new DomainError('NOT_FOUND', 'Not found', 404, 'errors.not_found');
     if (brand.status === 'ARCHIVED') {
@@ -207,29 +215,38 @@ export class StrategyService {
     const rows = await getPrisma().strategy.findMany({
       where: tenantWhere(tenantId, { brandId }),
       orderBy: { updatedAt: 'desc' },
+      take: 200,
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        version: true,
+        updatedAt: true,
+        archivedAt: true,
+      },
     });
-    const versionCounts = await getPrisma().strategyVersion.groupBy({
-      by: ['strategyId'],
-      where: { tenantId, brandId, status: 'APPROVED' },
-      _count: { _all: true },
-    });
+    // Approved counts, latest-version status and the effective current strategy
+    // are independent of each other once the strategy ids are known.
+    const [versionCounts, latestRows, current] = await Promise.all([
+      getPrisma().strategyVersion.groupBy({
+        by: ['strategyId'],
+        where: { tenantId, brandId, status: 'APPROVED' },
+        _count: { _all: true },
+      }),
+      rows.length
+        ? getPrisma().strategyVersion.findMany({
+            where: { tenantId, brandId, strategyId: { in: rows.map((r) => r.id) } },
+            orderBy: { versionNumber: 'desc' },
+            select: { strategyId: true, status: true },
+          })
+        : Promise.resolve([]),
+      resolveEffectiveCurrentStrategy(tenantId, brandId, brand.currentApprovedStrategyId),
+    ]);
     const approvedByStrategy = new Map(versionCounts.map((v) => [v.strategyId, v._count._all]));
-    const latestRows = rows.length
-      ? await getPrisma().strategyVersion.findMany({
-          where: { tenantId, brandId, strategyId: { in: rows.map((r) => r.id) } },
-          orderBy: { versionNumber: 'desc' },
-          select: { strategyId: true, status: true },
-        })
-      : [];
     const latestStatus = new Map<string, string>();
     for (const row of latestRows) {
       if (!latestStatus.has(row.strategyId)) latestStatus.set(row.strategyId, row.status);
     }
-    const current = await resolveEffectiveCurrentStrategy(
-      tenantId,
-      brandId,
-      brand.currentApprovedStrategyId,
-    );
     return {
       data: rows.map((s) => ({
         id: s.id,

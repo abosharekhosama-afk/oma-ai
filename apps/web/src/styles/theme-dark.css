@@ -234,6 +234,66 @@ html[data-theme='dark'] .oma-post-analytics__note--warn {
 }
 
 /*
+  Social listening notifications, dark contrast (2026-12-19): selected
+  elements in the listening alert card (notify-via / platform / trigger
+  choices, active toggle), the notifications listening tab, and the
+  notification-settings switches must read as clearly selected on dark.
+*/
+html[data-theme='dark'] .oma-plx-listening-alerts__dialog {
+  background: var(--oma-surface-raised);
+  color: var(--oma-ink);
+  border: 1px solid var(--oma-border);
+}
+html[data-theme='dark'] .oma-plx-listening-alerts__dialog label:has(> input:checked) {
+  color: var(--oma-ink);
+  font-weight: 700;
+}
+html[data-theme='dark'] .oma-plx-listening-alerts__dialog input[type='checkbox'],
+html[data-theme='dark'] .oma-plx-listening-alerts__dialog input[type='radio'],
+html[data-theme='dark'] .oma-plx-listening-alerts__dialog input[type='range'] {
+  accent-color: #6ea8fe;
+}
+html[data-theme='dark'] .oma-plx-listening-alerts__toggle {
+  background: var(--oma-border-strong);
+}
+html[data-theme='dark'] .oma-plx-listening-alerts__toggle.is-on {
+  background: #2f6fed;
+}
+html[data-theme='dark'] .oma-plx-listening-alerts__toggle::after {
+  background: #fff;
+}
+html[data-theme='dark'] .oma-notifications-panel__tabs button.is-active,
+html[data-theme='dark'] .oma-notifications-page__tabs button.is-active {
+  border-bottom-color: #6ea8fe;
+  color: #fff !important;
+}
+html[data-theme='dark'] .oma-notifications-panel__tabs button.is-active b,
+html[data-theme='dark'] .oma-notifications-page__tabs button.is-active b {
+  background: #2f6fed;
+  color: #fff;
+}
+html[data-theme='dark'] .oma-notification-card.is-unread {
+  background: color-mix(in srgb, #2f6fed 16%, var(--oma-surface)) !important;
+  border-color: #3d5a8a;
+}
+html[data-theme='dark'] .oma-notification-card__category {
+  background: var(--oma-surface-raised);
+  color: var(--oma-ink);
+}
+html[data-theme='dark'] .oma-switch input:checked + .oma-switch__track,
+html[data-theme='dark'] .oma-notifications-panel__unreads input:checked {
+  background: #2f6fed;
+}
+html[data-theme='dark'] .oma-switch__track,
+html[data-theme='dark'] .oma-notifications-panel__unreads input {
+  background: var(--oma-border-strong);
+}
+html[data-theme='dark'] .oma-switch__track::after,
+html[data-theme='dark'] .oma-notifications-panel__unreads input::after {
+  background: #fff;
+}
+
+/*
   GENERATED residual overrides (2026-12-14 sweep) — do not hand-edit.
   Each selector below still hard-codes a light-theme color in feature CSS
   (near-white/tint background, dark/mid text, light border, or a local
@@ -486,7 +546,6 @@ html[data-theme='dark'] .plx-new-ws,
 html[data-theme='dark'] .plx-ws-card:hover,
 html[data-theme='dark'] .plx-ws-create,
 html[data-theme='dark'] .plx-ws-create-plus,
-html[data-theme='dark'] .plx-company-actions,
 html[data-theme='dark'] .plx-input-sm,
 html[data-theme='dark'] .plx-btn--outline,
 html[data-theme='dark'] .plx-platform-tile,
@@ -835,9 +894,6 @@ html[data-theme='dark'] .plx-new-ws:focus-visible,
 html[data-theme='dark'] .plx-ws-card:focus,
 html[data-theme='dark'] .plx-ws-card:focus-visible {
   outline-color: var(--oma-border) !important;
-}
-html[data-theme='dark'] .plx-company-actions {
-  background-color: color-mix(in srgb, var(--oma-surface) 82%, transparent) !important;
 }
 html[data-theme='dark'] .oma-workspace-limit-card,
 html[data-theme='dark'] .oma-campaign-copy,

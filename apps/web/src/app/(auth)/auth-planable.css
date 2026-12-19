@@ -46,6 +46,7 @@
 }
 .plx-auth-title {
   font-size: 25px;
+  line-height: 1.45;
   font-weight: 800;
   color: var(--oma-workspace-ink);
   margin: 26px 0 22px;
@@ -143,11 +144,23 @@ html[data-theme='dark'] .plx-btn--dark:disabled {
 
 .plx-auth-social-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 12px;
 }
 .plx-auth-social-row .plx-btn {
-  flex: 1;
+  flex: 1 1 180px;
+  min-width: 0;
+  height: auto;
+  min-height: 52px;
+  white-space: normal;
+  line-height: 1.35;
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .plx-auth-card { padding: 36px 22px 28px; }
+  .plx-auth-social-row { flex-direction: column; }
+  .plx-auth-social-row .plx-btn { flex: none; width: 100%; }
 }
 
 .plx-divider {

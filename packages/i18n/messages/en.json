@@ -4802,5 +4802,6 @@
   "brand.discovery.sourceEmbeddedState": "Embedded page data",
   "brand.discovery.sourceJsonApi": "Site JSON API",
   "brand.coverage.jsData": "JavaScript data (no browser)",
-  "brand.coverage.jsDataDetail": "Embedded-state products: {embedded}. JSON-API products: {apiProducts}. Endpoints discovered: {discovered}, tried: {tried}, failed: {failed}. Script bundles mined: {bundles}."
+  "brand.coverage.jsDataDetail": "Embedded-state products: {embedded}. JSON-API products: {apiProducts}. Endpoints discovered: {discovered}, tried: {tried}, failed: {failed}. Script bundles mined: {bundles}.",
+  "brand.coverage.jsDataPatterns": "{patterns} patterns examined, {crossOrigin} rejected cross-origin"
 }

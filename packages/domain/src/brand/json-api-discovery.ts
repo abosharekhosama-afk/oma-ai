@@ -18,7 +18,7 @@ const AUTH_PARAM =
   /^(token|access_token|api_key|apikey|key|secret|auth|signature|session|password)$/i;
 // Quoted strings that look like paths/URLs inside HTML or bundle text.
 const QUOTED_PATH =
-  /["'`](\/(?:[A-Za-z0-9\-._~!$&'()*+,;=:@%/]+)(?:\?[A-Za-z0-9\-._~!$&'()*+,;=:@%/?]*)?)["'`]/g;
+  /["'`](\/(?:[A-Za-z0-9\-._~!$&'()*+,;=:@%/]+)(?:\?[A-Za-z0-9\-._~!$&()*+,;=:@%/?]*)?)["'`]/g;
 const ABSOLUTE_URL = /["'`](https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+)["'`]/g;
 
 function isCandidatePath(pathname: string): boolean {
@@ -46,22 +46,92 @@ function toCandidate(raw: string, pageUrl: string): string | null {
   return url.toString();
 }
 
-/** Obvious same-origin catalog/menu JSON endpoints referenced in text (HTML or bundle JS). */
-export function discoverJsonApiEndpoints(pageUrl: string, text: string, cap = 24): string[] {
+export type JsonApiDiscoveryStats = {
+  endpoints: string[];
+  /** fetch/axios/url-like string patterns examined in the text. */
+  patternsSeen: number;
+  rejectedCrossOrigin: number;
+  rejectedNonCatalog: number;
+};
+
+const FETCH_CALL = /\b(?:fetch|axios(?:\.\w+)?|\$\.getJSON|\.get|\.request)\s*\(/g;
+const RELATIVE_PATH = /["'`](\.?\/?(?:api|v\d+)\/[A-Za-z0-9\-._~!$&()*+,;=:@%/?]+)["'`]/g;
+const TEMPLATE_LITERAL = /`([^`]{1,300})`/g;
+const CONCAT_PAIR = /["'`]([^"'`]{1,200})["'`]\s*\+\s*["'`]([^"'`]{1,200})["'`]/g;
+
+/** Normalise a template literal: drop ${...} segments, keep static path. */
+function templateToPath(raw: string): string | null {
+  if (!raw.includes('${')) return raw;
+  const parts = raw.split(/\$\{[^}]*\}/);
+  // `${base}/api/menu/items` -> /api/menu/items (same-origin fetch only).
+  const joined = parts.join('/');
+  const apiAt = joined.search(/\/api\//i);
+  if (apiAt > 0) return joined.slice(apiAt);
+  // `/api/menu/${id}/items` -> /api/menu (static prefix before placeholder).
+  const prefix = parts[0] ?? '';
+  return prefix.startsWith('/') ? prefix.replace(/\/+$/, '') || null : null;
+}
+
+/**
+ * Same-origin catalog/menu JSON endpoints referenced in text (HTML or bundle
+ * JS), including template literals, relative api/ paths and string
+ * concatenation joins. Cross-origin candidates are counted, never chased.
+ */
+export function discoverJsonApiEndpointsWithStats(
+  pageUrl: string,
+  text: string,
+  cap = 24,
+): JsonApiDiscoveryStats {
   const found = new Map<string, number>();
+  let patternsSeen = 0;
+  let rejectedCrossOrigin = 0;
+  let rejectedNonCatalog = 0;
+  const page = new URL(pageUrl);
   const consider = (raw: string) => {
+    patternsSeen += 1;
+    let url: URL;
+    try {
+      url = new URL(raw, pageUrl);
+    } catch {
+      rejectedNonCatalog += 1;
+      return;
+    }
+    if (url.origin !== page.origin) {
+      rejectedCrossOrigin += 1;
+      return;
+    }
     const candidate = toCandidate(raw, pageUrl);
-    if (!candidate) return;
-    // Menu/product endpoints rank above generic category ones.
+    if (!candidate) {
+      rejectedNonCatalog += 1;
+      return;
+    }
     const score = /menu|product|catalog/i.test(candidate) ? 2 : 1;
     found.set(candidate, Math.max(found.get(candidate) ?? 0, score));
   };
+  for (const _m of text.matchAll(FETCH_CALL)) patternsSeen += 1;
   for (const match of text.matchAll(QUOTED_PATH)) consider(match[1]!);
   for (const match of text.matchAll(ABSOLUTE_URL)) consider(match[1]!);
-  return [...found.entries()]
+  for (const match of text.matchAll(RELATIVE_PATH)) {
+    const raw = match[1]!;
+    consider(raw.startsWith('/') || raw.startsWith('.') ? raw : `/${raw}`);
+  }
+  for (const match of text.matchAll(TEMPLATE_LITERAL)) {
+    const path = templateToPath(match[1]!);
+    if (path && (path.includes('/api') || path.endsWith('.json'))) consider(path);
+  }
+  for (const match of text.matchAll(CONCAT_PAIR)) {
+    const joined = `${match[1]}${match[2]}`;
+    if (joined.includes('/api') || joined.endsWith('.json')) consider(joined);
+  }
+  const endpoints = [...found.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)
     .slice(0, cap)
     .map(([url]) => url);
+  return { endpoints, patternsSeen, rejectedCrossOrigin, rejectedNonCatalog };
+}
+
+export function discoverJsonApiEndpoints(pageUrl: string, text: string, cap = 24): string[] {
+  return discoverJsonApiEndpointsWithStats(pageUrl, text, cap).endpoints;
 }
 
 /** Same-origin script bundle URLs referenced by a page (for endpoint mining). */

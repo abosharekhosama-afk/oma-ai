@@ -5,6 +5,7 @@ import {
 } from './hydration-json-extract';
 import {
   discoverJsonApiEndpoints,
+  discoverJsonApiEndpointsWithStats,
   discoverScriptBundleUrls,
   fetchJsonApiProducts,
 } from './json-api-discovery';
@@ -150,5 +151,22 @@ describe('JSON API discovery (same origin only)', () => {
       'JSON_API',
     );
     expect(products[0]).toMatchObject({ name: 'Shoes', priceAmount: '49.99' });
+  });
+  it('mines template literals, relative paths and concatenation joins', () => {
+    const bundle = [
+      'fetch(`${base}/api/menu/items`)',
+      'axios.get("/api/catalog/" + "products")',
+      "const u = 'api/menu/drinks';",
+      'fetch(`https://api.other.example/api/menu`)',
+      'fetch("/api/menu/" + storeId)',
+    ].join(';');
+    const stats = discoverJsonApiEndpointsWithStats('https://coffee.example/menu', bundle);
+    expect(stats.endpoints).toContain('https://coffee.example/api/menu/items');
+    expect(stats.endpoints).toContain('https://coffee.example/api/catalog/products');
+    expect(stats.endpoints).toContain('https://coffee.example/api/menu/drinks');
+    expect(stats.endpoints).toContain('https://coffee.example/api/menu/');
+    expect(stats.endpoints.some((e) => e.includes('other.example'))).toBe(false);
+    expect(stats.rejectedCrossOrigin).toBeGreaterThan(0);
+    expect(stats.patternsSeen).toBeGreaterThan(0);
   });
 });

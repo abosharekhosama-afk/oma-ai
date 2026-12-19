@@ -27,8 +27,9 @@ const CATEGORY_TERMS: ReadonlyArray<readonly [Exclude<ActivityCategory, 'other'>
   ['settings', ['setting', 'preference', 'tenant']],
 ];
 
-export function categoryForAction(action: string): ActivityCategory {
-  const a = action.toLowerCase();
+export function categoryForAction(action: string | null | undefined): ActivityCategory {
+  // Legacy audit rows can carry a null/empty action; never let one row 500 the feed.
+  const a = (action ?? '').toLowerCase();
   for (const [category, terms] of CATEGORY_TERMS) {
     if (terms.some((term) => a.includes(term))) return category;
   }
@@ -63,7 +64,11 @@ export function categoryWhere(category: string | undefined | null): Record<strin
 export type ActivityCursor = { at: Date; id: string };
 
 export function encodeActivityCursor(row: { occurredAt: Date; id: string }): string {
-  return Buffer.from(`${row.occurredAt.getTime()}.${row.id}`, 'utf8').toString('base64url');
+  const ms = row.occurredAt instanceof Date ? row.occurredAt.getTime() : Number.NaN;
+  // An invalid/missing timestamp must not throw (or mint an undecodable cursor):
+  // fall back to the legacy bare-id cursor, which `page()` resolves by lookup.
+  if (!Number.isFinite(ms)) return row.id;
+  return Buffer.from(`${ms}.${row.id}`, 'utf8').toString('base64url');
 }
 
 /** Returns null for a missing cursor, `{ legacyId }` for a bare id, or the decoded keyset. */

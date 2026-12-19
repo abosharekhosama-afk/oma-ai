@@ -1,7 +1,8 @@
 import type { ContentViewMode } from './stage3-content';
 
 const CONTENT_VIEW_KEY = 'oma-demo-content-view';
-const CAMPAIGN_LAYOUT_KEY = 'oma-demo-campaign-layout';
+const CAMPAIGN_LAYOUT_KEY = 'oma-demo-campaign-layout-v2';
+const CAMPAIGN_LAYOUT_KEY_LEGACY = 'oma-demo-campaign-layout';
 
 export const CONTENT_VIEW_MODES: ContentViewMode[] = ['calendar', 'feed', 'grid', 'list'];
 
@@ -38,18 +39,22 @@ export function writeContentViewPref(view: ContentViewMode): void {
   }
 }
 
-export type CampaignLayout = 'portfolio' | 'list';
+export type CampaignLayout = 'list' | 'cards' | 'table';
 
 export function readCampaignLayoutPref(): CampaignLayout {
-  if (typeof window === 'undefined') return 'portfolio';
+  if (typeof window === 'undefined') return 'cards';
   try {
     const raw = window.sessionStorage.getItem(CAMPAIGN_LAYOUT_KEY);
-    if (raw === 'portfolio' || raw === 'list') return raw;
-    if (raw === 'table') return 'list';
+    if (raw === 'list' || raw === 'cards' || raw === 'table') return raw;
+    // Legacy values: 'portfolio' was the card grid and 'list' was the grouped
+    // table, so map them onto the layout the user actually last saw.
+    const legacy = window.sessionStorage.getItem(CAMPAIGN_LAYOUT_KEY_LEGACY);
+    if (legacy === 'portfolio') return 'cards';
+    if (legacy === 'list' || legacy === 'table') return 'table';
   } catch {
     /* private mode */
   }
-  return 'portfolio';
+  return 'cards';
 }
 
 export function writeCampaignLayoutPref(layout: CampaignLayout): void {

@@ -694,12 +694,16 @@ export class ContentService {
   ) {
     const brand = await getPrisma().brandWorkspace.findFirst({
       where: tenantWhere(tenantId, { id: brandId }),
+      select: { id: true },
     });
     if (!brand) {
       throw new DomainError('NOT_FOUND', 'Brand not found', 404, 'errors.not_found');
     }
 
-    const limit = Math.min(query.limit ?? 50, 100);
+    const limit =
+      Number.isFinite(query.limit) && (query.limit as number) > 0
+        ? Math.min(Math.floor(query.limit as number), 100)
+        : 50;
     const where = tenantWhere(tenantId, {
       brandId,
       ...(query.campaignId ? { campaignId: query.campaignId } : {}),
@@ -728,8 +732,72 @@ export class ContentService {
         where,
         orderBy: { updatedAt: 'desc' },
         take: limit + 1,
-        include: {
-          publishTargets: { include: { socialPage: { select: { network: true, status: true } } } },
+        // Only the fields mapContent renders; publish targets previously shipped
+        // full rows (insights/options JSON) for every post in the list.
+        select: {
+          id: true,
+          tenantId: true,
+          brandId: true,
+          campaignId: true,
+          titleEn: true,
+          titleAr: true,
+          captionEn: true,
+          captionAr: true,
+          contentType: true,
+          channel: true,
+          track: true,
+          status: true,
+          approvalState: true,
+          scheduleState: true,
+          plannedAt: true,
+          scheduledAt: true,
+          timezone: true,
+          approverRequired: true,
+          approverApproved: true,
+          previewAssetUrl: true,
+          previewAssetId: true,
+          mediaAssetIds: true,
+          labels: true,
+          assigneeUserId: true,
+          clientVisible: true,
+          socialPageId: true,
+          publishState: true,
+          publishAttempts: true,
+          lastPublishError: true,
+          workerPickedAt: true,
+          lastPublishSkipReason: true,
+          nextPublishAt: true,
+          externalPostUrl: true,
+          publishedAt: true,
+          archivedAt: true,
+          syncGroupId: true,
+          preferredAudience: true,
+          hookType: true,
+          ctaType: true,
+          variantGroupId: true,
+          variantLabel: true,
+          strategyVersionId: true,
+          pillarKey: true,
+          targetKeyword: true,
+          aiAssisted: true,
+          aiRunIds: true,
+          aiReviewedAt: true,
+          aiReviewedBy: true,
+          approvalLevels: true,
+          createdBy: true,
+          createdAt: true,
+          updatedAt: true,
+          publishTargets: {
+            select: {
+              id: true,
+              socialPageId: true,
+              publishState: true,
+              externalPostId: true,
+              externalPostUrl: true,
+              lastPublishError: true,
+              socialPage: { select: { network: true, status: true } },
+            },
+          },
         },
       }),
       this.policyForBrand(tenantId, brandId),
@@ -819,17 +887,32 @@ export class ContentService {
     if (opts?.clientAudience && row.clientVisible === false) {
       throw new DomainError('NOT_FOUND', 'Content not found', 404, 'errors.not_found');
     }
-    const policy = await this.policyForBrand(tenantId, row.brandId);
-    const events = await getPrisma().contentApprovalEvent.findMany({
-      where: { tenantId, contentId },
-      orderBy: { at: 'desc' },
-      take: 50,
-    });
-    const comments = await getPrisma().contentComment.findMany({
-      where: { tenantId, contentId },
-      orderBy: { createdAt: 'asc' },
-      take: 100,
-    });
+    const [policy, events, comments] = await Promise.all([
+      this.policyForBrand(tenantId, row.brandId),
+      getPrisma().contentApprovalEvent.findMany({
+        where: { tenantId, contentId },
+        orderBy: { at: 'desc' },
+        take: 50,
+        select: { id: true, action: true, actorUserId: true, noteEn: true, noteAr: true, at: true },
+      }),
+      getPrisma().contentComment.findMany({
+        where: { tenantId, contentId },
+        orderBy: { createdAt: 'asc' },
+        take: 100,
+        select: {
+          id: true,
+          authorUserId: true,
+          bodyEn: true,
+          bodyAr: true,
+          createdAt: true,
+          isInternal: true,
+          parentId: true,
+          resolvedAt: true,
+          reactionsJson: true,
+          attachmentMediaIds: true,
+        },
+      }),
+    ]);
     return {
       data: mapContent(row, policy),
       approval_events: events.map((e) => ({
@@ -2472,12 +2555,25 @@ export class ContentService {
   async listComments(tenantId: string, contentId: string) {
     const row = await getPrisma().contentItem.findFirst({
       where: tenantWhere(tenantId, { id: contentId }),
+      select: { id: true },
     });
     if (!row) throw new DomainError('NOT_FOUND', 'Content not found', 404, 'errors.not_found');
     const comments = await getPrisma().contentComment.findMany({
       where: { tenantId, contentId },
       orderBy: { createdAt: 'asc' },
       take: 100,
+      select: {
+        id: true,
+        authorUserId: true,
+        bodyEn: true,
+        bodyAr: true,
+        createdAt: true,
+        isInternal: true,
+        parentId: true,
+        resolvedAt: true,
+        reactionsJson: true,
+        attachmentMediaIds: true,
+      },
     });
     return { data: comments.map((c) => mapComment(c)) };
   }

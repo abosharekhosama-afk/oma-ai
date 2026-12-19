@@ -15,9 +15,6 @@ import {
   UpOutlined,
   PlusOutlined,
   UnorderedListOutlined,
-  CircleCheckSoftOutlined,
-  ClockCircleOutlined,
-  PlayCircleOutlined,
 } from '../../../../components/ui/lucide-icons';
 import { OmaIconAction } from '../../../../components/ui/oma-icon-action';
 import type { DemoGraph } from '@oma/demo';
@@ -67,7 +64,6 @@ import { listStrategiesForBrands } from '../../../../lib/strategy-api';
 
 type Brand = DemoGraph['brands'][number];
 type Strategy = DemoGraph['strategies'][number];
-type CampaignTab = 'all' | 'active' | 'planning' | 'completed';
 
 function memberDisplayName(m: WorkspaceMember): string | null {
   if (!m.user?.id) return null;
@@ -103,8 +99,7 @@ export default function CampaignsPage() {
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [layout, setLayout] = useState<CampaignLayout>('portfolio');
-  const [campaignTab, setCampaignTab] = useState<CampaignTab>('all');
+  const [layout, setLayout] = useState<CampaignLayout>('cards');
   const [menuId, setMenuId] = useState<string | null>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const campaignMenuRef = useRef<HTMLDivElement | null>(null);
@@ -118,7 +113,6 @@ export default function CampaignsPage() {
   const [filterSheet, setFilterSheet] = useState(false);
   const [filterSection, setFilterSection] = useState<string | null>('search');
   const [actionsHost, setActionsHost] = useState<HTMLElement | null>(null);
-  const [tabsHost, setTabsHost] = useState<HTMLElement | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -227,10 +221,7 @@ export default function CampaignsPage() {
   }, [isAr]);
 
   useEffect(() => {
-    const actions = document.getElementById('oma-workspace-top-actions');
-    const tabs = document.getElementById('oma-campaign-tabs-slot');
-    setActionsHost(actions);
-    setTabsHost(tabs);
+    setActionsHost(document.getElementById('oma-workspace-top-actions'));
   }, []);
 
   // Refresh when the active brand changes in the header switcher.
@@ -312,23 +303,7 @@ export default function CampaignsPage() {
     setMenuId(campaignId);
   }
 
-  const filtered = useMemo(() => {
-    const matchesFilters = filterCampaigns(rows, filters, locale);
-    if (campaignTab === 'active') {
-      return matchesFilters.filter((campaign) =>
-        ['ACTIVE', 'NEEDS_ATTENTION', 'IN_REVIEW'].includes(campaign.status),
-      );
-    }
-    if (campaignTab === 'planning') {
-      return matchesFilters.filter((campaign) => ['DRAFT', 'UPCOMING'].includes(campaign.status));
-    }
-    if (campaignTab === 'completed') {
-      return matchesFilters.filter((campaign) =>
-        ['COMPLETED', 'ARCHIVED'].includes(campaign.status),
-      );
-    }
-    return matchesFilters;
-  }, [rows, filters, locale, campaignTab]);
+  const filtered = useMemo(() => filterCampaigns(rows, filters, locale), [rows, filters, locale]);
   const groups = useMemo(() => groupCampaignsByStatus(filtered), [filtered]);
   const filterCount = activeFilterCount(filters);
   const chips = useMemo(
@@ -352,6 +327,22 @@ export default function CampaignsPage() {
     setLayout(next);
     writeCampaignLayoutPref(next);
   }
+
+  // One toggle icon cycles list -> cards -> table -> list.
+  const layoutOrder: CampaignLayout[] = ['list', 'cards', 'table'];
+  const nextLayout = layoutOrder[(layoutOrder.indexOf(layout) + 1) % layoutOrder.length]!;
+  const layoutLabel = (value: CampaignLayout) =>
+    value === 'list'
+      ? isAr
+        ? 'عرض القائمة'
+        : 'List view'
+      : value === 'cards'
+        ? isAr
+          ? 'عرض البطاقات'
+          : 'Card view'
+        : isAr
+          ? 'عرض الجدول'
+          : 'Table view';
 
   async function submitCreate() {
     setCreateError(null);
@@ -738,44 +729,38 @@ export default function CampaignsPage() {
       {actionsHost
         ? createPortal(
             <div className="oma-workspace-top-actions-inner oma-workspace-top-actions-inner--icon-strip">
-              <div
-                className="oma-campaign-layout-switch oma-campaign-layout-switch--icons"
-                role="group"
-                aria-label={t('demo.campaigns.layouts')}
+              <OmaIconAction
+                type="button"
+                className="oma-icon-action--bare oma-campaign-layout-toggle"
+                data-testid="demo-campaigns-view-toggle"
+                data-layout={layout}
+                aria-label={`${layoutLabel(layout)}. ${isAr ? 'التبديل إلى' : 'Switch to'} ${layoutLabel(nextLayout)}`}
+                title={layoutLabel(layout)}
+                onClick={() => setLayoutPref(nextLayout)}
               >
-                <OmaIconAction
-                  type="button"
-                  className="oma-icon-action--bare"
-                  aria-pressed={layout === 'portfolio'}
-                  data-active={layout === 'portfolio' ? 'true' : 'false'}
-                  data-testid="demo-campaigns-view-portfolio"
-                  onClick={() => setLayoutPref('portfolio')}
-                  aria-label={isAr ? 'عرض البطاقات' : 'Card view'}
-                >
+                {layout === 'list' ? (
+                  <UnorderedListOutlined
+                    className="oma-lucide oma-lucide--soft"
+                    aria-hidden
+                    width={18}
+                    height={18}
+                  />
+                ) : layout === 'cards' ? (
                   <LayoutGridOutlined
                     className="oma-lucide oma-lucide--soft"
                     aria-hidden
                     width={18}
                     height={18}
                   />
-                </OmaIconAction>
-                <OmaIconAction
-                  type="button"
-                  className="oma-icon-action--bare"
-                  aria-pressed={layout === 'list'}
-                  data-active={layout === 'list' ? 'true' : 'false'}
-                  data-testid="demo-campaigns-view-table"
-                  onClick={() => setLayoutPref('list')}
-                  aria-label={isAr ? 'عرض القائمة' : 'List view'}
-                >
+                ) : (
                   <TableGridOutlined
                     className="oma-lucide oma-lucide--soft"
                     aria-hidden
                     width={18}
                     height={18}
                   />
-                </OmaIconAction>
-              </div>
+                )}
+              </OmaIconAction>
               <OmaIconAction
                 type="button"
                 className="oma-icon-action--bare"
@@ -814,44 +799,6 @@ export default function CampaignsPage() {
           )
         : null}
 
-      {tabsHost
-        ? createPortal(
-            <div
-              className="oma-campaign-status-tabs oma-campaign-status-tabs--header"
-              role="tablist"
-              aria-label={t('demo.campaigns.title')}
-            >
-              {(
-                [
-                  ['all', isAr ? 'الكل' : 'All', LayoutGridOutlined],
-                  ['active', isAr ? 'نشطة' : 'Active', PlayCircleOutlined],
-                  ['planning', isAr ? 'قيد التخطيط' : 'Planning', ClockCircleOutlined],
-                  ['completed', isAr ? 'مكتملة' : 'Completed', CircleCheckSoftOutlined],
-                ] as const
-              ).map(([key, label, Icon]) => (
-                <OmaIconAction
-                  key={key}
-                  type="button"
-                  role="tab"
-                  className="oma-campaign-tab-btn oma-campaign-tab-btn--icon oma-icon-action--bare"
-                  aria-selected={campaignTab === key}
-                  data-active={campaignTab === key ? 'true' : 'false'}
-                  data-testid={`demo-campaign-tab-${key}`}
-                  aria-label={label}
-                  onClick={() => setCampaignTab(key)}
-                >
-                  <Icon
-                    className="oma-lucide oma-lucide--soft"
-                    aria-hidden
-                    width={18}
-                    height={18}
-                  />
-                </OmaIconAction>
-              ))}
-            </div>,
-            tabsHost,
-          )
-        : null}
       {filterCount > 0 ? (
         <div className="oma-filter-chips" data-testid="demo-campaign-filter-chips">
           {chips.map((chip) => (
@@ -924,7 +871,7 @@ export default function CampaignsPage() {
         />
       ) : null}
 
-      {!loading && !unavailable && !error && filtered.length > 0 && layout === 'portfolio' ? (
+      {!loading && !unavailable && !error && filtered.length > 0 && layout === 'cards' ? (
         <div className="oma-campaign-portfolio" data-testid="demo-campaign-portfolio">
           {filtered.map((c) => {
             return (
@@ -1015,7 +962,43 @@ export default function CampaignsPage() {
         </div>
       ) : null}
 
-      {!loading && !unavailable && !error && layout === 'list'
+      {!loading && !unavailable && !error && filtered.length > 0 && layout === 'list' ? (
+        <div className="oma-campaign-list-view" data-testid="demo-campaign-list">
+          {filtered.map((c) => {
+            const items = contentFor(c.id);
+            return (
+              <Link
+                key={c.id}
+                href={`/app/campaigns/${c.id}`}
+                className="oma-campaign-mobile-card oma-campaign-list-row"
+                data-testid={`demo-campaign-list-row-${c.id}`}
+                onClick={() => setSelectedId(c.id)}
+              >
+                <span className="oma-campaign-list-row__main">
+                  <strong>{pickCopy(c.name, locale)}</strong>
+                  <span className="oma-muted">
+                    {brandName(c.brandId)} · {c.owner} ·{' '}
+                    <span className="oma-ltr">
+                      {c.timeline.start} – {c.timeline.end}
+                    </span>
+                  </span>
+                </span>
+                <span className="oma-campaign-list-row__meta">
+                  <TrackPill
+                    track={c.track}
+                    organicLabel={t('demo.organic')}
+                    paidLabel={t('demo.paid')}
+                  />
+                  <StatusChip status={c.status} label={statusLabel(c.status, locale)} />
+                  <span className="oma-muted">{campaignNextAction(c, items, locale)}</span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {!loading && !unavailable && !error && layout === 'table'
         ? groups.map((group) => (
             <section key={group.status} className="oma-campaign-group">
               <h2 className="oma-campaign-group-title">

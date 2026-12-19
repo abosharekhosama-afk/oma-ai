@@ -436,6 +436,7 @@ model AuditEvent {
   tenant        Tenant?  @relation(fields: [tenantId], references: [id])
 
   @@index([tenantId, occurredAt])
+  @@index([tenantId, occurredAt, id])
 }
 
 model IdempotencyRecord {
@@ -3449,6 +3450,7 @@ model InboxConversation {
   @@index([tenantId, sentiment])
   @@index([tenantId, type])
   @@index([brandId])
+  @@index([tenantId, brandId, priority, lastMessageAt])
 }
 
 model InboxMessage {

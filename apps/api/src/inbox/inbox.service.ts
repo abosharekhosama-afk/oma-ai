@@ -99,45 +99,55 @@ export class InboxService {
   async stats(tenantId: string, brandId?: string) {
     const brandScope = brandId ? { brandId } : {};
     const base = tenantWhere(tenantId, brandScope);
-    const [total, unread, open, pending, closed, priority, unassigned, unanswered] =
-      await Promise.all([
-        getPrisma().inboxConversation.count({ where: base }),
-        getPrisma().inboxConversation.count({
-          where: tenantWhere(tenantId, { ...brandScope, status: 'UNREAD' }),
+    // One groupBy replaces five status counts (total = sum of statuses).
+    const [byStatus, priority, unassigned, unanswered] = await Promise.all([
+      getPrisma().inboxConversation.groupBy({
+        by: ['status'],
+        where: base,
+        _count: { _all: true },
+      }),
+      getPrisma().inboxConversation.count({
+        where: tenantWhere(tenantId, { ...brandScope, priority: true }),
+      }),
+      getPrisma().inboxConversation.count({
+        where: tenantWhere(tenantId, {
+          ...brandScope,
+          assignedToUserId: null,
+          status: { not: 'CLOSED' },
         }),
-        getPrisma().inboxConversation.count({
-          where: tenantWhere(tenantId, { ...brandScope, status: 'OPEN' }),
+      }),
+      getPrisma().inboxConversation.count({
+        where: tenantWhere(tenantId, {
+          ...brandScope,
+          lastMessageDirection: 'INBOUND',
+          status: { in: ['UNREAD', 'OPEN', 'PENDING'] },
         }),
-        getPrisma().inboxConversation.count({
-          where: tenantWhere(tenantId, { ...brandScope, status: 'PENDING' }),
-        }),
-        getPrisma().inboxConversation.count({
-          where: tenantWhere(tenantId, { ...brandScope, status: 'CLOSED' }),
-        }),
-        getPrisma().inboxConversation.count({
-          where: tenantWhere(tenantId, { ...brandScope, priority: true }),
-        }),
-        getPrisma().inboxConversation.count({
-          where: tenantWhere(tenantId, {
-            ...brandScope,
-            assignedToUserId: null,
-            status: { not: 'CLOSED' },
-          }),
-        }),
-        getPrisma().inboxConversation.count({
-          where: tenantWhere(tenantId, {
-            ...brandScope,
-            lastMessageDirection: 'INBOUND',
-            status: { in: ['UNREAD', 'OPEN', 'PENDING'] },
-          }),
-        }),
-      ]);
-    return { total, unread, open, pending, closed, priority, unassigned, unanswered };
+      }),
+    ]);
+    const countOf = (status: string) =>
+      byStatus.find((r: { status: string }) => r.status === status)?._count._all ?? 0;
+    return {
+      total: byStatus.reduce(
+        (sum: number, r: { _count: { _all: number } }) => sum + r._count._all,
+        0,
+      ),
+      unread: countOf('UNREAD'),
+      open: countOf('OPEN'),
+      pending: countOf('PENDING'),
+      closed: countOf('CLOSED'),
+      priority,
+      unassigned,
+      unanswered,
+    };
   }
 
   async listConversations(tenantId: string, q: ListConversationsQuery) {
-    const page = Math.max(1, q.page ?? 1);
-    const limit = Math.min(100, Math.max(1, q.limit ?? 30));
+    const page =
+      Number.isFinite(q.page) && (q.page as number) > 0 ? Math.floor(q.page as number) : 1;
+    const limit =
+      Number.isFinite(q.limit) && (q.limit as number) > 0
+        ? Math.min(100, Math.floor(q.limit as number))
+        : 30;
     const categoryTypes =
       q.category === 'dms'
         ? ({ type: 'DIRECT_MESSAGE' } as const)
@@ -183,6 +193,30 @@ export class InboxService {
         orderBy: [{ priority: 'desc' }, { lastMessageAt: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
+        // mapConv fields only (drops externalThreadId/participantExtId/etc).
+        select: {
+          id: true,
+          platform: true,
+          type: true,
+          status: true,
+          sentiment: true,
+          assignedToUserId: true,
+          participantName: true,
+          participantAvatar: true,
+          lastMessageAt: true,
+          lastMessagePreview: true,
+          messageCount: true,
+          unreadCount: true,
+          subject: true,
+          brandId: true,
+          priority: true,
+          tagsJson: true,
+          socialPageId: true,
+          firstResponseAt: true,
+          closedAt: true,
+          metadataJson: true,
+          lastMessageDirection: true,
+        },
       }),
     ]);
 
@@ -200,11 +234,25 @@ export class InboxService {
         where: { conversationId: id },
         orderBy: { createdAt: 'asc' },
         take: 500,
+        select: {
+          id: true,
+          direction: true,
+          senderName: true,
+          senderAvatar: true,
+          senderExternalId: true,
+          content: true,
+          mediaUrlsJson: true,
+          rawPayloadJson: true,
+          parentMessageId: true,
+          externalMessageId: true,
+          createdAt: true,
+        },
       }),
       getPrisma().inboxInternalNote.findMany({
         where: { conversationId: id },
         orderBy: { createdAt: 'asc' },
         take: 200,
+        select: { id: true, authorUserId: true, content: true, createdAt: true },
       }),
     ]);
 

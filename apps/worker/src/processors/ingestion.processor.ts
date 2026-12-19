@@ -432,6 +432,8 @@ export function startIngestionProcessor(
           json_api_endpoints_failed: counts.jsonApiEndpointsFailed ?? 0,
           json_api_bundles_fetched: counts.jsonApiBundlesFetched ?? 0,
           json_api_failures: counts.jsonApiFailures ?? [],
+          json_api_patterns_seen: counts.jsonApiPatternsSeen ?? 0,
+          json_api_rejected_cross_origin: counts.jsonApiRejectedCrossOrigin ?? 0,
           catalog_rejected_store_locations: counts.catalog?.rejectedStoreLocations ?? 0,
           catalog_incomplete_products: counts.catalog?.incompleteProducts ?? 0,
           catalog_incomplete_reasons: counts.catalog?.incompleteReasons ?? {},

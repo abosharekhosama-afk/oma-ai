@@ -2139,3 +2139,50 @@
     flex-direction: column;
   }
 }
+
+/* Campaigns list layout (single toggle cycles list -> cards -> table). */
+.oma-campaign-list-view {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px 24px;
+  align-content: start;
+}
+.oma-campaign-list-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+.oma-campaign-list-row:hover {
+  border-color: var(--oma-border-strong, var(--oma-border));
+  background: var(--oma-surface-hover);
+}
+.oma-campaign-list-row__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.oma-campaign-list-row__main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oma-campaign-list-row__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@media (max-width: 720px) {
+  .oma-campaign-list-view {
+    padding: 10px 12px 20px;
+  }
+  .oma-campaign-list-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oma-campaign-list-row__meta {
+    justify-content: flex-start;
+  }
+}

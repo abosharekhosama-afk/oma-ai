@@ -1081,3 +1081,237 @@ main.oma-container:has(.oma-notifications-page),
   color: var(--oma-ink-faint);
   font-weight: 500;
 }
+
+/* Notifications redesign (2026-12-19): padded tab bar, bordered cards with a
+   clear title, smaller explanatory body, category + time meta row, and a
+   spaced bell empty state. Applies to the drawer panel and the full page,
+   in every tab. Tokens flip for dark; logical properties keep RTL correct. */
+html body .oma-notifications-panel--categorized .oma-notifications-panel__head {
+  min-height: 56px;
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--oma-border);
+  color: var(--oma-ink);
+}
+html body .oma-notifications-panel__slack {
+  margin: 12px 14px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--oma-border);
+  border-radius: 12px;
+}
+html body .oma-notifications-panel__tabs,
+html body .oma-notifications-page__tabs {
+  gap: 2px;
+  padding: 8px 12px 0;
+  border-bottom: 1px solid var(--oma-border);
+  scrollbar-width: none;
+}
+html body .oma-notifications-panel__tabs button,
+html body .oma-notifications-page__tabs button {
+  gap: 6px;
+  min-height: 36px;
+  padding: 8px 10px 10px;
+  border-bottom: 2px solid transparent;
+  border-radius: 8px 8px 0 0;
+  color: var(--oma-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+html body .oma-notifications-panel__tabs button:hover,
+html body .oma-notifications-page__tabs button:hover {
+  background: var(--oma-surface-hover);
+  color: var(--oma-ink);
+}
+html body .oma-notifications-panel__tabs button.is-active,
+html body .oma-notifications-page__tabs button.is-active {
+  border-bottom-color: var(--oma-primary, #2563eb);
+  color: var(--oma-ink);
+  font-weight: 750;
+}
+html body .oma-notifications-panel__tabs b,
+html body .oma-notifications-page__tabs b {
+  min-width: 20px;
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+html body .oma-notifications-panel__unread-row,
+html body .oma-notifications-page__toolbar {
+  gap: 12px;
+  padding: 12px 18px 4px;
+  color: var(--oma-muted);
+}
+html body .oma-notifications-panel--categorized .oma-notifications-panel__list,
+html body .oma-notifications-page--planable .oma-notifications-page__list {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px 16px;
+  border: 0;
+  background: transparent;
+}
+html body .oma-notification-card {
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--oma-border);
+  border-radius: 12px;
+  background: var(--oma-surface);
+}
+html body .oma-notification-card:hover {
+  background: var(--oma-surface-hover);
+}
+html body .oma-notification-card.is-unread {
+  border-color: var(--oma-border-info, var(--oma-border));
+  background: var(--oma-tint-info-bg-soft, var(--oma-surface-hover));
+  box-shadow: inset 3px 0 0 var(--oma-primary, #2563eb);
+}
+[dir='rtl'] html body .oma-notification-card.is-unread,
+html[dir='rtl'] body .oma-notification-card.is-unread {
+  box-shadow: inset -3px 0 0 var(--oma-primary, #2563eb);
+}
+html body .oma-notification-card__main > a,
+html body .oma-notification-card__main > button {
+  gap: 6px;
+}
+html body .oma-notification-card__message {
+  color: var(--oma-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+html body .oma-notification-card__message-text {
+  display: block;
+  color: var(--oma-ink);
+  font-weight: 700;
+}
+html body .oma-notification-card.is-unread .oma-notification-card__message-text {
+  font-weight: 800;
+}
+html body .oma-notification-card__message-body {
+  display: -webkit-box;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--oma-muted);
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+html body .oma-notification-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+html body .oma-notification-card__category {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--oma-surface-hover);
+  color: var(--oma-muted);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+html body .oma-notification-card__time {
+  gap: 6px;
+  color: var(--oma-ink-faint);
+  font-size: 11px;
+}
+html body .oma-notification-card__preview {
+  margin-top: 2px;
+  padding: 8px;
+  border: 1px solid var(--oma-border);
+  border-radius: 10px;
+  background: var(--oma-surface);
+  color: var(--oma-ink);
+}
+html body .oma-notifications-panel__empty,
+html body .oma-notifications-page--planable .oma-notifications-page__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 14px;
+  padding: 44px 24px;
+  border: 1px dashed var(--oma-border);
+  border-radius: 12px;
+  background: var(--oma-surface);
+  color: var(--oma-muted);
+  text-align: center;
+}
+html body .oma-notifications-panel__empty svg,
+html body .oma-notifications-page--planable .oma-notifications-page__state svg {
+  flex: 0 0 auto;
+  padding: 12px;
+  border-radius: 50%;
+  background: var(--oma-surface-hover);
+  color: var(--oma-ink-faint);
+  box-sizing: content-box;
+}
+html body .oma-notifications-panel__empty p,
+html body .oma-notifications-page--planable .oma-notifications-page__state p {
+  margin: 0;
+  max-width: 32ch;
+  font-size: 13px;
+  line-height: 1.55;
+}
+html body .oma-notifications-panel__loading,
+html body .oma-notifications-panel__error {
+  margin: 14px;
+  padding: 16px;
+}
+html body .oma-notifications-page--planable {
+  padding: 28px;
+}
+html body .oma-notifications-page--planable .oma-notifications-page__head {
+  gap: 16px;
+  padding-bottom: 4px;
+}
+html body .oma-notifications-page--planable .oma-notifications-page__tabs {
+  margin-top: 18px;
+  padding-inline: 4px;
+}
+html body .oma-notifications-page--planable .oma-notifications-page__toolbar {
+  padding-inline: 4px;
+}
+html body .oma-notifications-page--planable .oma-notifications-page__list {
+  padding-inline: 0;
+}
+html body .oma-notifications-page--planable .oma-notification-card {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--oma-border);
+}
+html body .oma-notifications-page--planable .oma-notifications-page__state {
+  margin-inline: 0;
+}
+@media (max-width: 640px) {
+  html body .oma-notifications-panel--categorized .oma-notifications-panel__head {
+    min-height: 56px;
+    padding: 12px 14px 10px;
+    font-size: 16px;
+  }
+  html body .oma-notifications-panel__tabs,
+  html body .oma-notifications-page__tabs {
+    padding-inline: 8px;
+  }
+  html body .oma-notifications-panel__unread-row,
+  html body .oma-notifications-page__toolbar {
+    padding: 10px 14px 2px;
+  }
+  html body .oma-notifications-panel--categorized .oma-notifications-panel__list {
+    padding: 8px 10px 14px;
+  }
+  html body .oma-notifications-page--planable {
+    padding: 18px 14px;
+  }
+  html body .oma-notification-card {
+    padding: 11px;
+  }
+}
+html body .oma-notification-card__avatar-badge.is-listening {
+  background: #0e9f6e;
+}
+html body .oma-notification-card__avatar-badge.is-inbox {
+  background: #4c8dff;
+}

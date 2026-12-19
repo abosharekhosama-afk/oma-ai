@@ -9,7 +9,9 @@ type T = (key: string) => string;
 
 /** "did action" phrase for an audit action; i18n key `activity.verb.<action>` with a safe fallback. */
 export function activityVerb(t: T, item: Pick<ActivityItem, 'action' | 'title'>): string {
-  const key = `activity.verb.${item.action.replace(/\./g, '_')}`;
+  // A legacy/malformed row (null action) must render, not crash the whole page
+  // into the 500 error boundary.
+  const key = `activity.verb.${(item.action ?? '').replace(/\./g, '_')}`;
   const v = t(key);
   if (v && v !== key) return v;
   // Readable localized fallback; item.title is server English and mixed languages.
@@ -76,6 +78,15 @@ function ActivityThumb({
   );
 }
 
+/** Tooltip timestamp; '' for a missing/invalid date (Intl throws RangeError on those). */
+export function fullTime(iso: string | null | undefined, locale: string): string {
+  const at = iso ? new Date(iso).getTime() : Number.NaN;
+  if (Number.isNaN(at)) return '';
+  return fullTimeFormatter(locale.toLowerCase().startsWith('ar') ? 'ar' : 'en').format(
+    new Date(at),
+  );
+}
+
 const FULL_TIME_CACHE = new Map<string, Intl.DateTimeFormat>();
 
 /** Cached formatter: `Date#toLocaleString` builds a new Intl formatter on every call (slow per row). */
@@ -83,9 +94,14 @@ function fullTimeFormatter(lang: 'ar' | 'en') {
   let f = FULL_TIME_CACHE.get(lang);
   if (!f) {
     // Named zone so the tooltip time is unambiguous next to brand-schedule times.
+    // NOTE: dateStyle/timeStyle cannot combine with timeZoneName — Intl throws
+    // TypeError, which crashed every activity row into the 500 error boundary.
     f = new Intl.DateTimeFormat(lang, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
       timeZoneName: 'short',
     });
     FULL_TIME_CACHE.set(lang, f);
@@ -93,8 +109,8 @@ function fullTimeFormatter(lang: 'ar' | 'en') {
   return f;
 }
 
-function initials(name: string): string {
-  const parts = name
+function initials(name: string | null | undefined): string {
+  const parts = (name ?? '')
     .replace(/@.*/, '')
     .split(/[\s._-]+/)
     .filter(Boolean);
@@ -119,9 +135,13 @@ export const ActivityFeedItem = memo(function ActivityFeedItem({
 }) {
   const isAr = locale.toLowerCase().startsWith('ar');
   const target = item.target ?? null;
-  const targetName = target ? (isAr ? target.name.ar || target.name.en : target.name.en) : null;
+  const targetName = target?.name
+    ? isAr
+      ? target.name.ar || target.name.en
+      : target.name.en || target.name.ar
+    : null;
   const isContentActivity = target?.type === 'content';
-  const isCommentAction = item.action.includes('comment');
+  const isCommentAction = (item.action ?? '').includes('comment');
   const snippet =
     isCommentAction && target?.snippet_kind !== 'comment'
       ? ''
@@ -130,7 +150,7 @@ export const ActivityFeedItem = memo(function ActivityFeedItem({
           ? target.snippet.ar || target.snippet.en
           : target.snippet.en
         : '';
-  const fullTime = fullTimeFormatter(isAr ? 'ar' : 'en').format(new Date(item.at));
+  const fullTimeLabel = fullTime(item.at, locale);
   const catKey = `activity.filter.${item.category}`;
   const catTranslated = t(catKey);
   const catLabel =
@@ -171,7 +191,11 @@ export const ActivityFeedItem = memo(function ActivityFeedItem({
           <div className="oma-plx-listening-card__author-text">
             <div className="oma-plx-listening-card__name-row">
               <strong>{item.actor_name}</strong>
-              <time className="oma-plx-activity-card__time" dateTime={item.at} title={fullTime}>
+              <time
+                className="oma-plx-activity-card__time"
+                dateTime={item.at ?? undefined}
+                title={fullTimeLabel || undefined}
+              >
                 {relativeTime(item.at, locale)}
               </time>
             </div>
@@ -183,7 +207,7 @@ export const ActivityFeedItem = memo(function ActivityFeedItem({
 
       <div className="oma-plx-listening-card__body oma-plx-activity-card__body">
         <p className="oma-plx-activity-card__line">
-          {target && targetName ? (
+          {target && targetName && target.href ? (
             <Link
               href={target.href}
               // Dozens of rows would otherwise each prefetch their route while the list scrolls.

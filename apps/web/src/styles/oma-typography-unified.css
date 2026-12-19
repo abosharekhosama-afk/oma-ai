@@ -333,3 +333,11 @@ html[lang='ar'] .ant-notification,
 html[lang='ar'] .ant-popover {
   font-family: var(--font-arabic), var(--font-sans) !important;
 }
+
+/* Cairo on standalone cards outside .oma-shell (admin denied, 404/error). */
+html[lang='ar'] body .admin-hub,
+html[lang='ar'] body .oma-error-state,
+html[dir='rtl'] body .oma-error-state {
+  font-family: var(--font-arabic), var(--font-sans) !important;
+}
+html[lang='ar'] body .oma-error-state__title { font-weight: 800; line-height: 1.45; }

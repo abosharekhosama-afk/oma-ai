@@ -30,19 +30,29 @@
   gap: 8px;
   background: var(--oma-surface-hover);
   border-radius: 10px;
-  padding: 0;
+  padding-inline: 12px;
   height: 36px;
+  min-width: 0;
   color: var(--oma-ink-faint);
   font-size: 14px;
 }
+.plx-topbar-search > svg {
+  flex: 0 0 auto;
+  display: block;
+}
 .plx-topbar-search input {
+  flex: 1 1 auto;
   width: 100%;
+  min-width: 0;
   height: 36px;
+  padding: 0;
   border: 0;
   outline: 0;
   background: transparent;
   color: var(--oma-ink-2);
   font: inherit;
+  line-height: 36px;
+  text-align: start;
 }
 .plx-topbar-search:focus-within {
   background: var(--oma-divider);
@@ -261,11 +271,11 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  border: 1.5px dashed #c6cbd4;
+  border: 1.5px dotted #aeb6c2;
   color: var(--oma-ink-2);
   background: transparent;
-  border-radius: 10px;
-  padding: 9px 16px;
+  border-radius: 999px;
+  padding: 8px 15px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -500,12 +510,13 @@
   border-top: 1px solid #e7eaef;
   margin: 0;
 }
+/* The upgrade / invite / new-workspace buttons stand alone: no backing card. */
 .plx-company-actions {
-  padding: 8px;
-  border: 1px solid #e8ebef;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 4px 14px rgba(17, 24, 39, 0.04);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .plx-action-error {
   border-radius: 10px;
@@ -1151,8 +1162,10 @@
     margin: 0;
   }
   .plx-company-actions {
-    padding: 6px;
-    border-radius: 12px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     box-shadow: none;
   }
   .plx-menu--up {
