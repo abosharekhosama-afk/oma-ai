@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
+import { Cairo } from 'next/font/google';
 import { MOBILE_OPS_ATTR, MOBILE_OPS_VALUE } from '../lib/mobile-ops-flag';
 import { cookies, headers } from 'next/headers';
 import { getCatalog, resolveDir, resolveLocale, t, type Locale } from '@oma/i18n';
@@ -20,6 +21,14 @@ import '../styles/oma-content-calendar-mobile.css';
 import '../styles/oma-list-virtualization.css';
 import '../styles/theme-dark.css';
 import '../styles/settings-panel.css';
+
+const cairo = Cairo({
+  subsets: ['arabic', 'latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  display: 'swap',
+  variable: '--font-cairo',
+  preload: false,
+});
 
 const siteUrl = resolvePublicSiteUrl();
 
@@ -76,6 +85,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       data-theme={serverTheme}
       data-theme-preference={themePref}
       suppressHydrationWarning
+      className={cairo.variable}
     >
       <body data-oma-font="oma-system-ui">
         <Script id="oma-theme-bootstrap" strategy="beforeInteractive">

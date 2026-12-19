@@ -309,3 +309,27 @@ html body .oma-shell .oma-req-page table td {
   line-height: var(--leading-body) !important;
   font-family: inherit !important;
 }
+
+/* Arabic = Cairo everywhere (2026-12-19): no component may impose another
+   family. Form controls do not inherit by default, so name them; Ant portals
+   render outside .oma-shell, so name them too. Mono stays for code only. */
+html[lang='ar'] body,
+html[lang='ar'] button,
+html[lang='ar'] input,
+html[lang='ar'] select,
+html[lang='ar'] textarea,
+html[lang='ar'] .ant-btn,
+html[lang='ar'] .ant-input,
+html[lang='ar'] .ant-select,
+html[lang='ar'] .ant-table,
+html[lang='ar'] .ant-modal,
+html[lang='ar'] .ant-drawer,
+html[lang='ar'] .ant-dropdown,
+html[lang='ar'] .ant-select-dropdown,
+html[lang='ar'] .ant-picker-dropdown,
+html[lang='ar'] .ant-tooltip,
+html[lang='ar'] .ant-message,
+html[lang='ar'] .ant-notification,
+html[lang='ar'] .ant-popover {
+  font-family: var(--font-arabic), var(--font-sans) !important;
+}

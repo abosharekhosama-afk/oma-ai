@@ -229,9 +229,20 @@ export class ScanService {
         getPrisma().discoveredProductService.count({
           where: tenantWhere(tenantId, { scanAttemptId: scanId, kind: 'SERVICE' }),
         }),
+        // Perf: polling target — select only mapped fields, cap rows.
         getPrisma().discoveredProductService.findMany({
           where: tenantWhere(tenantId, { scanAttemptId: scanId }),
           orderBy: { name: 'asc' },
+          take: 1000,
+          select: {
+            id: true,
+            kind: true,
+            name: true,
+            description: true,
+            category: true,
+            priceAmount: true,
+            priceCurrency: true,
+          },
         }),
       ]);
     const catalogOfferings = catalogOfferingsFromDiscoveryRows(catalogRows);

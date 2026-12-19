@@ -160,6 +160,9 @@ export default function DiscoveryProductsPage() {
 
   const stats = useMemo(() => catalogStats(products), [products]);
   const visible = useMemo(() => filterProducts(products, filter), [products, filter]);
+  // Perf: render in pages of 60 — a 2,000-product scan must not mount 2,000 cards.
+  const [renderLimit, setRenderLimit] = useState(60);
+  useEffect(() => setRenderLimit(60), [filter]);
   const filtersActive = Boolean(filter.query.trim() || filter.kind || filter.withMediaOnly);
 
   async function reimport() {
@@ -452,28 +455,35 @@ export default function DiscoveryProductsPage() {
               ) : null}
             </div>
           ) : (
-            <ul className="oma-discovery-products-grid" data-testid="discovery-products-cards">
-              {visible.map((product) => {
-                const linked =
-                  product.source_page_id != null
-                    ? evidenceByPage[product.source_page_id]
-                    : undefined;
-                return (
-                  <li key={product.id}>
-                    <DiscoveryProductCard
-                      brandId={brandId}
-                      product={product}
-                      profileApproved={Boolean(brand.current_approved_profile_version_id)}
-                      evidenceId={linked}
-                      onEvidence={() => (linked ? setEvidenceId(linked) : undefined)}
-                      onUpdated={() => {
-                        if (scanId) void reloadProducts(scanId);
-                      }}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
+            <>
+              <ul className="oma-discovery-products-grid" data-testid="discovery-products-cards">
+                {visible.slice(0, renderLimit).map((product) => {
+                  const linked =
+                    product.source_page_id != null
+                      ? evidenceByPage[product.source_page_id]
+                      : undefined;
+                  return (
+                    <li key={product.id}>
+                      <DiscoveryProductCard
+                        brandId={brandId}
+                        product={product}
+                        profileApproved={Boolean(brand.current_approved_profile_version_id)}
+                        evidenceId={linked}
+                        onEvidence={() => (linked ? setEvidenceId(linked) : undefined)}
+                        onUpdated={() => {
+                          if (scanId) void reloadProducts(scanId);
+                        }}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+              {visible.length > renderLimit ? (
+                <Button type="default" onClick={() => setRenderLimit((n) => n + 60)}>
+                  {t('brand.discovery.showMore')} ({visible.length - renderLimit})
+                </Button>
+              ) : null}
+            </>
           )}
         </>
       )}

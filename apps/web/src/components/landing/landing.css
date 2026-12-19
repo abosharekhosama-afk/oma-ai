@@ -25,7 +25,7 @@
   -webkit-font-smoothing: antialiased;
 }
 .oma-pl-root[dir='rtl'] {
-  font-family: var(--font-tajawal), var(--font-oma-pl), system-ui, sans-serif;
+  font-family: var(--font-arabic, 'Cairo'), system-ui, sans-serif;
 }
 .oma-pl-root *,
 .oma-pl-root *::before,
