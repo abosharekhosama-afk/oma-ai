@@ -57,6 +57,7 @@ export class OpsService {
   private async requireBrand(tenantId: string, brandId: string) {
     const brand = await getPrisma().brandWorkspace.findFirst({
       where: tenantWhere(tenantId, { id: brandId }),
+      select: { status: true },
     });
     if (!brand) throw new DomainError('NOT_FOUND', 'Brand not found', 404, 'errors.not_found');
     if (brand.status === 'ARCHIVED') {
@@ -96,13 +97,12 @@ export class OpsService {
       include: { tasks: true, deliverables: true },
     });
     if (!row) throw new DomainError('NOT_FOUND', 'Request not found', 404, 'errors.not_found');
-    const [data] = await this.enrichRequests([row]);
-    const tasks = await this.enrichTasks(row.tasks);
-    return {
-      data,
-      tasks,
-      deliverables: await this.enrichDeliverables(row.deliverables),
-    };
+    const [[data], tasks, deliverables] = await Promise.all([
+      this.enrichRequests([row]),
+      this.enrichTasks(row.tasks),
+      this.enrichDeliverables(row.deliverables),
+    ]);
+    return { data, tasks, deliverables };
   }
 
   /** Resolve user / brand / campaign labels so the UI never shows raw ULID strings. */
@@ -223,24 +223,27 @@ export class OpsService {
       if (r.assigneeUserId) userIds.add(r.assigneeUserId);
       if (r.createdBy) userIds.add(r.createdBy);
     }
-    const users = userIds.size
-      ? await getPrisma().user.findMany({
-          where: { id: { in: [...userIds] } },
-          select: { id: true, name: true, email: true },
-        })
-      : [];
+    // Assignee names and latest-deliverable links are independent lookups.
+    const [users, deliverables] = await Promise.all([
+      userIds.size
+        ? getPrisma().user.findMany({
+            where: { id: { in: [...userIds] } },
+            select: { id: true, name: true, email: true },
+          })
+        : Promise.resolve([]),
+      // Latest deliverable handed off from each task (readable task → deliverable links).
+      getPrisma().workDeliverable.findMany({
+        where: {
+          tenantId: { in: [...new Set(rows.map((r) => r.tenantId))] },
+          taskId: { in: rows.map((r) => r.id) },
+        },
+        select: { id: true, taskId: true },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
     const userMap = new Map(
       users.map((u) => [u.id, (u.name && u.name.trim()) || u.email || 'Team member']),
     );
-    // Latest deliverable handed off from each task (for readable task → deliverable links).
-    const deliverables = await getPrisma().workDeliverable.findMany({
-      where: {
-        tenantId: { in: [...new Set(rows.map((r) => r.tenantId))] },
-        taskId: { in: rows.map((r) => r.id) },
-      },
-      select: { id: true, taskId: true },
-      orderBy: { createdAt: 'desc' },
-    });
     const deliverableByTask = new Map<string, string>();
     for (const d of deliverables) {
       if (d.taskId && !deliverableByTask.has(d.taskId)) deliverableByTask.set(d.taskId, d.id);
@@ -288,7 +291,10 @@ export class OpsService {
       if (r.taskId) taskIds.add(r.taskId);
     }
     const prisma = getPrisma();
-    const [users, brands, campaigns, requests, tasks] = await Promise.all([
+    const versionIds = rows
+      .map((r) => r.currentVersionId)
+      .filter((id): id is string => Boolean(id));
+    const [users, brands, campaigns, requests, tasks, versions] = await Promise.all([
       userIds.size
         ? prisma.user.findMany({
             where: { id: { in: [...userIds] } },
@@ -319,6 +325,12 @@ export class OpsService {
             select: { id: true, titleEn: true, titleAr: true },
           })
         : Promise.resolve([]),
+      versionIds.length
+        ? prisma.workDeliverableVersion.findMany({
+            where: { id: { in: versionIds } },
+            select: { id: true, assetUrl: true, assetId: true, label: true },
+          })
+        : Promise.resolve([]),
     ]);
     const userMap = new Map(
       users.map((u) => [u.id, (u.name && u.name.trim()) || u.email || 'Team member']),
@@ -327,15 +339,6 @@ export class OpsService {
     const campaignMap = new Map(campaigns.map((c) => [c.id, c.nameEn || c.nameAr || 'Campaign']));
     const requestMap = new Map(requests.map((r) => [r.id, r.titleEn || r.titleAr || 'Request']));
     const taskMap = new Map(tasks.map((t) => [t.id, t.titleEn || t.titleAr || 'Task']));
-    const versionIds = rows
-      .map((r) => r.currentVersionId)
-      .filter((id): id is string => Boolean(id));
-    const versions = versionIds.length
-      ? await prisma.workDeliverableVersion.findMany({
-          where: { id: { in: versionIds } },
-          select: { id: true, assetUrl: true, assetId: true, label: true },
-        })
-      : [];
     const versionAssetMap = new Map<string, string | null>(
       versions.map((v) => [v.id, (v.assetUrl as string | null) ?? null]),
     );
@@ -556,21 +559,37 @@ export class OpsService {
       where,
       orderBy: { updatedAt: 'desc' },
       take: 200,
-      include: {
-        checklistItems: { select: { done: true } },
-        _count: { select: { comments: true } },
-      },
+      include: { _count: { select: { comments: true } } },
     });
     // Board cards need assignee name + lightweight comment/checklist counts.
-    const enriched = await this.enrichTasks(rows);
+    // Checklist totals come from one groupBy instead of shipping every
+    // checklist row of every task just to count them.
+    const [enriched, checklistCounts] = await Promise.all([
+      this.enrichTasks(rows),
+      rows.length
+        ? getPrisma().workTaskChecklistItem.groupBy({
+            by: ['taskId', 'done'],
+            where: { tenantId, taskId: { in: rows.map((r) => r.id) } },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+    ]);
+    const checklistByTask = new Map<string, { total: number; done: number }>();
+    for (const c of checklistCounts) {
+      const entry = checklistByTask.get(c.taskId) ?? { total: 0, done: 0 };
+      entry.total += c._count._all;
+      if (c.done) entry.done += c._count._all;
+      checklistByTask.set(c.taskId, entry);
+    }
     return {
       data: enriched.map((task, i) => {
         const row = rows[i]!;
+        const checklist = checklistByTask.get(row.id) ?? { total: 0, done: 0 };
         return {
           ...task,
           comment_count: row._count.comments,
-          checklist_total: row.checklistItems.length,
-          checklist_done: row.checklistItems.filter((c) => c.done).length,
+          checklist_total: checklist.total,
+          checklist_done: checklist.done,
         };
       }),
     };

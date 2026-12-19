@@ -225,18 +225,6 @@ function ShellBreadcrumb({ onOpenSettings }: { onOpenSettings: () => void }) {
               />
             </li>
           ) : null}
-          {isCampaigns ? (
-            <li className="oma-breadcrumb-campaign-tabs-wrap">
-              <span className="oma-breadcrumb-sep" aria-hidden>
-                /
-              </span>
-              <span
-                className="oma-campaign-tabs-slot"
-                id="oma-campaign-tabs-slot"
-                data-testid="shell-campaign-tabs-slot"
-              />
-            </li>
-          ) : null}
         </ol>
       </nav>
     );

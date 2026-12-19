@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../lib/use-locale';
 import { api } from '../../lib/api';
-import { AppstoreOutlined, PlusOutlined, SettingOutlined } from '../ui/lucide-icons';
+import { AppstoreOutlined, SettingOutlined } from '../ui/lucide-icons';
 import { setActiveBrandId } from '../../lib/active-brand';
 
 type Me = {
@@ -196,19 +196,6 @@ export function WorkspaceRow({ collapsed = false, onOpenSettings }: WorkspaceRow
                       ) : null}
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="oma-ws-menu-item"
-                    data-testid="workspace-row-new"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      window.location.assign('/app/workspaces/new');
-                    }}
-                  >
-                    <PlusOutlined width={16} height={16} />
-                    <span>{t('shell.newWorkspace') || 'New workspace'}</span>
-                  </button>
                   <button
                     type="button"
                     role="menuitem"

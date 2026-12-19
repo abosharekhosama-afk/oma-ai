@@ -116,9 +116,13 @@ export function ReviewCollaboration({
               <li key={item.id}>
                 <span className="oma-badge">{item.kind}</span> {item.action}{' '}
                 <span className="oma-muted">
+                  {/* dateStyle/timeStyle + timeZoneName throws TypeError in Intl */}
                   {new Date(item.created_at).toLocaleString(locale, {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
                     timeZoneName: 'short',
                   })}
                 </span>

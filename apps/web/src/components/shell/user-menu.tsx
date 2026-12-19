@@ -10,6 +10,7 @@ import { useLocale, useT } from '../../lib/use-locale';
 import { usePlatformOperator } from '../../lib/use-platform-operator';
 import { ConfirmActionDialog } from '../ui/confirm-action-dialog';
 import { ShellIcon } from './shell-icons';
+import { openSettings } from '../../lib/settings-dialog';
 import { ShellPopover } from './shell-popover';
 import { ThemeToggle } from './theme-toggle';
 
@@ -215,6 +216,33 @@ export function UserMenu({
         ) : null}
 
         <ThemeToggle />
+
+        <button
+          type="button"
+          className="oma-plx-account-card__item"
+          role="menuitem"
+          data-testid="shell-user-menu-workspace-settings"
+          onClick={() => {
+            setOpen(false);
+            if (onBillingBlocked) {
+              // No workspace yet: workspace settings has nothing to act on.
+              onBillingBlocked();
+            } else if (variant === 'header') {
+              // Header variant lives outside the app shell (workspace management
+              // page), so open the settings card on the workspace home.
+              window.location.assign('/app?settings=workspace');
+            } else {
+              openSettings('workspace');
+            }
+          }}
+        >
+          <span className="oma-plx-account-card__icon" aria-hidden="true">
+            <ShellIcon name="settings" size={16} />
+          </span>
+          <span className="oma-plx-account-card__label">
+            {t('shell.workspaceSettings') || 'Workspace settings'}
+          </span>
+        </button>
 
         <button
           type="button"

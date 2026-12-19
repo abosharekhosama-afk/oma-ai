@@ -47,7 +47,8 @@ const CAP_LABELS: Record<string, string> = {
   'audit.read': 'View activity',
 };
 
-function humanizeAction(action: string): string {
+function humanizeAction(action: string | null | undefined): string {
+  if (!action) return 'Activity';
   if (ACTION_LABELS[action]) return ACTION_LABELS[action];
   return action
     .replace(/[._]/g, ' ')
@@ -124,7 +125,7 @@ export class AuditController {
         'errors.tenant_required',
       );
     const prisma = getPrisma();
-    const { rows, nextCursor } = await this.page(req.oma.tenantId, cursor, limit, category);
+    const { rows, nextCursor } = await this.page(req.oma.tenantId, cursor, limit, category, true);
 
     const actorIds = [
       ...new Set(rows.map((r) => r.actorUserId).filter((id): id is string => Boolean(id))),
@@ -192,14 +193,18 @@ export class AuditController {
 
       return {
         id: r.id,
-        at: r.occurredAt,
+        at:
+          r.occurredAt instanceof Date && !Number.isNaN(r.occurredAt.getTime())
+            ? r.occurredAt
+            : new Date(0),
         action: r.action,
         category: categoryForAction(r.action),
         title,
         summary,
         actor_name: actorName,
         actor_email: actor?.email ?? null,
-        actor_avatar_url: actor?.avatarUrl ?? null,
+        // Same guard as thumbnails: a legacy data: avatar would bloat every page.
+        actor_avatar_url: safeThumb(actor?.avatarUrl) ? actor.avatarUrl : null,
         // Readable target (name + in-app link + optional preview); never a raw ID label.
         target:
           r.targetType && r.targetId
@@ -216,7 +221,13 @@ export class AuditController {
    * returned when another page really exists; the category filter runs in SQL, so a filtered page
    * is always full instead of being thinned out after the fact.
    */
-  private async page(tenantId: string, cursor?: string, limit?: unknown, category?: string) {
+  private async page(
+    tenantId: string,
+    cursor?: string,
+    limit?: unknown,
+    category?: string,
+    slim = false,
+  ) {
     const take = clampActivityLimit(limit);
     const prisma = getPrisma();
     const and: Record<string, unknown>[] = [];
@@ -238,6 +249,23 @@ export class AuditController {
       where: tenantWhere(tenantId, and.length ? { AND: and } : {}),
       orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
       take: take + 1,
+      // Feed/activity only render these fields; beforeRef/ip/correlation ids are
+      // dead weight (and need not ship) on every page. The raw audit list keeps
+      // full rows for audit.read holders.
+      ...(slim
+        ? {
+            select: {
+              id: true,
+              occurredAt: true,
+              actorUserId: true,
+              actorType: true,
+              action: true,
+              targetType: true,
+              targetId: true,
+              afterRef: true,
+            },
+          }
+        : {}),
     });
     const hasMore = fetched.length > take;
     const rows = hasMore ? fetched.slice(0, take) : fetched;
@@ -258,6 +286,16 @@ type ActivityTarget = {
 /** Only real URLs/paths ship in the feed; inline `data:` blobs would bloat every page by MBs. */
 const safeThumb = (u: string | null | undefined): u is string =>
   !!u && u.length < 2048 && /^(https?:|\/)/.test(u);
+
+/** Bilingual target name with legacy-null fallbacks (never ship a null name part). */
+const namePair = (
+  en: string | null | undefined,
+  ar: string | null | undefined,
+  fallback: string,
+) => ({
+  en: en || ar || fallback,
+  ar: ar || en || fallback,
+});
 
 const clip = (v: string | null | undefined, n = 140) => {
   const t = (v ?? '')
@@ -349,7 +387,7 @@ async function resolveActivityTargets(
     const snippet = clip(c.captionEn) || clip(c.captionAr);
     out.set(`ContentItem:${c.id}`, {
       type: 'content',
-      name: { en: c.titleEn, ar: c.titleAr || c.titleEn },
+      name: namePair(c.titleEn, c.titleAr, 'Content'),
       href: `/app/content?item=${encodeURIComponent(c.id)}`,
       thumbnail_url: safeThumb(c.previewAssetUrl)
         ? c.previewAssetUrl
@@ -367,7 +405,7 @@ async function resolveActivityTargets(
     if (!item) continue;
     out.set(`ContentComment:${cm.id}`, {
       type: 'content',
-      name: { en: item.titleEn, ar: item.titleAr || item.titleEn },
+      name: namePair(item.titleEn, item.titleAr, 'Content'),
       href: `/app/content?item=${encodeURIComponent(item.id)}`,
       snippet: { en: clip(cm.bodyEn), ar: clip(cm.bodyAr) || clip(cm.bodyEn) },
       snippet_kind: 'comment',
@@ -376,25 +414,25 @@ async function resolveActivityTargets(
   for (const c of campaigns)
     out.set(`Campaign:${c.id}`, {
       type: 'campaign',
-      name: { en: c.nameEn, ar: c.nameAr || c.nameEn },
+      name: namePair(c.nameEn, c.nameAr, 'Campaign'),
       href: `/app/campaigns/${encodeURIComponent(c.id)}`,
     });
   for (const r of requests)
     out.set(`WorkRequest:${r.id}`, {
       type: 'request',
-      name: { en: r.titleEn, ar: r.titleAr || r.titleEn },
+      name: namePair(r.titleEn, r.titleAr, 'Request'),
       href: `/app/requests/${encodeURIComponent(r.id)}`,
     });
   for (const tk of tasks)
     out.set(`WorkTask:${tk.id}`, {
       type: 'task',
-      name: { en: tk.titleEn, ar: tk.titleAr || tk.titleEn },
+      name: namePair(tk.titleEn, tk.titleAr, 'Task'),
       href: `/app/tasks?task=${encodeURIComponent(tk.id)}`,
     });
   for (const d of deliverables)
     out.set(`WorkDeliverable:${d.id}`, {
       type: 'deliverable',
-      name: { en: d.titleEn, ar: d.titleAr || d.titleEn },
+      name: namePair(d.titleEn, d.titleAr, 'Deliverable'),
       href: `/app/deliverables/${encodeURIComponent(d.id)}`,
       thumbnail_url: safeThumb(d.assetUrl) ? d.assetUrl : null,
     });
@@ -407,7 +445,7 @@ async function resolveActivityTargets(
   for (const b of brands)
     out.set(`BrandWorkspace:${b.id}`, {
       type: 'brand',
-      name: { en: b.name, ar: b.name },
+      name: namePair(b.name, b.name, 'Brand'),
       href: `/app/brands/${encodeURIComponent(b.id)}`,
     });
   return out;

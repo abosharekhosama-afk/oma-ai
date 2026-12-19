@@ -21,6 +21,39 @@ export type ActivityItem = {
 };
 
 export type ActivityCategory = ActivityItem['category'];
+
+/**
+ * Coerce one wire row into a render-safe item. Legacy audit rows (null action /
+ * date / actor, target without a name) previously crashed the feed item render
+ * and took the whole page to the 500 error boundary; they now degrade to
+ * neutral labels instead.
+ */
+export function normalizeActivityItem(raw: Partial<ActivityItem> | null | undefined): ActivityItem {
+  const item = (raw ?? {}) as Partial<ActivityItem>;
+  const at = typeof item.at === 'string' && !Number.isNaN(Date.parse(item.at)) ? item.at : '';
+  const target =
+    item.target && typeof item.target.href === 'string' && item.target.href
+      ? {
+          ...item.target,
+          name: {
+            en: item.target.name?.en || item.target.name?.ar || '',
+            ar: item.target.name?.ar || item.target.name?.en || '',
+          },
+        }
+      : null;
+  return {
+    id: String(item.id ?? ''),
+    at,
+    action: typeof item.action === 'string' ? item.action : '',
+    category: item.category ?? 'other',
+    title: typeof item.title === 'string' ? item.title : '',
+    summary: typeof item.summary === 'string' ? item.summary : '',
+    actor_name: item.actor_name?.trim() ? item.actor_name : 'Someone',
+    actor_email: item.actor_email ?? null,
+    actor_avatar_url: item.actor_avatar_url ?? null,
+    target,
+  };
+}
 export type ActivityPage = { items: ActivityItem[]; next_cursor: string | null };
 
 /** Page size for the feed: small enough to render instantly, large enough to fill a tall screen. */
@@ -50,7 +83,10 @@ export async function listActivity(params?: {
 
   try {
     const res = await api<ActivityPage>(`/api/v1/activity${q}`);
-    return { items: res.items || [], next_cursor: res.next_cursor ?? null };
+    return {
+      items: (res.items || []).map(normalizeActivityItem),
+      next_cursor: res.next_cursor ?? null,
+    };
   } catch (err: unknown) {
     const status = (err as { status?: number })?.status;
     if (status === 429) throw err;
@@ -68,16 +104,18 @@ export async function listActivity(params?: {
       next_cursor: string | null;
     }>(`/api/v1/audit-events/feed${q}`);
     return {
-      items: (res.items || []).map((e) => ({
-        id: e.id,
-        at: e.occurredAt,
-        action: e.action,
-        category: 'other' as const,
-        title: e.action.replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-        summary: e.targetType ? `${e.action} · ${e.targetType}` : e.action,
-        actor_name: e.actorType === 'SYSTEM' ? 'System' : 'A teammate',
-        actor_email: null,
-      })),
+      items: (res.items || []).map((e) =>
+        normalizeActivityItem({
+          id: e.id,
+          at: e.occurredAt,
+          action: e.action,
+          category: 'other' as const,
+          title: (e.action ?? '').replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+          summary: e.targetType ? `${e.action} · ${e.targetType}` : (e.action ?? ''),
+          actor_name: e.actorType === 'SYSTEM' ? 'System' : 'A teammate',
+          actor_email: null,
+        }),
+      ),
       next_cursor: res.next_cursor ?? null,
     };
   }

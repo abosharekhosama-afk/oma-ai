@@ -99,6 +99,10 @@ export function ApprovalsClient() {
         .slice(0, 60)
         .map((i) => i.id);
 
+      // Comment threads only refine the feedback bucket; they must not hold the
+      // whole queue behind up to 60 detail requests. Render rows now and merge
+      // comments in as they arrive (buckets recompute from state).
+      setLoading(false);
       const detailPairs = await mapLimit(approvalIds, 4, async (id) => {
         try {
           const d = await getContentDetail(id);

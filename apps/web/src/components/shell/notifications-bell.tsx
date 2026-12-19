@@ -230,8 +230,13 @@ export function NotificationRow({
       <div className="oma-notification-card__headline">
         <p className="oma-notification-card__message">
           <span className="oma-notification-card__message-text">{label}</span>
-          {body ? <span className="oma-notification-card__message-body"> {body}</span> : null}
+          {body ? <span className="oma-notification-card__message-body">{body}</span> : null}
         </p>
+      </div>
+      <div className="oma-notification-card__meta">
+        <span className={`oma-notification-card__category is-${category}`}>
+          {notificationCategoryLabel(category, locale.toLowerCase().startsWith('ar'))}
+        </span>
         <span className="oma-notification-card__time">
           {formatWhen(n.createdAt, locale)}
           {!n.readAt ? <i aria-label={t('inbox.filter.unread')} /> : null}

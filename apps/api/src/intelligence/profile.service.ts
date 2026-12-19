@@ -27,14 +27,31 @@ export class ProfileService {
 
   async get(tenantId: string, brandId: string, versionId: string) {
     const version = await this.loadVersion(tenantId, brandId, versionId);
-    const insights = await getPrisma().insightClaim.findMany({
-      where: tenantWhere(tenantId, { profileVersionId: versionId }),
-    });
-    const scan = version.scanAttemptId
-      ? await getPrisma().scanAttempt.findFirst({
-          where: tenantWhere(tenantId, { id: version.scanAttemptId }),
-        })
-      : null;
+    // Insights, scan status and review history are independent once the version
+    // row is known: one parallel round-trip instead of four sequential ones.
+    const [insights, scan, reviewDecisions, humanEdits] = await Promise.all([
+      getPrisma().insightClaim.findMany({
+        where: tenantWhere(tenantId, { profileVersionId: versionId }),
+      }),
+      version.scanAttemptId
+        ? getPrisma().scanAttempt.findFirst({
+            where: tenantWhere(tenantId, { id: version.scanAttemptId }),
+            select: { status: true },
+          })
+        : Promise.resolve(null),
+      getPrisma().reviewDecision.findMany({
+        where: tenantWhere(tenantId, { profileVersionId: versionId }),
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+        select: { id: true, action: true, createdAt: true },
+      }),
+      getPrisma().humanEdit.findMany({
+        where: tenantWhere(tenantId, { profileVersionId: versionId }),
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+        select: { id: true, action: true, createdAt: true },
+      }),
+    ]);
     // Shared per-field builder with the approve POST (OMA-003): GET and POST
     // must never disagree about what blocks approval.
     const eligibility = evaluateApprovalEligibility(
@@ -47,16 +64,6 @@ export class ProfileService {
         confirmSummary: true,
       }),
     );
-    const reviewDecisions = await getPrisma().reviewDecision.findMany({
-      where: tenantWhere(tenantId, { profileVersionId: versionId }),
-      orderBy: { createdAt: 'desc' },
-      take: 20,
-    });
-    const humanEdits = await getPrisma().humanEdit.findMany({
-      where: tenantWhere(tenantId, { profileVersionId: versionId }),
-      orderBy: { createdAt: 'desc' },
-      take: 20,
-    });
     const sections = version.sectionsJson
       ? (JSON.parse(version.sectionsJson) as Record<string, unknown>)
       : {};
@@ -118,7 +125,10 @@ export class ProfileService {
   }
 
   async list(tenantId: string, brandId: string, query: { cursor?: string; limit?: number }) {
-    const limit = Math.min(query.limit ?? 25, 100);
+    const limit =
+      Number.isFinite(query.limit) && (query.limit as number) > 0
+        ? Math.min(Math.floor(query.limit as number), 100)
+        : 25;
     const rows = await getPrisma().profileVersion.findMany({
       where: tenantWhere(tenantId, {
         brandId,
@@ -126,7 +136,17 @@ export class ProfileService {
       }),
       orderBy: { createdAt: 'desc' },
       take: limit + 1,
-      include: {
+      // Summary fields only: sectionsJson/coverageSnapshotJson are the largest
+      // columns in the schema and were shipped for every version then dropped
+      // by the mapper below.
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        approvedAt: true,
+        scanAttemptId: true,
+        aiAvailability: true,
+        analysisStatus: true,
         scanAttempt: { select: { id: true, status: true, finishedAt: true } },
       },
     });

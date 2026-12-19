@@ -306,10 +306,11 @@ export function PlanableDashboard() {
       membership.tenant_name.toLowerCase().includes(normalizedWorkspaceQuery),
     );
   }, [others, normalizedWorkspaceQuery]);
-  // OMA-029: accounts may own multiple workspaces (one per client).
-  const canCreateWorkspace = true;
   /** Signed in, but no workspace yet: billing, settings, team and invites have nothing to act on. */
   const noWorkspace = hasNoWorkspace(me);
+  // Owner order (2026-12-19): the create-workspace entry is first-entry only.
+  // Once a workspace exists the button is hidden (no additional-workspace entry here).
+  const canCreateWorkspace = noWorkspace;
 
   function needWorkspace() {
     setCompanyMenuOpen(false);
@@ -330,7 +331,7 @@ export function PlanableDashboard() {
     if (!me || !canCreateWorkspace) return;
     if (new URLSearchParams(window.location.search).get('create') !== '1') return;
     window.history.replaceState(null, '', window.location.pathname);
-    createNewTenantRef.current = (me.memberships?.length ?? 0) > 0;
+    createNewTenantRef.current = false;
     createdTenantRef.current = null;
     createdBrandId.current = null;
     setCreateOpen(true);
