@@ -15,8 +15,13 @@ export const LocaleContext = createContext<Locale>('en');
  * layout before every other client component so the catalog is in place for their first
  * render (the browser bundle no longer ships the message JSON; see `@oma/i18n/client`).
  */
-export function I18nCatalog({ locale, messages }: { locale: Locale; messages: Catalog }) {
-  registerCatalog(locale, messages);
+export function I18nCatalog({ locale }: { locale: Locale }) {
+  // Catalog arrives via the immutable hashed script loaded before hydration
+  // (see lib/i18n-catalog-script); registering here keeps t() ready for the
+  // first client render without serializing messages into every HTML page.
+  const payload = (globalThis as { __OMA_CATALOG__?: { locale: Locale; messages: Catalog } })
+    .__OMA_CATALOG__;
+  if (payload && payload.locale === locale) registerCatalog(locale, payload.messages);
   return null;
 }
 
