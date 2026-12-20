@@ -5194,5 +5194,17 @@
   "ads.ai.insights.confidence.high": "High confidence",
   "ads.ai.listening.action.promote_related_content": "Suggested: promote related content into this moment",
   "ads.ai.listening.action.pause_and_review": "Suggested: pause promotion and review sentiment first",
-  "ads.ai.listening.action.monitor": "Suggested: monitor — no promotion move yet"
+  "ads.ai.listening.action.monitor": "Suggested: monitor — no promotion move yet",
+  "public.solutions.meta.title": "Solutions — OMA for agencies, brands & marketing teams",
+  "public.solutions.meta.description": "How agencies, brands, clinics, restaurants, stores and in-house teams run content, approvals, promotion and results in OMA.",
+  "public.services.meta.title": "Services — everything OMA does",
+  "public.services.meta.description": "Brands and website scan, strategy, calendar and publishing, approvals, requests and tasks, ads promotion with AI, listening, analytics, Work Drive, roles and SSO — with live plan pricing.",
+  "public.about.meta.title": "About OMA",
+  "public.about.meta.description": "OMA by IMKAN is the calm operating system for social content: briefs, drafts, approvals, publishing, promotion and measurement in Arabic and English.",
+  "public.docs.meta.title": "OMA documentation",
+  "public.docs.meta.description": "Guides for brands and scanning, content and approvals, requests and tasks, campaigns, ads promotion and AI, listening, analytics, roles, SSO, billing and FAQ.",
+  "public.nav.solutions": "Solutions",
+  "public.nav.services": "Services",
+  "public.nav.docs": "Docs",
+  "public.nav.about": "About"
 }

@@ -33,7 +33,17 @@ export function resolvePublicSiteUrl(): URL {
 }
 
 /** Paths indexable by search engines (marketing + auth entry + legal). */
-export const PUBLIC_INDEXABLE_PATHS = ['/', '/login', '/register', '/privacy', '/terms'] as const;
+export const PUBLIC_INDEXABLE_PATHS = [
+  '/',
+  '/solutions',
+  '/services',
+  '/about',
+  '/docs',
+  '/login',
+  '/register',
+  '/privacy',
+  '/terms',
+] as const;
 
 export function publicSiteIndexable(): boolean {
   const url = resolvePublicSiteUrl();

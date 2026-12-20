@@ -193,9 +193,16 @@ export function LandingPage() {
   const lit = Math.round(progress * words.length);
   const year = new Date().getFullYear();
   const navLinks = [
+    ['/solutions', c.nav.solutions],
+    ['/services', c.nav.services],
+    ['#pricing', c.nav.pricing],
+    ['/docs', c.nav.docs],
+    ['/about', c.nav.about],
+  ] as const;
+  const footLinks = [
+    ...navLinks,
     ['#features', c.nav.features],
     ['#workflow', c.nav.workflow],
-    ['#pricing', c.nav.pricing],
     ['#faq', c.nav.faq],
   ] as const;
 
@@ -638,7 +645,7 @@ export function LandingPage() {
           <div className="oma-pl-foot__cols">
             <div>
               <h4>{c.footer.product}</h4>
-              {navLinks.map(([href, label]) => (
+              {footLinks.map(([href, label]) => (
                 <a key={href} href={href}>
                   {label}
                 </a>
