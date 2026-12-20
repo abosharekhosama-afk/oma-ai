@@ -31,6 +31,7 @@ import {
   sectionContainsPath,
 } from './nav-config';
 import { BrandPagesNav } from './brand-pages-nav';
+import { useCapabilities } from '../../lib/use-capabilities';
 import { ReloadOutlined } from '../ui/lucide-icons';
 import { ShellIcon } from './shell-icons';
 import { UserMenu } from './user-menu';
@@ -47,6 +48,7 @@ import { OmaIconAction } from '../ui/oma-icon-action';
 
 function RailNav({ collapsed }: { collapsed: boolean }) {
   const t = useT();
+  const caps = useCapabilities();
   const pathname = usePathname() || '/app';
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => {
@@ -69,7 +71,14 @@ function RailNav({ collapsed }: { collapsed: boolean }) {
       aria-label={section.hideLabel ? t(section.labelKey) : undefined}
       aria-labelledby={section.hideLabel ? undefined : `nav-${section.id}`}
     >
-      {section.items.map((item) => (
+      {section.items
+        .filter(
+          (item) =>
+            !item.requiresCapability ||
+            caps.capabilities.includes(item.requiresCapability) ||
+            caps.capabilities.includes('tenant.manage'),
+        )
+        .map((item) => (
         <li key={item.href}>
           <NavLink
             href={item.href}
@@ -319,6 +328,8 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         ? t('nav.content')
         : isCampaignsWorkspace
           ? t('nav.campaigns')
+          : pathname === '/app/ads' || pathname.startsWith('/app/ads/')
+            ? t('nav.ads')
           : isBrandsList
             ? t('brand.list.title') || t('shell.brand')
             : isInboxWorkspace

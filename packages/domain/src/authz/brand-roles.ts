@@ -35,6 +35,8 @@ const APPROVER_EXTRA = new Set([
   'brand.insight.decide',
   'brief.approve',
   'brief.comment',
+  /** Only when ads.manage was explicitly granted at workspace level. */
+  'ads.manage',
 ]);
 
 /**
@@ -55,6 +57,8 @@ const VIEWER_EXTRA = new Set([
   'strategy.comment',
   'brief.approve',
   'brief.comment',
+  /** Only when ads.manage was explicitly granted at workspace level. */
+  'ads.manage',
 ]);
 
 function isReadOnly(code: string) {

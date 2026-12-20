@@ -82,6 +82,9 @@ function notificationTitle(type: string): string {
     'listening.alert_fired': 'Listening alert',
     'listening.source_unhealthy': 'Listening source needs attention',
     'inbox.message': 'New inbox message',
+    'ads.ai_warning_severe': 'Ad campaign needs attention',
+    'ads.spend_cap_reached': 'Ad spend cap reached',
+    'ads.campaign_ended': 'Ad campaign ended',
   };
   return map[type] ?? type.replace(/\./g, ' ');
 }
@@ -113,6 +116,10 @@ function notificationBody(type: string): string {
     'listening.source_unhealthy':
       'A listening source returned nothing for 7 days or keeps failing.',
     'inbox.message': 'You have a new social inbox conversation.',
+    'ads.ai_warning_severe':
+      'A severe ads intelligence warning was raised. Review the recommended action — nothing changes without your approval.',
+    'ads.spend_cap_reached': 'An ad campaign reached its approved budget cap.',
+    'ads.campaign_ended': 'An ad campaign passed its end date.',
   };
   return map[type] ?? 'You have a new notification.';
 }

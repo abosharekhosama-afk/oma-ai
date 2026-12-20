@@ -1,6 +1,7 @@
 import { api } from './api';
 
-export type PlanablePerm = 'view' | 'approve' | 'edit' | 'publish' | 'analyze' | 'engage' | 'admin';
+export type PlanablePerm =
+  'view' | 'approve' | 'edit' | 'publish' | 'analyze' | 'engage' | 'ads' | 'admin';
 
 export type MembershipType = 'team' | 'client';
 
@@ -27,6 +28,7 @@ const CAP_MAP: Record<PlanablePerm, string[]> = {
   publish: ['content.schedule'],
   analyze: ['analytics.read'],
   engage: ['strategy.comment', 'deliverable.annotate'],
+  ads: ['ads.manage'],
   admin: ['membership.manage', 'membership.invite', 'capability.assign', 'tenant.manage'],
 };
 
@@ -44,6 +46,7 @@ export function capabilitiesToPermissions(caps: string[]): Record<PlanablePerm, 
     publish: has(CAP_MAP.publish),
     analyze: has(CAP_MAP.analyze),
     engage: has(CAP_MAP.engage),
+    ads: has(CAP_MAP.ads),
     admin: has(CAP_MAP.admin),
   };
 }
@@ -55,6 +58,7 @@ export const PERMISSION_LABELS: Record<PlanablePerm, { en: string; ar: string }>
   publish: { en: 'Schedule posts', ar: 'جدولة المنشورات' },
   analyze: { en: 'View analytics', ar: 'عرض التحليلات' },
   engage: { en: 'Comment & annotate', ar: 'التعليق والملاحظات' },
+  ads: { en: 'Manage ads & promotion', ar: 'إدارة الإعلانات والترويج' },
   admin: { en: 'Manage members & settings', ar: 'إدارة الأعضاء والإعدادات' },
 };
 

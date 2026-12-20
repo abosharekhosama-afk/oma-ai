@@ -43,13 +43,13 @@ export class MetaAdsClient {
     return this.env.META_GRAPH_VERSION || 'v21.0';
   }
 
-  authorizeUrl(state: string, redirectUri: string) {
+  authorizeUrl(state: string, redirectUri: string, scopes: readonly string[] = META_ADS_SCOPES) {
     const q = new URLSearchParams({
       client_id: this.env.META_APP_ID ?? '',
       redirect_uri: redirectUri,
       state,
       response_type: 'code',
-      scope: META_ADS_SCOPES.join(','),
+      scope: scopes.join(','),
     });
     return `https://www.facebook.com/${this.v}/dialog/oauth?${q}`;
   }

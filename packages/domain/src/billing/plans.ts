@@ -56,6 +56,8 @@ export type PlanFeatures = {
   workdrive: boolean;
   /** Workspace SSO (OIDC/SAML) with domain verification and enforcement. */
   sso: boolean;
+  /** Ads & Promotion: paid campaign planning, approval and demo/live metrics. */
+  ads_promotion: boolean;
 };
 
 export type PlanDefinition = {
@@ -141,6 +143,7 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
       ai_assist: true,
       workdrive: true,
       sso: false,
+      ads_promotion: true,
     },
   },
   pro: {
@@ -179,6 +182,7 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
       ai_assist: true,
       workdrive: true,
       sso: false,
+      ads_promotion: true,
     },
   },
   agency: {
@@ -216,6 +220,7 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
       ai_assist: true,
       workdrive: true,
       sso: true,
+      ads_promotion: true,
     },
   },
 };
@@ -467,5 +472,10 @@ export const PLAN_FEATURE_MESSAGES: Record<string, { en: string; ar: string; mes
       en: 'Publishing isn’t available on your current plan.',
       ar: 'النشر غير متاح في خطتك الحالية.',
       messageKey: 'errors.plan_feature.publishing',
+    },
+    ads_promotion: {
+      en: 'Ads & Promotion is not included in your current plan. Upgrade to run paid campaigns.',
+      ar: 'الإعلانات والترويج غير مشمولة في خطتك الحالية. رقِّ الخطة لتشغيل الحملات المدفوعة.',
+      messageKey: 'errors.plan_feature.ads_promotion',
     },
   };

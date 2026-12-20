@@ -62,6 +62,8 @@ import { PlatformAdminController } from './platform/platform-admin.controller';
 import { PlatformHealthController } from './platform/platform-health.controller';
 import { HelpdeskController } from './helpdesk/helpdesk.controller';
 import { AutomationController } from './automation/automation.controller';
+import { AdsController } from './ads/ads.controller';
+import { AdsAiController } from './ads/ads-ai.controller';
 import { SupportController } from './platform/support.controller';
 import { SearchController } from './search/search.controller';
 import { ExportController } from './export/export.controller';
@@ -125,6 +127,8 @@ import { ExportController } from './export/export.controller';
     SupportController,
     HelpdeskController,
     AutomationController,
+    AdsController,
+    AdsAiController,
     SearchController,
     ExportController,
   ],

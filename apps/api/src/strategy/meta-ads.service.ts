@@ -1,8 +1,9 @@
-import { getPrisma, syncBrandMetaAds, tenantWhere } from '@oma/db';
+import { adsPrisma, getPrisma, mirrorMetaAdsLink, syncBrandMetaAds, tenantWhere } from '@oma/db';
 import {
   DomainError,
   MetaAdsClient,
-  META_ADS_SCOPES,
+  metaAdsScopesForEnv,
+  metaAdsWriteEnabled,
   decryptToken,
   encryptToken,
   metaAdsModeFromEnv,
@@ -60,8 +61,10 @@ export class MetaAdsService {
     return {
       data: {
         mode: metaAdsModeFromEnv(),
-        read_only: true,
-        scopes: [...META_ADS_SCOPES],
+        // Read-only unless META_ADS_WRITE=1 in live mode (ads_management etc.).
+        read_only: !metaAdsWriteEnabled(),
+        write_enabled: metaAdsWriteEnabled(),
+        scopes: metaAdsScopesForEnv(),
         status: link?.status ?? 'NOT_CONNECTED',
         ad_account_id: link?.adAccountId ?? null,
         ad_account_name: link?.adAccountName ?? null,
@@ -83,7 +86,13 @@ export class MetaAdsService {
     await getPrisma().metaAdsOAuthState.create({
       data: { id, tenantId, brandId, userId, expiresAt: new Date(Date.now() + STATE_TTL_MS) },
     });
-    return { data: { authorize_url: this.client().authorizeUrl(id, redirectUri()) } };
+    return {
+      data: {
+        authorize_url: this.client().authorizeUrl(id, redirectUri(), metaAdsScopesForEnv()),
+        scopes: metaAdsScopesForEnv(),
+        write_enabled: metaAdsWriteEnabled(),
+      },
+    };
   }
 
   private async connectFixture(tenantId: string, userId: string, brandId: string) {
@@ -222,6 +231,9 @@ export class MetaAdsService {
             : 'CONNECTED',
       },
     });
+    await mirrorMetaAdsLink(adsPrisma(), link as unknown as Record<string, unknown>).catch(
+      () => undefined,
+    );
     await this.audit.write({
       tenantId,
       actorUserId: userId,
@@ -277,6 +289,27 @@ export class MetaAdsService {
   async disconnect(tenantId: string, userId: string, brandId: string) {
     await this.brand(tenantId, brandId);
     await getPrisma().metaAdsLink.deleteMany({ where: { tenantId, brandId } });
+    await adsPrisma()
+      .adAccountLink.upsert({
+        where: { tenantId_brandId_platform: { tenantId, brandId, platform: 'meta' } },
+        create: {
+          id: newId(),
+          tenantId,
+          brandId,
+          platform: 'meta',
+          status: 'NOT_CONNECTED',
+        },
+        update: {
+          status: 'NOT_CONNECTED',
+          externalAccountId: null,
+          externalAccountName: null,
+          pageId: null,
+          igAccountId: null,
+          whatsappNumber: null,
+          lastError: null,
+        },
+      })
+      .catch(() => undefined);
     await this.audit.write({
       tenantId,
       actorUserId: userId,

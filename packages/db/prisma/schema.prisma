@@ -1738,6 +1738,10 @@ model MetaAdsLink {
   adAccountId    String?
   adAccountName  String?
   currency       String?
+  /// Selected publishing assets for ads creation (mirrored to AdAccountLink).
+  pageId         String?
+  igAccountId    String?
+  whatsappNumber String?
   accessTokenEnc String?
   tokenExpiresAt DateTime?
   lastSyncAt     DateTime?
@@ -3934,4 +3938,243 @@ model AutomationRun {
 
   @@index([tenantId, createdAt])
   @@index([ruleId, createdAt])
+}
+
+/// Ads & Promotion: a paid campaign (distinct from organic Campaign and from
+/// strategy PaidSpendEntry actuals). Status/mode/platform/objective are
+/// validated by @oma/domain ads module; live delivery requires a connected
+/// ad account (MetaAdsLink for meta) — demo mode simulates metrics only.
+model AdCampaign {
+  id            String         @id
+  tenantId      String
+  brandId       String
+  contentItemId String?
+  name          String
+  /// meta | google | tiktok | linkedin
+  platform      String
+  /// traffic | engagement | leads | sales | awareness
+  objective     String
+  /// draft | pending_approval | paused | active | completed
+  status        String         @default("draft")
+  /// demo | live; null until first activation
+  mode          String?
+  budgetTotal   Decimal        @db.Decimal(18, 2)
+  budgetDaily   Decimal?       @db.Decimal(18, 2)
+  currency      String         @default("USD")
+  startDate     DateTime       @db.Date
+  endDate       DateTime       @db.Date
+  /// JSON AdAudience (camelCase): { locations, ageMin, ageMax, genders, interests, languages }
+  audienceJson  String         @default("{}")
+  /// JSON AdCreative snapshot: { title, caption, imageUrl }
+  creativeJson  String         @default("{}")
+  destinationUrl String?
+  /// oma = created in OMA; platform = imported from the ad platform.
+  origin        String         @default("oma")
+  /// Provider object ids once created on / imported from the platform.
+  externalCampaignId String?
+  externalAdSetId    String?
+  externalAdId       String?
+  /// Provider-reported status (ACTIVE/PAUSED/ARCHIVED/...); provider wins on sync.
+  externalStatus     String?
+  /// Client idempotency key for provider creation; retries never double-create.
+  idempotencyKey     String?        @unique
+  /// url | whatsapp (click-to-message destination)
+  destinationType    String         @default("url")
+  whatsappNumber     String?
+  lastSyncedAt       DateTime?
+  archivedAt         DateTime?
+  /// Why live activation/sync is blocked (e.g. ad account not connected); cleared on success.
+  blockedReason String?
+  createdBy     String
+  approvedBy    String?
+  approvedAt    DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  metrics       AdMetricDaily[]
+  aiWarnings    AdAiWarning[]
+  copyVariants  AdCopyVariant[]
+
+  @@unique([tenantId, brandId, platform, externalCampaignId])
+  @@index([tenantId, status])
+  @@index([tenantId, brandId, status])
+  @@index([brandId, status])
+}
+
+/// Ads & Promotion: generic ad-account connection per brand+platform.
+/// Meta keeps MetaAdsLink as the token source of truth (existing read-only
+/// insights flow); its row here is a mirror holding selected assets
+/// (page/IG/WhatsApp) and sync state, tokenEnc stays null for meta.
+/// Other platforms store their encrypted token here once connected.
+model AdAccountLink {
+  id                String    @id
+  tenantId          String
+  brandId           String
+  /// meta | google | tiktok | linkedin
+  platform          String
+  /// NOT_CONNECTED | PENDING_ACCOUNT | CONNECTED | NEEDS_RECONNECT | FIXTURE
+  status            String    @default("NOT_CONNECTED")
+  externalAccountId String?
+  externalAccountName String?
+  currency          String?
+  pageId            String?
+  igAccountId       String?
+  whatsappNumber    String?
+  tokenEnc          String?
+  tokenExpiresAt    DateTime?
+  lastSyncAt        DateTime?
+  lastError         String?
+  connectedBy       String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([tenantId, brandId, platform])
+  @@index([tenantId, platform, status])
+}
+
+/// One day of paid performance for an AdCampaign. source: demo | live provider key.
+model AdMetricDaily {
+  id           String     @id
+  tenantId     String
+  adCampaignId String
+  date         DateTime   @db.Date
+  impressions  Int        @default(0)
+  reach        Int        @default(0)
+  clicks       Int        @default(0)
+  spend        Decimal    @db.Decimal(18, 2) @default(0)
+  conversions  Int        @default(0)
+  revenue      Decimal    @db.Decimal(18, 2) @default(0)
+  source       String     @default("demo")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  campaign     AdCampaign @relation(fields: [adCampaignId], references: [id], onDelete: Cascade)
+
+  @@unique([adCampaignId, date, source])
+  @@index([tenantId, date])
+  @@index([adCampaignId, date])
+}
+
+/// Ads AI Intelligence: promote-worthy content suggestion (deterministic
+/// scoring; a human with ads.manage decides). One row per content item;
+/// dismiss/snooze state survives recomputation.
+model AdAiSuggestion {
+  id            String    @id
+  tenantId      String
+  brandId       String
+  contentItemId String
+  score         Float
+  /// active | dismissed | snoozed | expired
+  status        String    @default("active")
+  snoozedUntil  DateTime?
+  dismissedBy   String?
+  dismissedAt   DateTime?
+  /// organic | approved_content — what the score is based on.
+  dataSource    String    @default("organic")
+  /// JSON: score components + organic stats snapshot.
+  signalsJson   String    @default("{}")
+  /// JSON: AdsAiMessage[] reasons (code, params, message_en, message_ar).
+  reasonsJson   String    @default("[]")
+  /// JSON: suggested platform/objective/audience/budget.
+  suggestedJson String    @default("{}")
+  computedAt    DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([tenantId, contentItemId])
+  @@index([tenantId, brandId, status, score])
+}
+
+/// Ads AI Intelligence: underperformance / anomaly warning for one campaign.
+/// Recommended actions are approve-to-apply only; applying never resumes
+/// delivery or increases spend beyond the approved budget.
+model AdAiWarning {
+  id             String    @id
+  tenantId       String
+  brandId        String
+  adCampaignId   String
+  /// underperformance | anomaly_spend_spike | anomaly_cpc_doubling | ...
+  code           String
+  /// info | warning | severe
+  severity       String
+  /// open | acknowledged | applied | resolved
+  status         String    @default("open")
+  /// JSON: AdsAiSignal[]
+  signalsJson    String    @default("[]")
+  /// JSON: AdsAiRecommendedAction[]
+  actionsJson    String    @default("[]")
+  /// JSON: metrics summary + benchmark + analysis text snapshot.
+  metricsJson    String    @default("{}")
+  firstSeenAt    DateTime  @default(now())
+  lastSeenAt     DateTime  @default(now())
+  acknowledgedBy String?
+  acknowledgedAt DateTime?
+  appliedAction  String?
+  appliedBy      String?
+  appliedAt      DateTime?
+  /// JSON: result of the applied safe action (draft ids, new daily budget...).
+  appliedResultJson String?
+  notifiedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  campaign       AdCampaign @relation(fields: [adCampaignId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, adCampaignId, code])
+  @@index([tenantId, brandId, status, severity])
+  @@index([tenantId, status, severity])
+}
+
+/// Ads AI Intelligence: latest computed insights payload per brand
+/// (deterministic narrative/patterns/forecast/allocation/anomalies).
+/// aiEnriched marks optional provider narrative enrichment on top.
+model AdAiInsight {
+  id           String   @id
+  tenantId     String
+  brandId      String
+  /// JSON: full insights payload served by GET /ads/ai/insights.
+  payloadJson  String   @default("{}")
+  aiEnriched   Boolean  @default(false)
+  /// Honest provider error code when enrichment was attempted and failed.
+  aiErrorCode  String?
+  computedAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tenantId, brandId])
+  @@index([tenantId, computedAt])
+}
+
+/// Ads AI Intelligence: ad copy variant draft for a campaign (deterministic
+/// templates, or AI-enriched when a provider is available). Performance
+/// fields are filled from platform data when available; winner logic is
+/// deterministic and needs minimum delivery.
+model AdCopyVariant {
+  id           String    @id
+  tenantId     String
+  brandId      String
+  adCampaignId String
+  contentItemId String?
+  label        String
+  /// direct_benefit | question_hook | problem_solution | social_proof | offer | curiosity | refresh
+  angle        String
+  headline     String
+  primaryText  String
+  cta          String
+  /// en | ar
+  language     String    @default("en")
+  /// template | ai
+  source       String    @default("template")
+  /// draft | selected | archived
+  status       String    @default("draft")
+  impressions  Int       @default(0)
+  clicks       Int       @default(0)
+  spend        Decimal   @db.Decimal(18, 2) @default(0)
+  conversions  Int       @default(0)
+  revenue      Decimal   @db.Decimal(18, 2) @default(0)
+  isWinner     Boolean   @default(false)
+  createdBy    String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  campaign     AdCampaign @relation(fields: [adCampaignId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, adCampaignId, createdAt])
+  @@index([tenantId, brandId, status])
 }

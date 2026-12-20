@@ -159,6 +159,16 @@ async function main() {
       .catch((err) => log.error({ err: String(err) }, 'meta ads daily sync failed'));
   setTimeout(metaAdsDaily, 90_000);
   setInterval(metaAdsDaily, 3 * 60 * 60 * 1000);
+  // Ads & Promotion: provider campaign import + metrics sync for connected links.
+  const adsProviderSync = () =>
+    void import('./brand/ads-provider-sync')
+      .then(({ runAdsProviderSync }) => runAdsProviderSync())
+      .then((res) => {
+        if (res.targets) log.info(res, 'ads provider sync tick');
+      })
+      .catch((err) => log.error({ err: String(err) }, 'ads provider sync failed'));
+  setTimeout(adsProviderSync, 150_000);
+  setInterval(adsProviderSync, 3 * 60 * 60 * 1000);
   startAnalysisProcessor(connection);
   startAiProcessor(connection);
   startInboxProcessor(connection);
@@ -260,6 +270,19 @@ async function main() {
     }
   };
   setInterval(() => void scheduleInboxSync(), 10 * 60 * 1000);
+
+  // Ads AI Intelligence: deterministic recompute for brands with active campaigns
+  // (suggestions/warnings/insights + severe-warning notifications; never spends,
+  // never calls an AI provider unattended; ADS_AI_JOB=false disables).
+  const adsAi = () =>
+    void import('./ads/ads-ai-job')
+      .then(({ runAdsAiJobTick }) => runAdsAiJobTick())
+      .then((res) => {
+        if (!res.skipped && (res.computed || res.failed)) log.info(res, 'ads ai tick');
+      })
+      .catch((err) => log.error({ err: String(err) }, 'ads ai tick failed'));
+  setTimeout(adsAi, 6 * 60_000);
+  setInterval(adsAi, 6 * 60 * 60 * 1000);
 
   const scheduleApprovalReminders = async () => {
     try {
