@@ -5194,5 +5194,17 @@
   "ads.ai.insights.confidence.high": "ثقة عالية",
   "ads.ai.listening.action.promote_related_content": "المقترح: روّج محتوى ذا صلة في هذه اللحظة",
   "ads.ai.listening.action.pause_and_review": "المقترح: أوقف الترويج مؤقتاً وراجع المشاعر أولاً",
-  "ads.ai.listening.action.monitor": "المقترح: راقب — لا خطوة ترويج بعد"
+  "ads.ai.listening.action.monitor": "المقترح: راقب — لا خطوة ترويج بعد",
+  "public.solutions.meta.title": "الحلول — OMA للوكالات والعلامات وفرق التسويق",
+  "public.solutions.meta.description": "كيف تدير الوكالات والعلامات والعيادات والمطاعم والمتاجر والفرق الداخلية المحتوى والموافقات والترويج والنتائج داخل OMA.",
+  "public.services.meta.title": "الخدمات — كل ما يفعله OMA",
+  "public.services.meta.description": "العلامات ومسح الموقع، الاستراتيجية، التقويم والنشر، الموافقات، الطلبات والمهام، الترويج الإعلاني بالذكاء، الاستماع، التحليلات، Work Drive، الأدوار والدخول الموحّد — بأسعار خطط حية.",
+  "public.about.meta.title": "من نحن — OMA",
+  "public.about.meta.description": "OMA من IMKAN نظام التشغيل الهادئ لمحتوى السوشيال: طلبات ومسودات وموافقات ونشر وترويج وقياس بالعربية والإنجليزية.",
+  "public.docs.meta.title": "توثيق OMA",
+  "public.docs.meta.description": "أدلة العلامات والمسح، المحتوى والموافقات، الطلبات والمهام، الحملات، الترويج الإعلاني والذكاء، الاستماع، التحليلات، الأدوار، الدخول الموحّد، الفوترة والأسئلة الشائعة.",
+  "public.nav.solutions": "الحلول",
+  "public.nav.services": "الخدمات",
+  "public.nav.docs": "التوثيق",
+  "public.nav.about": "من نحن"
 }
