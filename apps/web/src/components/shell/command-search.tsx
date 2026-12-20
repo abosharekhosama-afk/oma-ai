@@ -12,6 +12,7 @@ import {
   type GlobalSearchResult,
 } from '../../lib/search-api';
 import { SHELL_NAV_SECTIONS } from './nav-config';
+import { useCapabilities } from '../../lib/use-capabilities';
 
 function navTestId(href: string) {
   return `demo-command-nav${href.split('/').join('-')}`;
@@ -42,6 +43,7 @@ export function CommandSearch({
   trigger?: 'button' | 'none';
 }) {
   const t = useT();
+  const caps = useCapabilities();
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -97,13 +99,20 @@ export function CommandSearch({
 
   const navEntries = useMemo<PaletteItem[]>(() => {
     const flat = SHELL_NAV_SECTIONS.flatMap((section) =>
-      section.items.map((item) => ({
-        key: `nav:${item.href}`,
-        href: item.href,
-        label: t(item.labelKey),
-        hint: t(section.labelKey),
-        keywords: item.href === '/app/tasks' ? 'kanban board tasks board overdue production' : '',
-      })),
+      section.items
+        .filter(
+          (item) =>
+            !item.requiresCapability ||
+            caps.capabilities.includes(item.requiresCapability) ||
+            caps.capabilities.includes('tenant.manage'),
+        )
+        .map((item) => ({
+          key: `nav:${item.href}`,
+          href: item.href,
+          label: t(item.labelKey),
+          hint: t(section.labelKey),
+          keywords: item.href === '/app/tasks' ? 'kanban board tasks board overdue production' : '',
+        })),
     );
     const q = query.trim().toLowerCase();
     const filtered = !q
@@ -118,7 +127,7 @@ export function CommandSearch({
       ...item,
       testId: navTestId(item.href),
     }));
-  }, [query, t]);
+  }, [query, t, caps.capabilities]);
 
   const sections = useMemo<Array<{ key: string; label: string; items: PaletteItem[] }>>(() => {
     const grouped: Array<{ key: string; label: string; items: PaletteItem[] }> =

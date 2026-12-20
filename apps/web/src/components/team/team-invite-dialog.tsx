@@ -17,6 +17,7 @@ const PERM_COLS: PlanablePerm[] = [
   'publish',
   'analyze',
   'engage',
+  'ads',
   'admin',
 ];
 
@@ -30,6 +31,7 @@ function rolePermissions(role: string): Record<PlanablePerm, boolean> {
     publish: ['Contributor', 'Administrator', 'Owner'].includes(role),
     analyze: ['Administrator', 'Owner'].includes(role),
     engage: true,
+    ads: ['Administrator', 'Owner'].includes(role),
     admin: ['Administrator', 'Owner'].includes(role),
   };
 }

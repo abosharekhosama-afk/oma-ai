@@ -437,7 +437,7 @@ export async function checkAdCampaignAlerts(
       where: {
         tenantId,
         status: 'ACTIVE',
-        grants: { some: { revokedAt: null, capabilityCode: 'tenant.manage' } },
+        grants: { some: { revokedAt: null, capabilityCode: { in: ['ads.manage', 'tenant.manage'] } } },
       },
       select: { userId: true },
     })

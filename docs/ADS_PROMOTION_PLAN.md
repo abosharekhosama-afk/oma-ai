@@ -20,7 +20,7 @@ account, paid) are different assets and different OAuth scopes, even on Meta.
   Meta is the reference real implementation (Marketing API via Graph);
   Google/TikTok/LinkedIn implement the same interface behind env+connection
   gates and refuse honestly until configured.
-- API: `apps/api/src/ads/` tenant-scoped, capability `tenant.manage`, plan
+- API: `apps/api/src/ads/` tenant-scoped, capability `ads.manage` (separate grant: owner/admin profiles include it and existing owner/admin memberships are backfilled by migration `20261220050000`; approver/reviewer/editor/viewer/member/client do NOT have it unless explicitly granted per member in Team → Permissions), plan
   gate `ads_promotion` + active-campaign limits, audit on every mutation.
 - Data: `AdCampaign` (origin `oma|platform`, external ids, idempotency key,
   destination type incl. WhatsApp click-to-message), `AdMetricDaily`

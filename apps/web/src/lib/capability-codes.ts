@@ -67,6 +67,7 @@ export const CAPABILITY_LABELS: Record<string, string> = {
   'membership.invite': 'Invite people',
   'membership.manage': 'Manage people',
   'tenant.manage': 'Manage company',
+  'ads.manage': 'Manage ads & promotion',
   'billing.manage': 'Manage billing',
   'capability.assign': 'Assign roles',
 };

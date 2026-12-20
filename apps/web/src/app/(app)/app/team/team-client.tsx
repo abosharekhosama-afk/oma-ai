@@ -67,6 +67,7 @@ const PERM_COLS: PlanablePerm[] = [
   'publish',
   'analyze',
   'engage',
+  'ads',
   'admin',
 ];
 

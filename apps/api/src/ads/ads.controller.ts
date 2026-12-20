@@ -225,7 +225,7 @@ function notFound(what: string) {
 }
 
 /**
- * Ads & Promotion. Tenant-scoped from the session, gated on tenant.manage
+ * Ads & Promotion. Tenant-scoped from the session, gated on ads.manage (separate grant; owner/admin profiles include it, approver/reviewer/editor do not)
  * (same capability as automation/workspace settings) plus the
  * ads_promotion plan feature on create/activate. Live activation creates
  * provider objects PAUSED (write gate META_ADS_WRITE=1 for Meta) and only
@@ -409,7 +409,7 @@ export class AdsController {
 
   @Get('campaigns')
   @UseGuards(CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async listCampaigns(
     @Req() req: Request,
     @Query('brand_id') brandId?: string,
@@ -464,7 +464,7 @@ export class AdsController {
 
   @Post('campaigns')
   @UseGuards(CsrfGuard, CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async createCampaign(@Req() req: Request, @Body() body: Record<string, unknown>) {
     const { tenantId, userId } = this.ctx(req);
     await this.assertAdsFeature(tenantId);
@@ -492,7 +492,7 @@ export class AdsController {
 
   @Get('summary')
   @UseGuards(CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async summary(
     @Req() req: Request,
     @Query('brand_id') brandId?: string,
@@ -557,7 +557,7 @@ export class AdsController {
 
   @Get('campaigns/:id')
   @UseGuards(CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async getCampaign(@Req() req: Request, @Param('id') id: string) {
     const { tenantId } = this.ctx(req);
     const row = await this.loadCampaign(tenantId, id);
@@ -575,7 +575,7 @@ export class AdsController {
 
   @Patch('campaigns/:id')
   @UseGuards(CsrfGuard, CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async updateCampaign(
     @Req() req: Request,
     @Param('id') id: string,
@@ -675,7 +675,7 @@ export class AdsController {
 
   @Post('campaigns/:id/transition')
   @UseGuards(CsrfGuard, CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async transition(
     @Req() req: Request,
     @Param('id') id: string,
@@ -886,7 +886,7 @@ export class AdsController {
 
   @Post('campaigns/:id/metrics/sync')
   @UseGuards(CsrfGuard, CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async syncMetrics(@Req() req: Request, @Param('id') id: string) {
     const { tenantId, userId } = this.ctx(req);
     const current = await this.loadCampaign(tenantId, id);
@@ -929,7 +929,7 @@ export class AdsController {
 
   @Get('connections')
   @UseGuards(CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async connections(@Req() req: Request, @Query('brand_id') brandId?: string) {
     const { tenantId } = this.ctx(req);
     if (!brandId) throw validationError([{ field: 'brand_id', code: 'required' }]);
@@ -938,7 +938,7 @@ export class AdsController {
 
   @Post('connections/:platform/connect')
   @UseGuards(CsrfGuard, CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async connectStart(
     @Req() req: Request,
     @Param('platform') platform: string,
@@ -957,7 +957,7 @@ export class AdsController {
 
   @Get('connections/:platform/accounts')
   @UseGuards(CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async connectionAccounts(
     @Req() req: Request,
     @Param('platform') platform: string,
@@ -974,7 +974,7 @@ export class AdsController {
 
   @Get('connections/:platform/assets')
   @UseGuards(CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async connectionAssets(
     @Req() req: Request,
     @Param('platform') platform: string,
@@ -987,7 +987,7 @@ export class AdsController {
 
   @Post('connections/:platform/select')
   @UseGuards(CsrfGuard, CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async connectionSelect(
     @Req() req: Request,
     @Param('platform') platform: string,
@@ -1008,7 +1008,7 @@ export class AdsController {
 
   @Post('connections/:platform/disconnect')
   @UseGuards(CsrfGuard, CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async connectionDisconnect(
     @Req() req: Request,
     @Param('platform') platform: string,
@@ -1028,7 +1028,7 @@ export class AdsController {
   /** Import provider campaigns (dedupe upsert) + ingest daily metrics. */
   @Post('connections/:platform/sync')
   @UseGuards(CsrfGuard, CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async connectionSync(
     @Req() req: Request,
     @Param('platform') platform: string,
@@ -1050,7 +1050,7 @@ export class AdsController {
   /** Sync one campaign's brand/platform connection now (status + metrics). */
   @Post('campaigns/:id/sync-now')
   @UseGuards(CsrfGuard, CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async syncNow(@Req() req: Request, @Param('id') id: string) {
     const { tenantId, userId } = this.ctx(req);
     const current = await this.loadCampaign(tenantId, id);
@@ -1085,7 +1085,7 @@ export class AdsController {
    */
   @Post('campaigns/:id/manage')
   @UseGuards(CsrfGuard, CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async manage(
     @Req() req: Request,
     @Param('id') id: string,
@@ -1119,7 +1119,7 @@ export class AdsController {
   /** Provider delivery estimate; honest unavailable state, never fabricated. */
   @Post('estimate')
   @UseGuards(CsrfGuard, CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async estimate(@Req() req: Request, @Body() body: Record<string, unknown>) {
     const { tenantId } = this.ctx(req);
     const brandId = typeof body?.brand_id === 'string' ? body.brand_id : '';
@@ -1131,7 +1131,7 @@ export class AdsController {
   /** Kill-switch: pause all active campaigns (optionally one brand). */
   @Post('kill-switch')
   @UseGuards(CsrfGuard, CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async killSwitch(@Req() req: Request, @Body() body: Record<string, unknown>) {
     const { tenantId, userId } = this.ctx(req);
     const brandId = typeof body?.brand_id === 'string' && body.brand_id ? body.brand_id : undefined;
@@ -1140,7 +1140,7 @@ export class AdsController {
 
   @Get('campaigns/:id/export.csv')
   @UseGuards(CapabilitiesGuard)
-  @RequireCapabilities('tenant.manage')
+  @RequireCapabilities('ads.manage')
   async exportCsv(@Req() req: Request, @Param('id') id: string, @Res() res: Response) {
     const { tenantId } = this.ctx(req);
     const row = await this.loadCampaign(tenantId, id);

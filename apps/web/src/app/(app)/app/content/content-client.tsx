@@ -5852,6 +5852,8 @@ export default function ContentPage() {
                           <FileTextOutlined /> {isAr ? 'إعادة نشر' : 'Repost'}
                         </button>
                       </li>
+                      {caps.capabilities.includes('ads.manage') ||
+                      caps.capabilities.includes('tenant.manage') ? (
                       <li>
                         <button
                           type="button"
@@ -5871,6 +5873,7 @@ export default function ContentPage() {
                           <MegaphoneOutlined /> {t('ads.promote')}
                         </button>
                       </li>
+                      ) : null}
                       <li>
                         <button
                           type="button"

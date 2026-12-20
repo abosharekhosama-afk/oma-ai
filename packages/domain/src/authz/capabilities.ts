@@ -56,6 +56,9 @@ export const CAMPAIGN_CAPABILITIES = [
   'campaign.archive',
 ] as const;
 
+/** Ads & Promotion: create/approve/activate/manage paid campaigns and ad-account connections. Separate grant — approver/reviewer/editor roles do NOT include it by default. */
+export const ADS_CAPABILITIES = ['ads.manage'] as const;
+
 export const CONTENT_CAPABILITIES = [
   'content.read',
   'content.create',
@@ -116,6 +119,7 @@ export type CapabilityCode =
   | (typeof STRATEGY_CAPABILITIES)[number]
   | (typeof AI_CAPABILITIES)[number]
   | (typeof CAMPAIGN_CAPABILITIES)[number]
+  | (typeof ADS_CAPABILITIES)[number]
   | (typeof CONTENT_CAPABILITIES)[number]
   | (typeof OPS_CAPABILITIES)[number]
   | (typeof BRIEF_CAPABILITIES)[number]
@@ -177,6 +181,7 @@ export const SYSTEM_PROFILES: Record<string, string[]> = {
     ...STRATEGY_CAPABILITIES,
     ...AI_CAPABILITIES,
     ...CAMPAIGN_CAPABILITIES,
+    ...ADS_CAPABILITIES,
     ...CONTENT_CAPABILITIES,
     ...OPS_CAPABILITIES,
     ...BRIEF_CAPABILITIES,
@@ -195,6 +200,7 @@ export const SYSTEM_PROFILES: Record<string, string[]> = {
     ...STRATEGY_CAPABILITIES,
     ...AI_CAPABILITIES,
     ...CAMPAIGN_CAPABILITIES,
+    ...ADS_CAPABILITIES,
     ...CONTENT_CAPABILITIES,
     ...OPS_CAPABILITIES,
     ...BRIEF_CAPABILITIES,
@@ -212,6 +218,7 @@ export const SYSTEM_PROFILES: Record<string, string[]> = {
     ...BRAND_CAPABILITIES,
     ...STRATEGY_CAPABILITIES,
     ...CAMPAIGN_CAPABILITIES,
+    ...ADS_CAPABILITIES,
     ...CONTENT_CAPABILITIES,
     ...OPS_CAPABILITIES,
     ...BRIEF_CAPABILITIES,

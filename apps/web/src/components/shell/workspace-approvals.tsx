@@ -286,6 +286,7 @@ export function WorkspaceApprovals({
                       publish: false,
                       analyze: false,
                       engage: false,
+                      ads: false,
                       admin: false,
                     }),
                     approve: !canApprove,

@@ -35,6 +35,8 @@ export type NavItem = {
   sectionPath?: string;
   /** Sub-pages shown under the item while its section is open (Planable: Analytics › Overview / Competitors). */
   children?: Array<{ href: string; labelKey: string }>;
+  /** Hidden unless the member holds this capability (e.g. ads.manage). */
+  requiresCapability?: string;
 };
 
 export type NavSection = {
@@ -71,7 +73,7 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
         ],
       },
       { href: '/app/campaigns', labelKey: 'nav.campaigns', icon: 'campaigns' },
-      { href: '/app/ads', labelKey: 'nav.ads', icon: 'ads' },
+      { href: '/app/ads', labelKey: 'nav.ads', icon: 'ads', requiresCapability: 'ads.manage' },
       {
         href: '/app/analytics',
         labelKey: 'nav.analytics',
