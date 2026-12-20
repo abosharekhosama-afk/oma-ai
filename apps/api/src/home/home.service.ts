@@ -259,7 +259,9 @@ export async function buildHome(
         updatedAt: true,
       },
     });
-  const pendingItemsPromise: ReturnType<typeof pendingQuery> =
+  // PrismaPromise is not a plain Promise (branded Symbol.toStringTag), so the
+  // empty fallback cannot be typed as ReturnType<typeof pendingQuery>.
+  const pendingItemsPromise: Promise<Awaited<ReturnType<typeof pendingQuery>>> =
     opts.canApprove === false ? Promise.resolve([]) : pendingQuery();
 
   const [
