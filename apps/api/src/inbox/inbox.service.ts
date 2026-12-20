@@ -230,10 +230,12 @@ export class InboxService {
     if (!c) throw new DomainError('NOT_FOUND', 'Conversation not found', 404, 'errors.not_found');
 
     const [messages, notes] = await Promise.all([
+      // Latest 200 (reversed to chronological below): oldest-500 both bloated
+      // the payload and hid recent messages in long conversations.
       getPrisma().inboxMessage.findMany({
         where: { conversationId: id },
-        orderBy: { createdAt: 'asc' },
-        take: 500,
+        orderBy: { createdAt: 'desc' },
+        take: 200,
         select: {
           id: true,
           direction: true,
@@ -250,8 +252,8 @@ export class InboxService {
       }),
       getPrisma().inboxInternalNote.findMany({
         where: { conversationId: id },
-        orderBy: { createdAt: 'asc' },
-        take: 200,
+        orderBy: { createdAt: 'desc' },
+        take: 100,
         select: { id: true, authorUserId: true, content: true, createdAt: true },
       }),
     ]);
@@ -266,6 +268,8 @@ export class InboxService {
       });
     }
 
+    messages.reverse();
+    notes.reverse();
     const byExternalId = new Map(
       messages
         .filter((row) => row.externalMessageId)

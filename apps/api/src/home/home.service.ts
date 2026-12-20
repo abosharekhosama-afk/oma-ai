@@ -149,19 +149,17 @@ export async function loadBrandSummaries(tenantId: string, now = new Date()) {
   const prisma = getPrisma();
   const weekEnd = new Date(now.getTime() + 7 * DAY);
   const live = { archivedAt: null };
-  const liveBrands = await prisma.brandWorkspace.findMany({
-    where: tenantWhere(tenantId, { ...live, deletedAt: null }),
-    orderBy: { createdAt: 'asc' },
-    select: { id: true, name: true, logoUrl: true },
-  });
-  if (liveBrands.length === 0) return [];
-  const [socialPages, channelRows, pendingRows, weekRows] = await Promise.all([
+
+  // One parallel round: aggregates are tenant-scoped and matched to brands in
+  // summarizeBrandAggregates, so they need not wait for the brand list.
+  const [liveBrands, socialPages, channelRows, pendingRows, weekRows] = await Promise.all([
+    prisma.brandWorkspace.findMany({
+      where: tenantWhere(tenantId, { ...live, deletedAt: null }),
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, name: true, logoUrl: true },
+    }),
     prisma.socialPage.findMany({
-      where: {
-        tenantId,
-        brandId: { in: liveBrands.map((b) => b.id) },
-        status: { not: 'DISCONNECTED' },
-      },
+      where: { tenantId, status: { not: 'DISCONNECTED' } },
       select: { brandId: true, network: true, name: true, avatarUrl: true, status: true },
       orderBy: [{ network: 'asc' }],
     }),
@@ -237,6 +235,32 @@ export async function buildHome(
   const weekEnd = new Date(now.getTime() + 7 * DAY);
   const horizon = new Date(now.getTime() + 14 * DAY);
   const live = { archivedAt: null };
+
+  // Start independent reads now so they overlap the counts/lists below instead
+  // of adding sequential DB round trips (Render <-> database latency each).
+  const weekTzPromise = resolveScheduleTimezone(tenantId);
+  const brandSummariesPromise = loadBrandSummaries(tenantId, now);
+  const pendingQuery = () =>
+    prisma.contentItem.findMany({
+      where: tenantWhere(tenantId, { ...live, approvalState: { in: [...PENDING_APPROVAL] } }),
+      orderBy: { updatedAt: 'desc' },
+      take: 20,
+      select: {
+        id: true,
+        titleEn: true,
+        titleAr: true,
+        captionEn: true,
+        captionAr: true,
+        brandId: true,
+        channel: true,
+        previewAssetUrl: true,
+        approverApproved: true,
+        approverRequired: true,
+        updatedAt: true,
+      },
+    });
+  const pendingItemsPromise: ReturnType<typeof pendingQuery> =
+    opts.canApprove === false ? Promise.resolve([]) : pendingQuery();
 
   const [
     brands,
@@ -379,34 +403,14 @@ export async function buildHome(
   // Planable-style Home additions (additive; existing fields unchanged).
   // "This week" strip = 7 local calendar days starting today in the scheduling timezone
   // (ContentPreferences.defaultTimezone), not UTC midnight. DST-safe (23/25h days).
-  const weekTz = await resolveScheduleTimezone(tenantId);
+  const weekTz = await weekTzPromise;
   const todayKey = dayKey(now, weekTz);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(todayKey, i));
   const dayStart = zonedMidnight(todayKey, weekTz);
   const stripEnd = zonedMidnight(addDays(todayKey, 7), weekTz);
   const [brandSummaries, pendingItems, weekItems] = await Promise.all([
-    // Aggregated in the database (was: every live content item of the tenant, unbounded).
-    loadBrandSummaries(tenantId, now),
-    opts.canApprove === false
-      ? Promise.resolve([])
-      : prisma.contentItem.findMany({
-          where: tenantWhere(tenantId, { ...live, approvalState: { in: [...PENDING_APPROVAL] } }),
-          orderBy: { updatedAt: 'desc' },
-          take: 20,
-          select: {
-            id: true,
-            titleEn: true,
-            titleAr: true,
-            captionEn: true,
-            captionAr: true,
-            brandId: true,
-            channel: true,
-            previewAssetUrl: true,
-            approverApproved: true,
-            approverRequired: true,
-            updatedAt: true,
-          },
-        }),
+    brandSummariesPromise,
+    pendingItemsPromise,
     prisma.contentItem.findMany({
       where: tenantWhere(tenantId, {
         ...live,

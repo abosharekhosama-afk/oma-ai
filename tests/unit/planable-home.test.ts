@@ -9,6 +9,7 @@ vi.mock('@oma/db', () => {
     findMany: (args: unknown) => findMany(args),
     findFirst: vi.fn(async () => null),
     findUnique: vi.fn(async () => null),
+    groupBy: vi.fn(async () => []),
   });
   const prisma = {
     brandWorkspace: model(),

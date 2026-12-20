@@ -14,6 +14,7 @@ import {
   type PostMetrics,
 } from '../../lib/content-api';
 import { useLocale, useT } from '../../lib/use-locale';
+import { setVisibleInterval } from '../../lib/use-request-signal';
 import { useToast } from '../ui/toast';
 import { BarChartOutlined, ClockCircleOutlined, ReloadOutlined } from '../ui/lucide-icons';
 import { NetworkIcon } from './network-icon';
@@ -320,14 +321,15 @@ export function PostAnalyticsPanel({
   const anyQueued = Boolean(data?.targets.some((x) => x.tracking.refresh_queued));
   useEffect(() => {
     if (!anyQueued) return;
-    const id = window.setInterval(() => {
+    // Hidden tabs make no requests; a missed tick runs once on return.
+    const stop = setVisibleInterval(() => {
       if (pollUntil && Date.now() > pollUntil) {
-        window.clearInterval(id);
+        stop();
         return;
       }
       void load({ silent: true });
     }, POLL_MS);
-    return () => window.clearInterval(id);
+    return stop;
   }, [anyQueued, pollUntil, load]);
 
   const targets = data?.targets ?? [];

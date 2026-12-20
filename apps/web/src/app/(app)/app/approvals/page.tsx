@@ -1,7 +1,16 @@
 'use client';
 
-import { ApprovalsClient } from './approvals-client';
+import dynamic from 'next/dynamic';
 
-export default function MyApprovalsPage() {
-  return <ApprovalsClient />;
+import { RouteShimmer } from '../../../../components/ui/route-shimmer';
+
+// Route client loads as its own chunk so the shell paints first and this
+// screen's code is not in First Load JS (same pattern as /app/content).
+const PageClient = dynamic(() => import('./approvals-client').then((m) => m.ApprovalsClient), {
+  ssr: false,
+  loading: () => <RouteShimmer />,
+});
+
+export default function RoutePage() {
+  return <PageClient />;
 }

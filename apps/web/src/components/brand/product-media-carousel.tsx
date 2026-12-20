@@ -366,7 +366,13 @@ export function ProductMediaLightbox({
           playsInline
         />
       ) : (
-        <img className="oma-catalog-lightbox__img" src={item.src} alt={caption} />
+        <img
+          loading="lazy"
+          decoding="async"
+          className="oma-catalog-lightbox__img"
+          src={item.src}
+          alt={caption}
+        />
       )}
       <div className="oma-catalog-lightbox__bar">
         {items.length > 1 ? (

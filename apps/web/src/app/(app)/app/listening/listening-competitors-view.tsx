@@ -683,7 +683,7 @@ export function ListeningCompetitorsView() {
                         <div className="oma-plx-listening-card__author">
                           <span className="oma-plx-listening-card__avatar" aria-hidden>
                             {thumb ? (
-                              <img src={thumb} alt="" />
+                              <img loading="lazy" decoding="async" src={thumb} alt="" />
                             ) : (
                               <span className="oma-listening-avatar-fallback">
                                 {(h.authorName || '?').slice(0, 1)}

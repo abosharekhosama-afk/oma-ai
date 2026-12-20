@@ -1,5 +1,16 @@
-import AdminBillingClient from './admin-billing-client';
+'use client';
 
-export default function AdminBillingPage() {
-  return <AdminBillingClient />;
+import dynamic from 'next/dynamic';
+
+import { RouteShimmer } from '../../../../../components/ui/route-shimmer';
+
+// Route client loads as its own chunk so the shell paints first and this
+// screen's code is not in First Load JS (same pattern as /app/content).
+const PageClient = dynamic(() => import('./admin-billing-client'), {
+  ssr: false,
+  loading: () => <RouteShimmer />,
+});
+
+export default function RoutePage() {
+  return <PageClient />;
 }

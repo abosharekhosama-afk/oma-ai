@@ -874,6 +874,8 @@ export default function BillingClient() {
                     {transfer.preview ? (
                       <figure className="oma-billing__receipt-preview">
                         <img
+                          loading="lazy"
+                          decoding="async"
                           src={transfer.preview}
                           alt={isAr ? 'معاينة الإشعار' : 'Receipt preview'}
                         />

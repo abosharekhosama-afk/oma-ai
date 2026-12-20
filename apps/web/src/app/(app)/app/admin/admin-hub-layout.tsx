@@ -87,13 +87,21 @@ export function AdminHubLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       setCollapsed(window.localStorage.getItem('oma-admin-rail-collapsed') === '1');
-    } catch { /* private mode */ }
-    void getProfile().then(setProfile).catch(() => undefined);
+    } catch {
+      /* private mode */
+    }
+    void getProfile()
+      .then(setProfile)
+      .catch(() => undefined);
   }, []);
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((prev) => {
-      try { window.localStorage.setItem('oma-admin-rail-collapsed', prev ? '0' : '1'); } catch { /* ignore */ }
+      try {
+        window.localStorage.setItem('oma-admin-rail-collapsed', prev ? '0' : '1');
+      } catch {
+        /* ignore */
+      }
       return !prev;
     });
   }, []);
@@ -160,7 +168,10 @@ export function AdminHubLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className={`admin-hub${navOpen ? ' admin-hub--nav-open' : ''}${collapsed ? ' admin-hub--collapsed' : ''}`} dir={isAr ? 'rtl' : 'ltr'}>
+    <div
+      className={`admin-hub${navOpen ? ' admin-hub--nav-open' : ''}${collapsed ? ' admin-hub--collapsed' : ''}`}
+      dir={isAr ? 'rtl' : 'ltr'}
+    >
       <button
         type="button"
         className="admin-hub__backdrop"
@@ -197,8 +208,24 @@ export function AdminHubLayout({ children }: { children: React.ReactNode }) {
             type="button"
             className="admin-hub__collapse-toggle"
             aria-expanded={!collapsed}
-            aria-label={collapsed ? (isAr ? 'توسيع الشريط الجانبي' : 'Expand sidebar') : (isAr ? 'طي الشريط الجانبي' : 'Collapse sidebar')}
-            title={collapsed ? (isAr ? 'توسيع الشريط الجانبي' : 'Expand sidebar') : (isAr ? 'طي الشريط الجانبي' : 'Collapse sidebar')}
+            aria-label={
+              collapsed
+                ? isAr
+                  ? 'توسيع الشريط الجانبي'
+                  : 'Expand sidebar'
+                : isAr
+                  ? 'طي الشريط الجانبي'
+                  : 'Collapse sidebar'
+            }
+            title={
+              collapsed
+                ? isAr
+                  ? 'توسيع الشريط الجانبي'
+                  : 'Expand sidebar'
+                : isAr
+                  ? 'طي الشريط الجانبي'
+                  : 'Collapse sidebar'
+            }
             onClick={toggleCollapsed}
           >
             <ShellIcon name="collapse" size={18} />
@@ -227,11 +254,23 @@ export function AdminHubLayout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
         <div className="admin-hub__rail-foot">
-          <Link href="/app/help" className="admin-hub__menu-item" onClick={closeNav} title={isAr ? 'مركز العميل' : 'Customer help'} aria-label={isAr ? 'مركز العميل' : 'Customer help'}>
+          <Link
+            href="/app/help"
+            className="admin-hub__menu-item"
+            onClick={closeNav}
+            title={isAr ? 'مركز العميل' : 'Customer help'}
+            aria-label={isAr ? 'مركز العميل' : 'Customer help'}
+          >
             <ShellIcon name="requests" size={18} />
             <span className="admin-hub__menu-label">{isAr ? 'مركز العميل' : 'Customer help'}</span>
           </Link>
-          <Link href="/app" className="admin-hub__menu-item" onClick={closeNav} title={isAr ? 'مساحة العمل' : 'Workspace'} aria-label={isAr ? 'مساحة العمل' : 'Workspace'}>
+          <Link
+            href="/app"
+            className="admin-hub__menu-item"
+            onClick={closeNav}
+            title={isAr ? 'مساحة العمل' : 'Workspace'}
+            aria-label={isAr ? 'مساحة العمل' : 'Workspace'}
+          >
             <ShellIcon name="company" size={18} />
             <span className="admin-hub__menu-label">{isAr ? 'مساحة العمل' : 'Workspace'}</span>
           </Link>
@@ -248,7 +287,13 @@ export function AdminHubLayout({ children }: { children: React.ReactNode }) {
             <div className="admin-hub__profile" title={profile?.email ?? ''}>
               {profile?.avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={profile.avatar_url} alt="" className="admin-hub__avatar" />
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  src={profile.avatar_url}
+                  alt=""
+                  className="admin-hub__avatar"
+                />
               ) : (
                 <span className="admin-hub__avatar admin-hub__avatar--initials" aria-hidden="true">
                   {(profile?.name ?? 'O').trim().charAt(0).toUpperCase()}

@@ -7083,7 +7083,12 @@ export default function ContentPage() {
                                               rel="noreferrer"
                                               title={isAr ? 'مرفق' : 'Attachment'}
                                             >
-                                              <img src={`/api/v1/media/${id}/view`} alt="" />
+                                              <img
+                                                loading="lazy"
+                                                decoding="async"
+                                                src={`/api/v1/media/${id}/view`}
+                                                alt=""
+                                              />
                                             </a>
                                           ))}
                                         </div>
@@ -7523,7 +7528,7 @@ export default function ContentPage() {
                 >
                   <span className="oma-channel-accounts__av" aria-hidden>
                     {pg.avatar_url ? (
-                      <img src={pg.avatar_url} alt="" />
+                      <img loading="lazy" decoding="async" src={pg.avatar_url} alt="" />
                     ) : (
                       <span>{(pg.name || '?').slice(0, 1).toUpperCase()}</span>
                     )}

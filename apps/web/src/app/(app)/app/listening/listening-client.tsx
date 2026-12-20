@@ -30,6 +30,7 @@ import {
 import { resolveActiveBrand, useActiveBrandId } from '../../../../lib/active-brand';
 import { listScopedBrands } from '../../../../lib/campaign-api';
 import { useT } from '../../../../lib/use-locale';
+import { setVisibleInterval } from '../../../../lib/use-request-signal';
 import { ErrorState } from '../../../../components/ui/error-state';
 import { ListeningShimmer } from '../../../../components/ui/screen-shimmer';
 import { ListeningDateRange, resolveDateRange, type DateRangeValue } from './listening-date-range';
@@ -325,15 +326,15 @@ export function ListeningClient({ view }: { view: ListeningView }) {
   const watchId = activeRule?.id;
   useEffect(() => {
     if (!watchId || (watchStatus !== 'QUEUED' && watchStatus !== 'RUNNING')) return;
-    const timer = window.setInterval(() => {
+    const stop = setVisibleInterval(() => {
       // The sync status changes every few seconds; drop the 12s GET cache so polls see it.
       invalidateApiCache('/api/v1/listening');
       void load(true);
     }, 4000);
-    const stop = window.setTimeout(() => window.clearInterval(timer), 20000);
+    const timeout = window.setTimeout(stop, 20000);
     return () => {
-      window.clearInterval(timer);
-      window.clearTimeout(stop);
+      stop();
+      window.clearTimeout(timeout);
     };
   }, [watchId, watchStatus, load]);
 
@@ -783,7 +784,7 @@ export function ListeningClient({ view }: { view: ListeningView }) {
                   <div className="oma-plx-listening-card__author">
                     <span className="oma-plx-listening-card__avatar" aria-hidden>
                       {thumb ? (
-                        <img src={thumb} alt="" />
+                        <img loading="lazy" decoding="async" src={thumb} alt="" />
                       ) : (
                         <span className="oma-listening-avatar-fallback">{initial}</span>
                       )}
@@ -814,7 +815,13 @@ export function ListeningClient({ view }: { view: ListeningView }) {
                 </div>
                 <div className="oma-plx-listening-card__body">
                   {thumb ? (
-                    <img className="oma-plx-listening-card__media" src={thumb} alt="" />
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      className="oma-plx-listening-card__media"
+                      src={thumb}
+                      alt=""
+                    />
                   ) : null}
                   <p>
                     {parts.map((p, i) =>
