@@ -33,6 +33,9 @@ import {
   AdsBlockedBanner,
   AdsCampaignActions,
 } from '../../../../../components/ads/ads-shared';
+import { AdsAiCampaignPanel } from '../../../../../components/ads/ads-ai-campaign-panel';
+import { canUseAdsAi } from '../../../../../lib/ads-ai-api';
+import { useCapabilities } from '../../../../../lib/use-capabilities';
 
 type ChartMetric = 'spend' | 'impressions' | 'clicks' | 'conversions';
 const CHART_METRICS: ChartMetric[] = ['spend', 'impressions', 'clicks', 'conversions'];
@@ -45,6 +48,8 @@ export default function AdsDetailPage({ id }: { id: string }) {
   const t = useT();
   const locale = useLocale();
   const toast = useToast();
+  const caps = useCapabilities();
+  const showAdsAi = !caps.loading && canUseAdsAi(caps.capabilities);
   const [data, setData] = useState<AdsDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -399,6 +404,8 @@ export default function AdsDetailPage({ id }: { id: string }) {
           </div>
         </section>
       ) : null}
+
+      {showAdsAi ? <AdsAiCampaignPanel campaign={campaign} /> : null}
 
       <div className="oma-ads__detail-grid">
         <section className="oma-ads__card">

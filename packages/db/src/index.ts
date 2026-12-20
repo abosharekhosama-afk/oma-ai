@@ -27,3 +27,4 @@ export * from './ai-brand-budget';
 export * from './ai-cache';
 export * from './brand-optimal-times';
 export * from './ads-sync';
+export * from './ads-ai';

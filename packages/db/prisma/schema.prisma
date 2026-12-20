@@ -3991,6 +3991,8 @@ model AdCampaign {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   metrics       AdMetricDaily[]
+  aiWarnings    AdAiWarning[]
+  copyVariants  AdCopyVariant[]
 
   @@unique([tenantId, brandId, platform, externalCampaignId])
   @@index([tenantId, status])
@@ -4049,4 +4051,130 @@ model AdMetricDaily {
   @@unique([adCampaignId, date, source])
   @@index([tenantId, date])
   @@index([adCampaignId, date])
+}
+
+/// Ads AI Intelligence: promote-worthy content suggestion (deterministic
+/// scoring; a human with ads.manage decides). One row per content item;
+/// dismiss/snooze state survives recomputation.
+model AdAiSuggestion {
+  id            String    @id
+  tenantId      String
+  brandId       String
+  contentItemId String
+  score         Float
+  /// active | dismissed | snoozed | expired
+  status        String    @default("active")
+  snoozedUntil  DateTime?
+  dismissedBy   String?
+  dismissedAt   DateTime?
+  /// organic | approved_content — what the score is based on.
+  dataSource    String    @default("organic")
+  /// JSON: score components + organic stats snapshot.
+  signalsJson   String    @default("{}")
+  /// JSON: AdsAiMessage[] reasons (code, params, message_en, message_ar).
+  reasonsJson   String    @default("[]")
+  /// JSON: suggested platform/objective/audience/budget.
+  suggestedJson String    @default("{}")
+  computedAt    DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([tenantId, contentItemId])
+  @@index([tenantId, brandId, status, score])
+}
+
+/// Ads AI Intelligence: underperformance / anomaly warning for one campaign.
+/// Recommended actions are approve-to-apply only; applying never resumes
+/// delivery or increases spend beyond the approved budget.
+model AdAiWarning {
+  id             String    @id
+  tenantId       String
+  brandId        String
+  adCampaignId   String
+  /// underperformance | anomaly_spend_spike | anomaly_cpc_doubling | ...
+  code           String
+  /// info | warning | severe
+  severity       String
+  /// open | acknowledged | applied | resolved
+  status         String    @default("open")
+  /// JSON: AdsAiSignal[]
+  signalsJson    String    @default("[]")
+  /// JSON: AdsAiRecommendedAction[]
+  actionsJson    String    @default("[]")
+  /// JSON: metrics summary + benchmark + analysis text snapshot.
+  metricsJson    String    @default("{}")
+  firstSeenAt    DateTime  @default(now())
+  lastSeenAt     DateTime  @default(now())
+  acknowledgedBy String?
+  acknowledgedAt DateTime?
+  appliedAction  String?
+  appliedBy      String?
+  appliedAt      DateTime?
+  /// JSON: result of the applied safe action (draft ids, new daily budget...).
+  appliedResultJson String?
+  notifiedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  campaign       AdCampaign @relation(fields: [adCampaignId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, adCampaignId, code])
+  @@index([tenantId, brandId, status, severity])
+  @@index([tenantId, status, severity])
+}
+
+/// Ads AI Intelligence: latest computed insights payload per brand
+/// (deterministic narrative/patterns/forecast/allocation/anomalies).
+/// aiEnriched marks optional provider narrative enrichment on top.
+model AdAiInsight {
+  id           String   @id
+  tenantId     String
+  brandId      String
+  /// JSON: full insights payload served by GET /ads/ai/insights.
+  payloadJson  String   @default("{}")
+  aiEnriched   Boolean  @default(false)
+  /// Honest provider error code when enrichment was attempted and failed.
+  aiErrorCode  String?
+  computedAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tenantId, brandId])
+  @@index([tenantId, computedAt])
+}
+
+/// Ads AI Intelligence: ad copy variant draft for a campaign (deterministic
+/// templates, or AI-enriched when a provider is available). Performance
+/// fields are filled from platform data when available; winner logic is
+/// deterministic and needs minimum delivery.
+model AdCopyVariant {
+  id           String    @id
+  tenantId     String
+  brandId      String
+  adCampaignId String
+  contentItemId String?
+  label        String
+  /// direct_benefit | question_hook | problem_solution | social_proof | offer | curiosity | refresh
+  angle        String
+  headline     String
+  primaryText  String
+  cta          String
+  /// en | ar
+  language     String    @default("en")
+  /// template | ai
+  source       String    @default("template")
+  /// draft | selected | archived
+  status       String    @default("draft")
+  impressions  Int       @default(0)
+  clicks       Int       @default(0)
+  spend        Decimal   @db.Decimal(18, 2) @default(0)
+  conversions  Int       @default(0)
+  revenue      Decimal   @db.Decimal(18, 2) @default(0)
+  isWinner     Boolean   @default(false)
+  createdBy    String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  campaign     AdCampaign @relation(fields: [adCampaignId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, adCampaignId, createdAt])
+  @@index([tenantId, brandId, status])
 }

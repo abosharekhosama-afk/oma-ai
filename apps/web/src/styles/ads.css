@@ -515,3 +515,171 @@
     inline-size: 100%;
   }
 }
+
+/* AI Ads Intelligence (suggestions / warnings / insights / listening /
+   campaign analysis / variants / content badge) — tokens only. */
+.oma-ads-ai__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block-end: 12px;
+}
+.oma-ads-ai__head h2 {
+  margin-block-end: 4px;
+}
+.oma-ads-ai__list {
+  display: grid;
+  gap: 12px;
+}
+.oma-ads-ai__item {
+  border: 1px solid var(--oma-home-border);
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--oma-canvas);
+}
+.oma-ads-ai__item[data-severity='critical'],
+.oma-ads-ai__item[data-severity='high'] {
+  border-color: color-mix(in srgb, var(--status-danger) 45%, transparent);
+}
+.oma-ads-ai__item[data-severity='medium'] {
+  border-color: color-mix(in srgb, var(--oma-home-warning) 45%, transparent);
+}
+.oma-ads-ai__item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.oma-ads-ai__item-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.oma-ads-ai__analysis {
+  margin: 8px 0 0;
+  color: var(--oma-home-ink);
+  overflow-wrap: anywhere;
+}
+.oma-ads-ai__subhead {
+  margin: 14px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oma-ads-ai__reasons {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: grid;
+  gap: 4px;
+  color: var(--oma-home-muted);
+}
+.oma-ads-ai__reasons strong {
+  color: var(--oma-home-ink);
+}
+.oma-ads-ai__metrics {
+  max-inline-size: 560px;
+}
+.oma-ads-ai__actions {
+  display: grid;
+  gap: 8px;
+}
+.oma-ads-ai__action-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border: 1px solid var(--oma-home-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--oma-surface);
+}
+.oma-ads-ai__item-foot {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block-start: 12px;
+}
+.oma-ads-ai__suggestion {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.oma-ads-ai__suggestion-main {
+  flex: 1;
+  min-inline-size: 0;
+}
+.oma-ads-ai__thumb {
+  inline-size: 96px;
+  block-size: 96px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--oma-home-border);
+  flex: none;
+}
+.oma-ads-ai__insights {
+  display: grid;
+  gap: 6px;
+}
+.oma-ads-ai__negative-note {
+  margin: 8px 0 0;
+  color: var(--status-danger);
+  font-size: 12px;
+}
+.oma-ads-ai__score {
+  font-variant-numeric: tabular-nums;
+}
+.oma-ads__table tr[data-winner='true'] td {
+  background: color-mix(in srgb, var(--status-success) 8%, transparent);
+}
+/* Content-card "worth promoting" badge (outside .oma-ads scope). */
+.oma-ads-ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  border: 1px solid color-mix(in srgb, var(--oma-primary) 45%, transparent);
+  background: var(--oma-badge-info-bg, var(--oma-home-primary-soft));
+  color: var(--oma-primary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+button.oma-ads-ai-badge:hover {
+  border-color: var(--oma-primary);
+  filter: brightness(1.05);
+}
+span.oma-ads-ai-badge {
+  cursor: default;
+  margin-block-start: 4px;
+}
+.oma-ads-ai-tile-wrap {
+  position: relative;
+  display: block;
+}
+.oma-ads-ai-tile-wrap .oma-ads-ai-badge {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-start: 6px;
+  z-index: 2;
+  max-inline-size: calc(100% - 12px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 720px) {
+  .oma-ads-ai__suggestion {
+    flex-direction: column;
+  }
+  .oma-ads-ai__thumb {
+    inline-size: 100%;
+    block-size: auto;
+    max-block-size: 180px;
+  }
+}

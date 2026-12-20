@@ -29,8 +29,14 @@ import {
   AdsBlockedBanner,
   AdsCampaignActions,
 } from '../../../../components/ads/ads-shared';
-import { AdsCreateWizard } from '../../../../components/ads/ads-create-wizard';
+import {
+  AdsCreateWizard,
+  type AdsWizardPrefill,
+} from '../../../../components/ads/ads-create-wizard';
 import { AdsConnections } from '../../../../components/ads/ads-connections';
+import { AdsAiSection } from '../../../../components/ads/ads-ai-section';
+import { canUseAdsAi } from '../../../../lib/ads-ai-api';
+import { useCapabilities } from '../../../../lib/use-capabilities';
 import { Dialog } from '../../../../components/ui/dialog';
 import { useToast } from '../../../../components/ui/toast';
 
@@ -52,18 +58,47 @@ export default function AdsPage() {
   const [killSwitchOpen, setKillSwitchOpen] = useState(false);
   const [killSwitchBusy, setKillSwitchBusy] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const caps = useCapabilities();
+  const showAdsAi = !caps.loading && canUseAdsAi(caps.capabilities);
   const [blocked, setBlocked] = useState<AdsCampaign | null>(null);
   const reqId = useRef(0);
   const prefillHandled = useRef(false);
 
-  const prefill = useMemo(
-    () => ({
+  const queryPrefill = useMemo<AdsWizardPrefill>(() => {
+    const numParam = (key: string) => {
+      const raw = searchParams.get(key);
+      const value = raw === null ? NaN : Number(raw);
+      return Number.isFinite(value) && value > 0 ? value : undefined;
+    };
+    const listParam = (key: string) => {
+      const raw = searchParams.get(key);
+      const values = raw
+        ? raw
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean)
+        : [];
+      return values.length ? values : undefined;
+    };
+    return {
       brandId: searchParams.get('brand_id') ?? undefined,
       contentItemId: searchParams.get('content_item_id') ?? undefined,
       title: searchParams.get('title') ?? undefined,
-    }),
-    [searchParams],
-  );
+      caption: searchParams.get('caption') ?? undefined,
+      imageUrl: searchParams.get('image_url') ?? undefined,
+      platform: searchParams.get('platform') ?? undefined,
+      objective: searchParams.get('objective') ?? undefined,
+      budgetTotal: numParam('budget_total'),
+      budgetDaily: numParam('budget_daily'),
+      currency: searchParams.get('currency') ?? undefined,
+      locations: listParam('locations'),
+      interests: listParam('interests'),
+      ageMin: numParam('age_min'),
+      ageMax: numParam('age_max'),
+    };
+  }, [searchParams]);
+  const [wizardPrefill, setWizardPrefill] = useState<AdsWizardPrefill>(queryPrefill);
+  const prefill = queryPrefill;
 
   useEffect(() => {
     if (prefillHandled.current) return;
@@ -204,7 +239,10 @@ export default function AdsPage() {
           <Button
             type="primary"
             disabled={plan ? !plan.ads_enabled : false}
-            onClick={() => setWizardOpen(true)}
+            onClick={() => {
+              setWizardPrefill({ brandId: brandId || undefined });
+              setWizardOpen(true);
+            }}
           >
             {t('ads.create')}
           </Button>
@@ -238,6 +276,18 @@ export default function AdsPage() {
         initialBrandId={brandId || prefill.brandId}
         onSynced={() => void load()}
       />
+
+      {showAdsAi ? (
+        <AdsAiSection
+          brandId={brandId}
+          brands={brands}
+          onPromote={(nextPrefill) => {
+            setWizardPrefill(nextPrefill);
+            setWizardOpen(true);
+          }}
+          onCampaignsChanged={() => void load()}
+        />
+      ) : null}
 
       {kpis.length ? (
         <section className="oma-ads__kpis" aria-label={t('ads.title')}>
@@ -328,7 +378,13 @@ export default function AdsPage() {
           body={filtered ? t('ads.empty.filteredBody') : t('ads.empty.body')}
           action={
             !filtered && plan?.ads_enabled !== false ? (
-              <Button type="primary" onClick={() => setWizardOpen(true)}>
+              <Button
+                type="primary"
+                onClick={() => {
+                  setWizardPrefill({ brandId: brandId || undefined });
+                  setWizardOpen(true);
+                }}
+              >
                 {t('ads.create')}
               </Button>
             ) : undefined
@@ -444,7 +500,7 @@ export default function AdsPage() {
 
       <AdsCreateWizard
         open={wizardOpen}
-        prefill={prefill}
+        prefill={wizardPrefill}
         onClose={() => setWizardOpen(false)}
         onCreated={handleChanged}
       />

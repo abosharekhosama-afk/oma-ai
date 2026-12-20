@@ -271,6 +271,19 @@ async function main() {
   };
   setInterval(() => void scheduleInboxSync(), 10 * 60 * 1000);
 
+  // Ads AI Intelligence: deterministic recompute for brands with active campaigns
+  // (suggestions/warnings/insights + severe-warning notifications; never spends,
+  // never calls an AI provider unattended; ADS_AI_JOB=false disables).
+  const adsAi = () =>
+    void import('./ads/ads-ai-job')
+      .then(({ runAdsAiJobTick }) => runAdsAiJobTick())
+      .then((res) => {
+        if (!res.skipped && (res.computed || res.failed)) log.info(res, 'ads ai tick');
+      })
+      .catch((err) => log.error({ err: String(err) }, 'ads ai tick failed'));
+  setTimeout(adsAi, 6 * 60_000);
+  setInterval(adsAi, 6 * 60 * 60 * 1000);
+
   const scheduleApprovalReminders = async () => {
     try {
       const { tickApprovalReminders } = await import('./notifications/approval-reminders');

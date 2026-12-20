@@ -29,6 +29,20 @@ export type AdsWizardPrefill = {
   brandId?: string;
   contentItemId?: string;
   title?: string;
+  caption?: string;
+  imageUrl?: string;
+  /** AI-suggested setup (ads AI suggestions / listening alerts). */
+  platform?: string;
+  objective?: string;
+  budgetTotal?: number;
+  budgetDaily?: number;
+  currency?: string;
+  locations?: string[];
+  interests?: string[];
+  genders?: string[];
+  languages?: string[];
+  ageMin?: number;
+  ageMax?: number;
 };
 
 const STEPS = ['content', 'platform', 'audience', 'budget', 'review'] as const;
@@ -100,6 +114,29 @@ export function AdsCreateWizard({
       contentItemId: prefill.contentItemId || '',
       name: prefill.title || f.name,
       creativeTitle: prefill.title || f.creativeTitle,
+      caption: prefill.caption ?? f.caption,
+      imageUrl: prefill.imageUrl ?? f.imageUrl,
+      platform: (ADS_PLATFORMS as string[]).includes(prefill.platform ?? '')
+        ? (prefill.platform as AdsPlatform)
+        : f.platform,
+      objective: (ADS_OBJECTIVES as string[]).includes(prefill.objective ?? '')
+        ? (prefill.objective as AdsObjective)
+        : f.objective,
+      budgetTotal:
+        prefill.budgetTotal != null && prefill.budgetTotal > 0
+          ? String(prefill.budgetTotal)
+          : f.budgetTotal,
+      budgetDaily:
+        prefill.budgetDaily != null && prefill.budgetDaily > 0
+          ? String(prefill.budgetDaily)
+          : f.budgetDaily,
+      currency: prefill.currency || f.currency,
+      locations: prefill.locations?.length ? prefill.locations.join(', ') : f.locations,
+      interests: prefill.interests?.length ? prefill.interests.join(', ') : f.interests,
+      genders: prefill.genders?.length ? prefill.genders : f.genders,
+      languages: prefill.languages?.length ? prefill.languages : f.languages,
+      ageMin: prefill.ageMin != null ? String(prefill.ageMin) : f.ageMin,
+      ageMax: prefill.ageMax != null ? String(prefill.ageMax) : f.ageMax,
     }));
     listScopedBrands()
       .then((rows) => {
@@ -115,7 +152,7 @@ export function AdsCreateWizard({
         }));
       })
       .catch(() => setBrands([]));
-  }, [open, prefill.brandId, prefill.contentItemId, prefill.title]);
+  }, [open, prefill]);
 
   useEffect(() => {
     if (!open || !form.brandId) {

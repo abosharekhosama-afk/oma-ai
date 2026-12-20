@@ -225,6 +225,9 @@ import {
 } from '../../../../lib/ops-api';
 import { useLocale, useT } from '../../../../lib/use-locale';
 import { useCapabilities } from '../../../../lib/use-capabilities';
+import { canUseAdsAi, type AiSuggestion } from '../../../../lib/ads-ai-api';
+import { AdsAiPromoteBadge, useAiSuggestionMap } from '../../../../components/ads/ads-ai-badge';
+import { suggestionToQuery } from '../../../../components/ads/ads-ai-shared';
 import {
   canRequestApproval,
   canApprove,
@@ -1635,6 +1638,21 @@ export default function ContentPage() {
   const mayRequestApproval = capsReady && caps.can(['content.request_approval'], 'any');
   const mayComment = capsReady && caps.can(['content.update'], 'any');
   const mayCreate = capsReady && caps.can(['content.create'], 'any');
+  // AI "worth promoting" badge: ads.manage only (same gate as ads nav /
+  // Promote menu), fetched non-blocking — failures just hide the badge.
+  const mayUseAdsAi = capsReady && canUseAdsAi(caps.capabilities);
+  const aiSuggestions = useAiSuggestionMap(mayUseAdsAi, activeBrandId);
+  const promoteWithSuggestion = useCallback(
+    (
+      suggestion: AiSuggestion,
+      item?: { brandId: string; title: Parameters<typeof pickCopy>[0] },
+    ) => {
+      const params = suggestionToQuery(suggestion, item ? pickCopy(item.title, locale) : undefined);
+      if (!params.get('brand_id') && item?.brandId) params.set('brand_id', item.brandId);
+      router.push(`/app/ads?${params.toString()}`);
+    },
+    [locale, router],
+  );
   const [feedDetails, setFeedDetails] = useState<
     Record<string, { comments: ContentCommentDto[]; events: ApprovalEvent[] }>
   >({});
@@ -2773,25 +2791,35 @@ export default function ContentPage() {
       .filter(Boolean);
     const extra = item as ContentRowExtra;
     const attention = !extra.clientVisible || st.approval === 'PENDING';
+    const aiSuggestion = mayUseAdsAi ? aiSuggestions.get(item.id) : undefined;
     return (
-      <CalendarPostCard
-        channel={channels[0] || item.channel}
-        channels={channels}
-        accountName={brandName(item.brandId)}
-        time={postTime(item)}
-        timeTone={
-          st.published ? 'published' : st.overdue ? 'overdue' : st.scheduled ? 'scheduled' : 'draft'
-        }
-        caption={item.caption ? pickCopy(item.caption, locale) : pickCopy(item.title, locale)}
-        media={item.previewAsset || null}
-        contentType={item.contentType}
-        labels={rowLabels(item, locale)}
-        campaign={item.campaignId ? campaignName(item.campaignId) : undefined}
-        status={st}
-        display={calDisplay}
-        draft={!st.scheduled && !st.published}
-        attention={attention}
-      />
+      <>
+        <CalendarPostCard
+          channel={channels[0] || item.channel}
+          channels={channels}
+          accountName={brandName(item.brandId)}
+          time={postTime(item)}
+          timeTone={
+            st.published
+              ? 'published'
+              : st.overdue
+                ? 'overdue'
+                : st.scheduled
+                  ? 'scheduled'
+                  : 'draft'
+          }
+          caption={item.caption ? pickCopy(item.caption, locale) : pickCopy(item.title, locale)}
+          media={item.previewAsset || null}
+          contentType={item.contentType}
+          labels={rowLabels(item, locale)}
+          campaign={item.campaignId ? campaignName(item.campaignId) : undefined}
+          status={st}
+          display={calDisplay}
+          draft={!st.scheduled && !st.published}
+          attention={attention}
+        />
+        {aiSuggestion ? <AdsAiPromoteBadge suggestion={aiSuggestion} variant="static" /> : null}
+      </>
     );
   }
 
@@ -2839,6 +2867,12 @@ export default function ContentPage() {
               className="oma-pv-feed-actions"
               data-open={cardMenuId === item.id ? 'true' : 'false'}
             >
+              {mayUseAdsAi && aiSuggestions.get(item.id) ? (
+                <AdsAiPromoteBadge
+                  suggestion={aiSuggestions.get(item.id)!}
+                  onPromote={(suggestion) => promoteWithSuggestion(suggestion, item)}
+                />
+              ) : null}
               <CardActionsButton
                 itemId={item.id}
                 open={cardMenuId === item.id}
@@ -5276,6 +5310,12 @@ export default function ContentPage() {
                           </div>
                         </div>
                         <div className="oma-plan-list__labels">
+                          {mayUseAdsAi && aiSuggestions.get(item.id) ? (
+                            <AdsAiPromoteBadge
+                              suggestion={aiSuggestions.get(item.id)!}
+                              onPromote={(suggestion) => promoteWithSuggestion(suggestion, item)}
+                            />
+                          ) : null}
                           {rowLabels(item).length > 2 ? (
                             <span className="oma-plx-label-pill oma-plx-label-pill--muted">
                               {t('views.labels_count').replace(
@@ -5380,18 +5420,27 @@ export default function ContentPage() {
                 {filtered
                   .filter((i) => i.contentType !== 'STORY')
                   .map((item) => (
-                    <GridTile
-                      key={item.id}
-                      testId={`demo-content-card-${item.id}`}
-                      caption={
-                        item.caption ? pickCopy(item.caption, locale) : pickCopy(item.title, locale)
-                      }
-                      media={item.previewAsset || null}
-                      contentType={item.contentType}
-                      dateText={postDateText(item)}
-                      status={postStatus(item)}
-                      onOpen={() => openItem(item)}
-                    />
+                    <span key={item.id} className="oma-ads-ai-tile-wrap">
+                      <GridTile
+                        testId={`demo-content-card-${item.id}`}
+                        caption={
+                          item.caption
+                            ? pickCopy(item.caption, locale)
+                            : pickCopy(item.title, locale)
+                        }
+                        media={item.previewAsset || null}
+                        contentType={item.contentType}
+                        dateText={postDateText(item)}
+                        status={postStatus(item)}
+                        onOpen={() => openItem(item)}
+                      />
+                      {mayUseAdsAi && aiSuggestions.get(item.id) ? (
+                        <AdsAiPromoteBadge
+                          suggestion={aiSuggestions.get(item.id)!}
+                          onPromote={(suggestion) => promoteWithSuggestion(suggestion, item)}
+                        />
+                      ) : null}
+                    </span>
                   ))}
               </div>
             </div>
@@ -5854,25 +5903,25 @@ export default function ContentPage() {
                       </li>
                       {caps.capabilities.includes('ads.manage') ||
                       caps.capabilities.includes('tenant.manage') ? (
-                      <li>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          data-testid="promote-post-menu"
-                          onClick={() => {
-                            if (!selected) return;
-                            const params = new URLSearchParams({
-                              create: '1',
-                              brand_id: selected.brandId,
-                              content_item_id: selected.id,
-                              title: pickCopy(selected.title, locale),
-                            });
-                            router.push(`/app/ads?${params.toString()}`);
-                          }}
-                        >
-                          <MegaphoneOutlined /> {t('ads.promote')}
-                        </button>
-                      </li>
+                        <li>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            data-testid="promote-post-menu"
+                            onClick={() => {
+                              if (!selected) return;
+                              const params = new URLSearchParams({
+                                create: '1',
+                                brand_id: selected.brandId,
+                                content_item_id: selected.id,
+                                title: pickCopy(selected.title, locale),
+                              });
+                              router.push(`/app/ads?${params.toString()}`);
+                            }}
+                          >
+                            <MegaphoneOutlined /> {t('ads.promote')}
+                          </button>
+                        </li>
                       ) : null}
                       <li>
                         <button

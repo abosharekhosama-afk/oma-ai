@@ -15,10 +15,12 @@ import {
   adsPrisma,
   getPrisma,
   mirrorMetaAdsLink,
+  recomputeAdsIntelligence,
   resolveAdsConnection,
   syncAdAccount,
   tenantWhere,
 } from '@oma/db';
+
 import {
   DemoAdProviderAdapter,
   DomainError,
@@ -52,11 +54,21 @@ import { billingService } from '../billing/billing.service';
 import { metaAdsService } from '../container';
 import { AdsProviderService, type AdsServicePrisma } from './ads-provider.service';
 
+/**
+ * Ads AI Intelligence refresh after metrics land. Fire-and-forget and
+ * deterministic: it can only create suggestion/warning/insight cards and
+ * severe-warning notifications — never spend or change a campaign — and a
+ * failure here must never fail the sync itself.
+ */
+function refreshAdsIntelligence(tenantId: string, brandId: string) {
+  void recomputeAdsIntelligence(tenantId, { brandId }).catch(() => undefined);
+}
+
 const audit = new AuditService();
 const demoAdapter = new DemoAdProviderAdapter();
 
 /** Provider connections / create-paused / manage / estimate / kill-switch. */
-const providerService = new AdsProviderService({
+export const providerService = new AdsProviderService({
   prisma: adsPrisma() as AdsServicePrisma,
   adapterFor: (platform) => adsProviderAdapterFor(platform),
   resolveConnection: (tenantId, brandId, platform, opts) =>
@@ -896,6 +908,7 @@ export class AdsController {
     if (current.mode === 'live' || current.externalCampaignId) {
       const platform = providerService.assertPlatform(current.platform);
       await providerService.syncConnection(tenantId, userId, current.brandId, platform);
+      refreshAdsIntelligence(tenantId, current.brandId);
       const row = await this.loadCampaign(tenantId, id);
       const metrics = (await this.metricsFor([row.id])).get(row.id) ?? [];
       return {
@@ -918,6 +931,7 @@ export class AdsController {
       afterRef: `mode:demo rows:${metrics.length}`,
       correlationId: req.oma?.correlationId,
     });
+    refreshAdsIntelligence(tenantId, current.brandId);
     return {
       data: serializeCampaign(row, brandName, metrics),
       metrics: metrics.map(serializeDaily),
@@ -1038,13 +1052,15 @@ export class AdsController {
     const brandId = typeof body?.brand_id === 'string' ? body.brand_id : '';
     if (!brandId) throw validationError([{ field: 'brand_id', code: 'required' }]);
     await this.assertAdsFeature(tenantId);
-    return providerService.syncConnection(
+    const result = await providerService.syncConnection(
       tenantId,
       userId,
       brandId,
       providerService.assertPlatform(platform),
       Number(body?.days) || undefined,
     );
+    refreshAdsIntelligence(tenantId, brandId);
+    return result;
   }
 
   /** Sync one campaign's brand/platform connection now (status + metrics). */
@@ -1069,6 +1085,7 @@ export class AdsController {
       current.brandId,
       providerService.assertPlatform(current.platform),
     );
+    refreshAdsIntelligence(tenantId, current.brandId);
     const row = await this.loadCampaign(tenantId, id);
     const names = await this.brandNames(tenantId, [row.brandId]);
     const metrics = (await this.metricsFor([row.id])).get(row.id) ?? [];
