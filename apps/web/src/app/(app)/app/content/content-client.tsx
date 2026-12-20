@@ -5856,6 +5856,25 @@ export default function ContentPage() {
                         <button
                           type="button"
                           role="menuitem"
+                          data-testid="promote-post-menu"
+                          onClick={() => {
+                            if (!selected) return;
+                            const params = new URLSearchParams({
+                              create: '1',
+                              brand_id: selected.brandId,
+                              content_item_id: selected.id,
+                              title: pickCopy(selected.title, locale),
+                            });
+                            router.push(`/app/ads?${params.toString()}`);
+                          }}
+                        >
+                          <MegaphoneOutlined /> {t('ads.promote')}
+                        </button>
+                      </li>
+                      <li>
+                        <button
+                          type="button"
+                          role="menuitem"
                           onClick={() => void runLifecycle('request-approval', selectedId)}
                         >
                           <FlagOutlined /> {t('demo.content.requestApproval')}

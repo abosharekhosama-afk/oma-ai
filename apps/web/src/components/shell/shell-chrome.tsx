@@ -319,6 +319,8 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         ? t('nav.content')
         : isCampaignsWorkspace
           ? t('nav.campaigns')
+          : pathname === '/app/ads' || pathname.startsWith('/app/ads/')
+            ? t('nav.ads')
           : isBrandsList
             ? t('brand.list.title') || t('shell.brand')
             : isInboxWorkspace

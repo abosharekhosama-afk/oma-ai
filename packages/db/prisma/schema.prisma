@@ -3935,3 +3935,67 @@ model AutomationRun {
   @@index([tenantId, createdAt])
   @@index([ruleId, createdAt])
 }
+
+/// Ads & Promotion: a paid campaign (distinct from organic Campaign and from
+/// strategy PaidSpendEntry actuals). Status/mode/platform/objective are
+/// validated by @oma/domain ads module; live delivery requires a connected
+/// ad account (MetaAdsLink for meta) — demo mode simulates metrics only.
+model AdCampaign {
+  id            String         @id
+  tenantId      String
+  brandId       String
+  contentItemId String?
+  name          String
+  /// meta | google | tiktok | linkedin
+  platform      String
+  /// traffic | engagement | leads | sales | awareness
+  objective     String
+  /// draft | pending_approval | paused | active | completed
+  status        String         @default("draft")
+  /// demo | live; null until first activation
+  mode          String?
+  budgetTotal   Decimal        @db.Decimal(18, 2)
+  budgetDaily   Decimal?       @db.Decimal(18, 2)
+  currency      String         @default("USD")
+  startDate     DateTime       @db.Date
+  endDate       DateTime       @db.Date
+  /// JSON AdAudience (camelCase): { locations, ageMin, ageMax, genders, interests, languages }
+  audienceJson  String         @default("{}")
+  /// JSON AdCreative snapshot: { title, caption, imageUrl }
+  creativeJson  String         @default("{}")
+  destinationUrl String?
+  /// Why live activation/sync is blocked (e.g. ad account not connected); cleared on success.
+  blockedReason String?
+  createdBy     String
+  approvedBy    String?
+  approvedAt    DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  metrics       AdMetricDaily[]
+
+  @@index([tenantId, status])
+  @@index([tenantId, brandId, status])
+  @@index([brandId, status])
+}
+
+/// One day of paid performance for an AdCampaign. source: demo | live provider key.
+model AdMetricDaily {
+  id           String     @id
+  tenantId     String
+  adCampaignId String
+  date         DateTime   @db.Date
+  impressions  Int        @default(0)
+  reach        Int        @default(0)
+  clicks       Int        @default(0)
+  spend        Decimal    @db.Decimal(18, 2) @default(0)
+  conversions  Int        @default(0)
+  revenue      Decimal    @db.Decimal(18, 2) @default(0)
+  source       String     @default("demo")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  campaign     AdCampaign @relation(fields: [adCampaignId], references: [id], onDelete: Cascade)
+
+  @@unique([adCampaignId, date, source])
+  @@index([tenantId, date])
+  @@index([adCampaignId, date])
+}

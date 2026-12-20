@@ -13,6 +13,13 @@ const drawings: Record<NavIconId, IconDrawing> = {
     ],
   },
   campaigns: { paths: ['M4 6h16', 'M4 12h11', 'M4 18h16'], circles: [[18, 12, 1]] },
+  ads: {
+    paths: [
+      'M3.5 10.5v3l11 4.5v-12l-11 4.5Z',
+      'M6 13.8v4.7a1.5 1.5 0 0 0 3 0v-3.4',
+      'M17.5 8.5a4.5 4.5 0 0 1 0 7',
+    ],
+  },
   content: { paths: ['M6 3.75h8l4 4v12.5H6z', 'M14 3.75v4h4', 'M9 12h6', 'M9 16h6'] },
   requests: { paths: ['M6 3.75h12v16.5l-6-3.5-6 3.5z', 'M9 9h6', 'M9 12.5h6'] },
   tasks: {

@@ -2,6 +2,7 @@ export type NavIconId =
   | 'home'
   | 'brand'
   | 'campaigns'
+  | 'ads'
   | 'content'
   | 'requests'
   | 'tasks'
@@ -70,6 +71,7 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
         ],
       },
       { href: '/app/campaigns', labelKey: 'nav.campaigns', icon: 'campaigns' },
+      { href: '/app/ads', labelKey: 'nav.ads', icon: 'ads' },
       {
         href: '/app/analytics',
         labelKey: 'nav.analytics',
