@@ -416,3 +416,102 @@
     inline-size: 100%;
   }
 }
+
+/* Connections, estimate, manage (provider) surfaces */
+.oma-ads__connections-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block-end: 12px;
+}
+.oma-ads__connections-head h2 {
+  margin-block-end: 4px;
+}
+.oma-ads__connections-head .oma-ads__filter {
+  inline-size: 200px;
+}
+.oma-ads__connections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+.oma-ads__connection {
+  border: 1px solid var(--oma-home-border);
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--oma-canvas);
+}
+.oma-ads__connection-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-block-end: 8px;
+}
+.oma-ads__connection-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.oma-ads__connection-actions {
+  justify-content: flex-start;
+  margin-block-start: 10px;
+}
+.oma-ads__picker {
+  margin-block-start: 12px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--oma-home-border);
+}
+.oma-ads__picker-save {
+  display: flex;
+  align-items: flex-end;
+}
+.oma-ads__badge[data-tone='neutral'] {
+  background: var(--oma-surface);
+  color: var(--oma-home-muted);
+}
+.oma-ads__btn[data-danger='true'] {
+  border-color: color-mix(in srgb, var(--status-danger) 55%, transparent);
+  color: var(--status-danger);
+}
+.oma-ads__btn[data-danger='true']:hover:not(:disabled) {
+  border-color: var(--status-danger);
+  color: var(--status-danger);
+}
+.oma-ads__banner[data-tone='info'] {
+  background: color-mix(in srgb, var(--oma-primary) 8%, var(--oma-surface));
+  border-color: color-mix(in srgb, var(--oma-primary) 35%, transparent);
+}
+.oma-ads__estimate {
+  margin-block-start: 16px;
+  border: 1px solid var(--oma-home-border);
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--oma-canvas);
+}
+.oma-ads__estimate h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oma-ads__estimate-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.oma-ads__estimate p {
+  margin: 8px 0 0;
+}
+@media (max-width: 720px) {
+  .oma-ads__connections {
+    grid-template-columns: 1fr;
+  }
+  .oma-ads__connections-head .oma-ads__filter {
+    inline-size: 100%;
+  }
+}

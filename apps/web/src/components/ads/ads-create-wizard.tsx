@@ -5,10 +5,15 @@ import { Button, DateField, Field, Input, OmaSelect, TextArea } from '@oma/ui/co
 import {
   ADS_OBJECTIVES,
   ADS_PLATFORMS,
+  adsErrorMessage,
   createAdsCampaign,
+  estimateAdsDelivery,
   formatAdsDate,
   formatAdsMoney,
+  formatAdsNumber,
   type AdsCampaign,
+  type AdsDestinationType,
+  type AdsEstimate,
   type AdsObjective,
   type AdsPlatform,
 } from '../../lib/ads-api';
@@ -55,6 +60,9 @@ export function AdsCreateWizard({
   const [posts, setPosts] = useState<ApiContent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [estimate, setEstimate] = useState<AdsEstimate | null>(null);
+  const [estimating, setEstimating] = useState(false);
+  const [estimateError, setEstimateError] = useState<string | null>(null);
   const [form, setForm] = useState({
     brandId: '',
     contentItemId: '',
@@ -76,12 +84,16 @@ export function AdsCreateWizard({
     startDate: todayKey(),
     endDate: addDays(todayKey(), 13),
     destinationUrl: '',
+    destinationType: 'url' as AdsDestinationType,
+    whatsappNumber: '',
   });
 
   useEffect(() => {
     if (!open) return;
     setStep(0);
     setError(null);
+    setEstimate(null);
+    setEstimateError(null);
     setForm((f) => ({
       ...f,
       brandId: prefill.brandId || f.brandId,
@@ -167,6 +179,12 @@ export function AdsCreateWizard({
         return t('ads.validation.dates');
       if (form.destinationUrl.trim() && !/^https?:\/\//i.test(form.destinationUrl.trim()))
         return t('ads.validation.url');
+      if (form.destinationType === 'whatsapp') {
+        if (form.platform !== 'meta') return t('ads.validation.whatsappMetaOnly');
+        const digits = form.whatsappNumber.replace(/[^0-9]/g, '');
+        if (form.whatsappNumber.trim() && (digits.length < 7 || digits.length > 15))
+          return t('ads.validation.whatsapp');
+      }
     }
     return null;
   }
@@ -179,6 +197,50 @@ export function AdsCreateWizard({
     }
     setError(null);
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
+  }
+
+  function audienceInput() {
+    return {
+      locations: splitList(form.locations),
+      age_min: form.ageMin === '' ? null : Number(form.ageMin),
+      age_max: form.ageMax === '' ? null : Number(form.ageMax),
+      genders: form.genders,
+      interests: splitList(form.interests),
+      languages: form.languages,
+    };
+  }
+
+  async function fetchEstimate() {
+    const problem = validateStep(3);
+    if (problem) {
+      setEstimateError(problem);
+      return;
+    }
+    setEstimating(true);
+    setEstimateError(null);
+    try {
+      const res = await estimateAdsDelivery({
+        brand_id: form.brandId,
+        platform: form.platform,
+        objective: form.objective,
+        budget_total: Number(form.budgetTotal) || 0,
+        ...(form.budgetDaily !== '' ? { budget_daily: Number(form.budgetDaily) } : {}),
+        currency: form.currency,
+        start_date: form.startDate,
+        end_date: form.endDate,
+        audience: audienceInput(),
+        destination_type: form.destinationType,
+        ...(form.whatsappNumber.trim()
+          ? { whatsapp_number: form.whatsappNumber.replace(/[^0-9]/g, '') }
+          : {}),
+      });
+      setEstimate(res.data);
+    } catch (err) {
+      setEstimate(null);
+      setEstimateError(adsErrorMessage(err, t));
+    } finally {
+      setEstimating(false);
+    }
   }
 
   async function create() {
@@ -204,15 +266,14 @@ export function AdsCreateWizard({
         currency: form.currency,
         start_date: form.startDate,
         end_date: form.endDate,
-        audience: {
-          locations: splitList(form.locations),
-          age_min: form.ageMin === '' ? null : Number(form.ageMin),
-          age_max: form.ageMax === '' ? null : Number(form.ageMax),
-          genders: form.genders,
-          interests: splitList(form.interests),
-          languages: form.languages,
-        },
-        ...(form.destinationUrl.trim() ? { destination_url: form.destinationUrl.trim() } : {}),
+        audience: audienceInput(),
+        destination_type: form.destinationType,
+        ...(form.destinationType === 'whatsapp' && form.whatsappNumber.trim()
+          ? { whatsapp_number: form.whatsappNumber.replace(/[^0-9]/g, '') }
+          : {}),
+        ...(form.destinationType === 'url' && form.destinationUrl.trim()
+          ? { destination_url: form.destinationUrl.trim() }
+          : {}),
         creative: {
           ...(form.creativeTitle.trim() ? { title: form.creativeTitle.trim() } : {}),
           ...(form.caption.trim() ? { caption: form.caption.trim() } : {}),
@@ -223,7 +284,7 @@ export function AdsCreateWizard({
       onCreated(res.data);
       onClose();
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : t('ads.toast.failed'));
+      setError(adsErrorMessage(err, t));
     } finally {
       setCreating(false);
     }
@@ -310,7 +371,11 @@ export function AdsCreateWizard({
           <Field label={t('ads.field.platform')}>
             <OmaSelect
               value={form.platform}
-              onChange={(value) => set('platform', value as AdsPlatform)}
+              onChange={(value) => {
+                set('platform', value as AdsPlatform);
+                if (value !== 'meta') set('destinationType', 'url');
+                setEstimate(null);
+              }}
               options={ADS_PLATFORMS.map((p) => ({ value: p, label: t(`ads.platform.${p}`) }))}
             />
           </Field>
@@ -415,14 +480,41 @@ export function AdsCreateWizard({
           <Field label={t('ads.field.endDate')}>
             <DateField value={form.endDate} onChange={(e) => set('endDate', e.target.value)} />
           </Field>
-          <Field label={t('ads.field.destinationUrl')}>
-            <Input
-              dir="ltr"
-              value={form.destinationUrl}
-              onChange={(e) => set('destinationUrl', e.target.value)}
-              placeholder="https://…"
+          <Field label={t('ads.field.destinationType')}>
+            <OmaSelect
+              value={form.destinationType}
+              onChange={(value) => {
+                set('destinationType', value as AdsDestinationType);
+                setEstimate(null);
+              }}
+              options={[
+                { value: 'url', label: t('ads.destination.url') },
+                ...(form.platform === 'meta'
+                  ? [{ value: 'whatsapp', label: t('ads.destination.whatsapp') }]
+                  : []),
+              ]}
             />
           </Field>
+          {form.destinationType === 'whatsapp' ? (
+            <Field label={t('ads.field.whatsappNumber')} help={t('ads.field.whatsappHint')}>
+              <Input
+                dir="ltr"
+                inputMode="tel"
+                value={form.whatsappNumber}
+                onChange={(e) => set('whatsappNumber', e.target.value)}
+                placeholder="9705xxxxxxxx"
+              />
+            </Field>
+          ) : (
+            <Field label={t('ads.field.destinationUrl')}>
+              <Input
+                dir="ltr"
+                value={form.destinationUrl}
+                onChange={(e) => set('destinationUrl', e.target.value)}
+                placeholder="https://…"
+              />
+            </Field>
+          )}
         </div>
       ) : null}
 
@@ -475,9 +567,65 @@ export function AdsCreateWizard({
               <p>
                 {formatAdsDate(form.startDate, locale)} – {formatAdsDate(form.endDate, locale)}
               </p>
-              {form.destinationUrl ? <p dir="ltr">{form.destinationUrl}</p> : null}
+              <p>
+                {t('ads.review.destination')}: {t(`ads.destination.${form.destinationType}`)}
+                {form.destinationType === 'whatsapp' && form.whatsappNumber ? (
+                  <span dir="ltr"> · {form.whatsappNumber}</span>
+                ) : null}
+              </p>
+              {form.destinationType === 'url' && form.destinationUrl ? (
+                <p dir="ltr">{form.destinationUrl}</p>
+              ) : null}
             </section>
           </div>
+
+          <section className="oma-ads__estimate" aria-label={t('ads.estimate.title')}>
+            <div className="oma-ads__estimate-head">
+              <h3>{t('ads.estimate.title')}</h3>
+              <button
+                type="button"
+                className="oma-ads__btn"
+                disabled={estimating}
+                onClick={() => void fetchEstimate()}
+              >
+                {estimating ? t('ads.estimate.loading') : t('ads.estimate.get')}
+              </button>
+            </div>
+            {estimateError ? (
+              <p className="oma-ads__error" role="alert">
+                {estimateError}
+              </p>
+            ) : estimate?.available ? (
+              <>
+                {estimate.estimateMauLower != null || estimate.estimateMauUpper != null ? (
+                  <p>
+                    {t('ads.estimate.mau')
+                      .replace('{lower}', formatAdsNumber(estimate.estimateMauLower, locale))
+                      .replace('{upper}', formatAdsNumber(estimate.estimateMauUpper, locale))}
+                  </p>
+                ) : null}
+                {estimate.estimateDau != null ? (
+                  <p>
+                    {t('ads.estimate.dau').replace(
+                      '{value}',
+                      formatAdsNumber(estimate.estimateDau, locale),
+                    )}
+                  </p>
+                ) : null}
+                <p className="oma-ads__sub">{t('ads.estimate.note')}</p>
+              </>
+            ) : estimate && !estimate.available ? (
+              <p className="oma-ads__sub">
+                {t('ads.estimate.unavailable')}{' '}
+                {t(`ads.estimate.reason.${estimate.reason}`) !==
+                `ads.estimate.reason.${estimate.reason}`
+                  ? t(`ads.estimate.reason.${estimate.reason}`)
+                  : ''}
+              </p>
+            ) : null}
+          </section>
+
+          <p className="oma-ads__sub">{t('ads.live.explanation')}</p>
           <p className="oma-ads__sub">{t('ads.review.note')}</p>
         </div>
       ) : null}

@@ -23,11 +23,22 @@ export const AD_CAMPAIGN_STATUSES = [
   'paused',
   'active',
   'completed',
+  'archived',
 ] as const;
 export type AdCampaignStatus = (typeof AD_CAMPAIGN_STATUSES)[number];
 
 export const AD_MODES = ['demo', 'live'] as const;
 export type AdMode = (typeof AD_MODES)[number];
+
+export const AD_ORIGINS = ['oma', 'platform'] as const;
+export type AdOrigin = (typeof AD_ORIGINS)[number];
+
+export const AD_DESTINATION_TYPES = ['url', 'whatsapp'] as const;
+export type AdDestinationType = (typeof AD_DESTINATION_TYPES)[number];
+
+export function isAdDestinationType(v: unknown): v is AdDestinationType {
+  return typeof v === 'string' && (AD_DESTINATION_TYPES as readonly string[]).includes(v);
+}
 
 export const AD_TRANSITION_ACTIONS = [
   'submit',
@@ -38,6 +49,7 @@ export const AD_TRANSITION_ACTIONS = [
   'resume',
   'complete',
   'duplicate',
+  'archive',
 ] as const;
 export type AdTransitionAction = (typeof AD_TRANSITION_ACTIONS)[number];
 
@@ -74,6 +86,9 @@ export type AdCampaignInput = {
   endDate: string;
   audience: AdAudience;
   destinationUrl: string | null;
+  destinationType: AdDestinationType;
+  /** E.164-ish digits for click-to-WhatsApp; required when destinationType=whatsapp at activation. */
+  whatsappNumber: string | null;
   creative: AdCreative;
 };
 
@@ -353,6 +368,19 @@ export function parseAdCampaignInput(
     else errors.push({ field: 'destination_url', code: 'invalid_url' });
   }
 
+  let destinationType: AdDestinationType = 'url';
+  if (body.destination_type !== undefined && body.destination_type !== null) {
+    if (isAdDestinationType(body.destination_type)) destinationType = body.destination_type;
+    else errors.push({ field: 'destination_type', code: 'invalid' });
+  }
+  let whatsappNumber: string | null = null;
+  const whatsappRaw = cleanString(body.whatsapp_number, 32);
+  if (whatsappRaw) {
+    const digits = whatsappRaw.replace(/[^0-9]/g, '');
+    if (digits.length >= 7 && digits.length <= 15) whatsappNumber = digits;
+    else errors.push({ field: 'whatsapp_number', code: 'invalid' });
+  }
+  // WhatsApp number may come from connected assets; activation enforces presence.
   const audience = parseAdAudience(body.audience, errors);
   const creative = parseAdCreative(body.creative, errors);
 
@@ -372,6 +400,8 @@ export function parseAdCampaignInput(
       endDate: endDate as string,
       audience,
       destinationUrl,
+      destinationType,
+      whatsappNumber,
       creative,
     },
   };
@@ -401,6 +431,10 @@ export const AD_TRANSITIONS: Record<
   duplicate: {
     from: ['draft', 'pending_approval', 'paused', 'active', 'completed'],
     to: 'draft',
+  },
+  archive: {
+    from: ['draft', 'pending_approval', 'paused', 'active', 'completed'],
+    to: 'archived',
   },
 };
 

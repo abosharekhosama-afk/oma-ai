@@ -93,3 +93,7 @@ export * from './billing/usage-warnings';
 export * from './export/calendar-export';
 export * from './search/global-search';
 export * from './ads';
+export * from './ads/provider';
+export * from './ads/meta-provider';
+export * from './ads/gated-providers';
+export * from './ads/adapter-factory';

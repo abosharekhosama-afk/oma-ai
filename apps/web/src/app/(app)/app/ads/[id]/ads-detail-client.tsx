@@ -2,18 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Button, DateField, Field, Input } from '@oma/ui/controls';
+import { Button, DateField, Field, Input, OmaSelect } from '@oma/ui/controls';
 import {
+  adsErrorMessage,
   adsExportCsvPath,
   formatAdsCtr,
   formatAdsDate,
+  formatAdsDateTime,
   formatAdsMoney,
   formatAdsNumber,
   formatAdsRatio,
   getAdsCampaign,
+  isAdsAccountNotConnected,
+  syncAdsCampaignNow,
   syncAdsMetrics,
   updateAdsCampaign,
   type AdsCampaign,
+  type AdsDestinationType,
   type AdsDailyMetric,
   type AdsDetailResponse,
 } from '../../../../../lib/ads-api';
@@ -54,6 +59,8 @@ export default function AdsDetailPage({ id }: { id: string }) {
     budgetDaily: '',
     endDate: '',
     destinationUrl: '',
+    destinationType: 'url' as AdsDestinationType,
+    whatsappNumber: '',
   });
 
   const load = useCallback(async () => {
@@ -62,7 +69,7 @@ export default function AdsDetailPage({ id }: { id: string }) {
     try {
       setData(await getAdsCampaign(id));
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : t('ads.loadError'));
+      setError(adsErrorMessage(err, t, 'ads.loadError'));
     } finally {
       setLoading(false);
     }
@@ -97,13 +104,18 @@ export default function AdsDetailPage({ id }: { id: string }) {
   async function sync() {
     setSyncing(true);
     try {
-      setData(await syncAdsMetrics(id));
-      toast.push(t('ads.toast.synced'), 'success');
+      // External/live campaigns sync from the provider; demo campaigns
+      // regenerate their labelled simulated metrics.
+      if (campaign?.external_campaign_id || campaign?.mode === 'live') {
+        setData(await syncAdsCampaignNow(id));
+        toast.push(t('ads.toast.syncNowDone'), 'success');
+      } else {
+        setData(await syncAdsMetrics(id));
+        toast.push(t('ads.toast.synced'), 'success');
+      }
     } catch (err) {
-      toast.push(
-        err instanceof Error && err.message ? err.message : t('ads.toast.failed'),
-        'danger',
-      );
+      if (isAdsAccountNotConnected(err) && campaign) setBlocked(campaign);
+      else toast.push(adsErrorMessage(err, t), 'danger');
     } finally {
       setSyncing(false);
     }
@@ -113,10 +125,7 @@ export default function AdsDetailPage({ id }: { id: string }) {
     try {
       await downloadExport(adsExportCsvPath(id), `ads-campaign-${id}.csv`);
     } catch (err) {
-      toast.push(
-        err instanceof Error && err.message ? err.message : t('ads.toast.failed'),
-        'danger',
-      );
+      toast.push(adsErrorMessage(err, t), 'danger');
     }
   }
 
@@ -128,6 +137,8 @@ export default function AdsDetailPage({ id }: { id: string }) {
       budgetDaily: campaign.budget_daily == null ? '' : String(campaign.budget_daily),
       endDate: campaign.end_date?.slice(0, 10) ?? '',
       destinationUrl: campaign.destination_url ?? '',
+      destinationType: campaign.destination_type ?? 'url',
+      whatsappNumber: campaign.whatsapp_number ?? '',
     });
     setEditOpen(true);
   }
@@ -147,15 +158,16 @@ export default function AdsDetailPage({ id }: { id: string }) {
         ...(edit.budgetDaily !== '' ? { budget_daily: Number(edit.budgetDaily) } : {}),
         ...(edit.endDate ? { end_date: edit.endDate } : {}),
         ...(edit.destinationUrl.trim() ? { destination_url: edit.destinationUrl.trim() } : {}),
+        destination_type: edit.destinationType,
+        ...(edit.destinationType === 'whatsapp' && edit.whatsappNumber.trim()
+          ? { whatsapp_number: edit.whatsappNumber.replace(/[^0-9]/g, '') }
+          : {}),
       });
       toast.push(t('ads.toast.updated'), 'success');
       setEditOpen(false);
       handleChanged(res.data);
     } catch (err) {
-      toast.push(
-        err instanceof Error && err.message ? err.message : t('ads.toast.failed'),
-        'danger',
-      );
+      toast.push(adsErrorMessage(err, t), 'danger');
     } finally {
       setSaving(false);
     }
@@ -240,7 +252,9 @@ export default function AdsDetailPage({ id }: { id: string }) {
             disabled={syncing}
             onClick={() => void sync()}
           >
-            {t('ads.action.sync')}
+            {campaign.external_campaign_id || campaign.mode === 'live'
+              ? t('ads.action.syncNow')
+              : t('ads.action.sync')}
           </button>
           <button type="button" className="oma-ads__btn" onClick={() => void exportCsv()}>
             {t('ads.action.exportCsv')}
@@ -252,6 +266,16 @@ export default function AdsDetailPage({ id }: { id: string }) {
         <div className="oma-ads__banner" data-tone="demo" role="note">
           <p>
             <strong>{t('ads.mode.demo')}.</strong> {t('ads.demoNotice')}
+          </p>
+        </div>
+      ) : null}
+      {campaign.external_campaign_id || metrics.some((row) => row.source === 'platform') ? (
+        <div className="oma-ads__banner" data-tone="info" role="note">
+          <p>
+            <strong>{t('ads.detail.sourcePlatform')}.</strong> {t('ads.origin.' + campaign.origin)}
+            {campaign.last_synced_at
+              ? ` · ${t('ads.detail.lastSynced')}: ${formatAdsDateTime(campaign.last_synced_at, locale)}`
+              : ''}
           </p>
         </div>
       ) : null}
@@ -378,6 +402,74 @@ export default function AdsDetailPage({ id }: { id: string }) {
 
       <div className="oma-ads__detail-grid">
         <section className="oma-ads__card">
+          <h2>{t('ads.detail.origin')}</h2>
+          <dl className="oma-ads__kv">
+            <div>
+              <dt>{t('ads.detail.origin')}</dt>
+              <dd>{t(`ads.origin.${campaign.origin ?? 'oma'}`)}</dd>
+            </div>
+            <div>
+              <dt>{t('ads.detail.source')}</dt>
+              <dd>
+                {campaign.mode === 'demo'
+                  ? t('ads.detail.sourceDemo')
+                  : campaign.external_campaign_id
+                    ? t('ads.detail.sourcePlatform')
+                    : '—'}
+              </dd>
+            </div>
+            {campaign.external_campaign_id ? (
+              <div>
+                <dt>{t('ads.detail.externalId')}</dt>
+                <dd dir="ltr">{campaign.external_campaign_id}</dd>
+              </div>
+            ) : null}
+            {campaign.external_ad_set_id ? (
+              <div>
+                <dt>{t('ads.detail.externalAdSetId')}</dt>
+                <dd dir="ltr">{campaign.external_ad_set_id}</dd>
+              </div>
+            ) : null}
+            {campaign.external_ad_id ? (
+              <div>
+                <dt>{t('ads.detail.externalAdId')}</dt>
+                <dd dir="ltr">{campaign.external_ad_id}</dd>
+              </div>
+            ) : null}
+            {campaign.external_status ? (
+              <div>
+                <dt>{t('ads.detail.externalStatus')}</dt>
+                <dd dir="ltr">{campaign.external_status}</dd>
+              </div>
+            ) : null}
+            <div>
+              <dt>{t('ads.detail.lastSynced')}</dt>
+              <dd>
+                {campaign.last_synced_at
+                  ? formatAdsDateTime(campaign.last_synced_at, locale)
+                  : t('ads.connections.never')}
+              </dd>
+            </div>
+            {campaign.archived_at ? (
+              <div>
+                <dt>{t('ads.detail.archivedAt')}</dt>
+                <dd>{formatAdsDateTime(campaign.archived_at, locale)}</dd>
+              </div>
+            ) : null}
+            <div>
+              <dt>{t('ads.detail.destinationType')}</dt>
+              <dd>{t(`ads.destination.${campaign.destination_type ?? 'url'}`)}</dd>
+            </div>
+            {campaign.whatsapp_number ? (
+              <div>
+                <dt>{t('ads.field.whatsappNumber')}</dt>
+                <dd dir="ltr">{campaign.whatsapp_number}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </section>
+
+        <section className="oma-ads__card">
           <h2>{t('ads.detail.audience')}</h2>
           <dl className="oma-ads__kv">
             <div>
@@ -439,7 +531,11 @@ export default function AdsDetailPage({ id }: { id: string }) {
             </div>
             <div>
               <dt>{t('ads.detail.destination')}</dt>
-              <dd dir="ltr">{campaign.destination_url ?? '—'}</dd>
+              <dd dir="ltr">
+                {campaign.destination_type === 'whatsapp'
+                  ? (campaign.whatsapp_number ?? '—')
+                  : (campaign.destination_url ?? '—')}
+              </dd>
             </div>
             {campaign.content_item_id ? (
               <div>
@@ -514,7 +610,11 @@ export default function AdsDetailPage({ id }: { id: string }) {
                     <td>
                       {row.source === 'demo' ? (
                         <span className="oma-ads__badge" data-tone="demo">
-                          {t('ads.mode.demo')}
+                          {t('ads.detail.sourceDemo')}
+                        </span>
+                      ) : row.source === 'platform' ? (
+                        <span className="oma-ads__badge" data-tone="success">
+                          {t('ads.detail.sourcePlatform')}
                         </span>
                       ) : (
                         (row.source ?? '—')
@@ -555,14 +655,40 @@ export default function AdsDetailPage({ id }: { id: string }) {
               onChange={(e) => setEdit({ ...edit, endDate: e.target.value })}
             />
           </Field>
-          <Field label={t('ads.field.destinationUrl')}>
-            <Input
-              dir="ltr"
-              value={edit.destinationUrl}
-              onChange={(e) => setEdit({ ...edit, destinationUrl: e.target.value })}
-              placeholder="https://…"
+          <Field label={t('ads.field.destinationType')}>
+            <OmaSelect
+              value={edit.destinationType}
+              onChange={(value) =>
+                setEdit({ ...edit, destinationType: value as AdsDestinationType })
+              }
+              options={[
+                { value: 'url', label: t('ads.destination.url') },
+                ...(campaign.platform === 'meta'
+                  ? [{ value: 'whatsapp', label: t('ads.destination.whatsapp') }]
+                  : []),
+              ]}
             />
           </Field>
+          {edit.destinationType === 'whatsapp' ? (
+            <Field label={t('ads.field.whatsappNumber')} help={t('ads.field.whatsappHint')}>
+              <Input
+                dir="ltr"
+                inputMode="tel"
+                value={edit.whatsappNumber}
+                onChange={(e) => setEdit({ ...edit, whatsappNumber: e.target.value })}
+                placeholder="9705xxxxxxxx"
+              />
+            </Field>
+          ) : (
+            <Field label={t('ads.field.destinationUrl')}>
+              <Input
+                dir="ltr"
+                value={edit.destinationUrl}
+                onChange={(e) => setEdit({ ...edit, destinationUrl: e.target.value })}
+                placeholder="https://…"
+              />
+            </Field>
+          )}
         </div>
         <div className="oma-ads__wizard-actions">
           <Button onClick={() => setEditOpen(false)}>{t('ads.action.cancel')}</Button>

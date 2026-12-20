@@ -159,6 +159,16 @@ async function main() {
       .catch((err) => log.error({ err: String(err) }, 'meta ads daily sync failed'));
   setTimeout(metaAdsDaily, 90_000);
   setInterval(metaAdsDaily, 3 * 60 * 60 * 1000);
+  // Ads & Promotion: provider campaign import + metrics sync for connected links.
+  const adsProviderSync = () =>
+    void import('./brand/ads-provider-sync')
+      .then(({ runAdsProviderSync }) => runAdsProviderSync())
+      .then((res) => {
+        if (res.targets) log.info(res, 'ads provider sync tick');
+      })
+      .catch((err) => log.error({ err: String(err) }, 'ads provider sync failed'));
+  setTimeout(adsProviderSync, 150_000);
+  setInterval(adsProviderSync, 3 * 60 * 60 * 1000);
   startAnalysisProcessor(connection);
   startAiProcessor(connection);
   startInboxProcessor(connection);

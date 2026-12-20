@@ -1738,6 +1738,10 @@ model MetaAdsLink {
   adAccountId    String?
   adAccountName  String?
   currency       String?
+  /// Selected publishing assets for ads creation (mirrored to AdAccountLink).
+  pageId         String?
+  igAccountId    String?
+  whatsappNumber String?
   accessTokenEnc String?
   tokenExpiresAt DateTime?
   lastSyncAt     DateTime?
@@ -3964,6 +3968,21 @@ model AdCampaign {
   /// JSON AdCreative snapshot: { title, caption, imageUrl }
   creativeJson  String         @default("{}")
   destinationUrl String?
+  /// oma = created in OMA; platform = imported from the ad platform.
+  origin        String         @default("oma")
+  /// Provider object ids once created on / imported from the platform.
+  externalCampaignId String?
+  externalAdSetId    String?
+  externalAdId       String?
+  /// Provider-reported status (ACTIVE/PAUSED/ARCHIVED/...); provider wins on sync.
+  externalStatus     String?
+  /// Client idempotency key for provider creation; retries never double-create.
+  idempotencyKey     String?        @unique
+  /// url | whatsapp (click-to-message destination)
+  destinationType    String         @default("url")
+  whatsappNumber     String?
+  lastSyncedAt       DateTime?
+  archivedAt         DateTime?
   /// Why live activation/sync is blocked (e.g. ad account not connected); cleared on success.
   blockedReason String?
   createdBy     String
@@ -3973,9 +3992,41 @@ model AdCampaign {
   updatedAt     DateTime       @updatedAt
   metrics       AdMetricDaily[]
 
+  @@unique([tenantId, brandId, platform, externalCampaignId])
   @@index([tenantId, status])
   @@index([tenantId, brandId, status])
   @@index([brandId, status])
+}
+
+/// Ads & Promotion: generic ad-account connection per brand+platform.
+/// Meta keeps MetaAdsLink as the token source of truth (existing read-only
+/// insights flow); its row here is a mirror holding selected assets
+/// (page/IG/WhatsApp) and sync state, tokenEnc stays null for meta.
+/// Other platforms store their encrypted token here once connected.
+model AdAccountLink {
+  id                String    @id
+  tenantId          String
+  brandId           String
+  /// meta | google | tiktok | linkedin
+  platform          String
+  /// NOT_CONNECTED | PENDING_ACCOUNT | CONNECTED | NEEDS_RECONNECT | FIXTURE
+  status            String    @default("NOT_CONNECTED")
+  externalAccountId String?
+  externalAccountName String?
+  currency          String?
+  pageId            String?
+  igAccountId       String?
+  whatsappNumber    String?
+  tokenEnc          String?
+  tokenExpiresAt    DateTime?
+  lastSyncAt        DateTime?
+  lastError         String?
+  connectedBy       String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([tenantId, brandId, platform])
+  @@index([tenantId, platform, status])
 }
 
 /// One day of paid performance for an AdCampaign. source: demo | live provider key.

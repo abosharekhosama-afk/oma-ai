@@ -7,13 +7,17 @@ import { Button, Input, OmaSelect } from '@oma/ui/controls';
 import {
   ADS_PLATFORMS,
   ADS_STATUSES,
+  adsErrorMessage,
+  adsFailureCodeLabel,
   formatAdsCtr,
   formatAdsDate,
   formatAdsMoney,
   formatAdsNumber,
   formatAdsRatio,
+  killSwitchAds,
   listAdsCampaigns,
   type AdsCampaign,
+  type AdsOrigin,
   type AdsListResponse,
 } from '../../../../lib/ads-api';
 import { listScopedBrands, type ApiBrandListItem } from '../../../../lib/campaign-api';
@@ -26,10 +30,14 @@ import {
   AdsCampaignActions,
 } from '../../../../components/ads/ads-shared';
 import { AdsCreateWizard } from '../../../../components/ads/ads-create-wizard';
+import { AdsConnections } from '../../../../components/ads/ads-connections';
+import { Dialog } from '../../../../components/ui/dialog';
+import { useToast } from '../../../../components/ui/toast';
 
 export default function AdsPage() {
   const t = useT();
   const locale = useLocale();
+  const toast = useToast();
   const searchParams = useSearchParams();
   const [data, setData] = useState<AdsListResponse | null>(null);
   const [brands, setBrands] = useState<ApiBrandListItem[]>([]);
@@ -39,6 +47,10 @@ export default function AdsPage() {
   const [brandId, setBrandId] = useState('');
   const [status, setStatus] = useState('');
   const [platform, setPlatform] = useState('');
+  const [origin, setOrigin] = useState<AdsOrigin | ''>('');
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [killSwitchOpen, setKillSwitchOpen] = useState(false);
+  const [killSwitchBusy, setKillSwitchBusy] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [blocked, setBlocked] = useState<AdsCampaign | null>(null);
   const reqId = useRef(0);
@@ -71,6 +83,8 @@ export default function AdsPage() {
         status: status || undefined,
         platform: platform || undefined,
         q: q.trim() || undefined,
+        origin: origin || undefined,
+        includeArchived,
       });
       if (reqId.current === id) setData(res);
     } catch (err) {
@@ -80,7 +94,7 @@ export default function AdsPage() {
     } finally {
       if (reqId.current === id) setLoading(false);
     }
-  }, [brandId, status, platform, q, t]);
+  }, [brandId, status, platform, q, origin, includeArchived, t]);
 
   useEffect(() => {
     const timer = setTimeout(() => void load(), q ? 300 : 0);
@@ -109,7 +123,38 @@ export default function AdsPage() {
   const summary = data?.summary;
   const plan = data?.plan;
   const campaigns = data?.data ?? [];
-  const filtered = Boolean(q.trim() || brandId || status || platform);
+  const filtered = Boolean(q.trim() || brandId || status || platform || origin || includeArchived);
+
+  async function runKillSwitch() {
+    setKillSwitchBusy(true);
+    try {
+      const res = await killSwitchAds(brandId || undefined);
+      const { paused, failed } = res.data;
+      if (failed.length) {
+        toast.push(
+          t('ads.toast.killSwitchPartial')
+            .replace('{paused}', String(paused.length))
+            .replace('{failed}', String(failed.length))
+            .replace(
+              '{reasons}',
+              [...new Set(failed.map((f) => adsFailureCodeLabel(f.code, t)))].join(' '),
+            ),
+          'danger',
+        );
+      } else {
+        toast.push(
+          t('ads.toast.killSwitchDone').replace('{paused}', String(paused.length)),
+          'success',
+        );
+      }
+      setKillSwitchOpen(false);
+      void load();
+    } catch (err) {
+      toast.push(adsErrorMessage(err, t), 'danger');
+    } finally {
+      setKillSwitchBusy(false);
+    }
+  }
   const currency = campaigns[0]?.currency ?? 'USD';
   const kpis = summary
     ? [
@@ -148,6 +193,14 @@ export default function AdsPage() {
           <button type="button" className="oma-ads__btn" onClick={() => void load()}>
             {t('ads.action.refresh')}
           </button>
+          <button
+            type="button"
+            className="oma-ads__btn"
+            data-danger="true"
+            onClick={() => setKillSwitchOpen(true)}
+          >
+            {t('ads.action.killSwitch')}
+          </button>
           <Button
             type="primary"
             disabled={plan ? !plan.ads_enabled : false}
@@ -179,6 +232,12 @@ export default function AdsPage() {
           onChanged={handleChanged}
         />
       ) : null}
+
+      <AdsConnections
+        brands={brands}
+        initialBrandId={brandId || prefill.brandId}
+        onSynced={() => void load()}
+      />
 
       {kpis.length ? (
         <section className="oma-ads__kpis" aria-label={t('ads.title')}>
@@ -230,6 +289,25 @@ export default function AdsPage() {
             ]}
           />
         </span>
+        <span className="oma-ads__filter">
+          <OmaSelect
+            value={origin}
+            onChange={(value) => setOrigin(value as AdsOrigin | '')}
+            options={[
+              { value: '', label: t('ads.filter.allOrigins') },
+              { value: 'oma', label: t('ads.origin.oma') },
+              { value: 'platform', label: t('ads.origin.platform') },
+            ]}
+          />
+        </span>
+        <label className="oma-ads__check">
+          <input
+            type="checkbox"
+            checked={includeArchived}
+            onChange={(e) => setIncludeArchived(e.target.checked)}
+          />
+          {t('ads.filter.includeArchived')}
+        </label>
       </div>
 
       {loading && !data ? (
@@ -283,6 +361,17 @@ export default function AdsPage() {
                         {campaign.brand_name ? ' · ' : ''}
                         {t(`ads.objective.${campaign.objective}`)}
                       </div>
+                      {campaign.external_campaign_id ? (
+                        <div className="oma-ads__sub" dir="ltr">
+                          {t('ads.detail.externalId')}: {campaign.external_campaign_id}
+                        </div>
+                      ) : null}
+                      {campaign.last_synced_at ? (
+                        <div className="oma-ads__sub">
+                          {t('ads.detail.lastSynced')}:{' '}
+                          {formatAdsDate(campaign.last_synced_at, locale)}
+                        </div>
+                      ) : null}
                       {campaign.blocked_reason ? (
                         <div className="oma-ads__sub">
                           {t('ads.blocked.reason').replace('{reason}', campaign.blocked_reason)}
@@ -333,6 +422,25 @@ export default function AdsPage() {
           </div>
         </div>
       )}
+
+      <Dialog
+        open={killSwitchOpen}
+        title={t('ads.confirm.killSwitchTitle')}
+        onClose={() => setKillSwitchOpen(false)}
+      >
+        <p>
+          {t('ads.confirm.killSwitchBody').replace(
+            '{scope}',
+            brandId ? t('ads.confirm.killSwitchScopeBrand') : '',
+          )}
+        </p>
+        <div className="oma-ads__wizard-actions">
+          <Button onClick={() => setKillSwitchOpen(false)}>{t('ads.action.cancel')}</Button>
+          <Button type="primary" loading={killSwitchBusy} onClick={() => void runKillSwitch()}>
+            {t('ads.action.killSwitch')}
+          </Button>
+        </div>
+      </Dialog>
 
       <AdsCreateWizard
         open={wizardOpen}

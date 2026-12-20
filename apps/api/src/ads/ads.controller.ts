@@ -11,11 +11,18 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { getPrisma, tenantWhere } from '@oma/db';
+import {
+  adsPrisma,
+  getPrisma,
+  mirrorMetaAdsLink,
+  resolveAdsConnection,
+  syncAdAccount,
+  tenantWhere,
+} from '@oma/db';
 import {
   DemoAdProviderAdapter,
   DomainError,
-  LiveAdProviderAdapter,
+  adsProviderAdapterFor,
   adActiveLimitForPlan,
   adCampaignEditable,
   adTransitionTarget,
@@ -42,9 +49,24 @@ import { CapabilitiesGuard } from '../common/guards/capabilities.guard';
 import { RequireCapabilities } from '../common/decorators/require-capabilities.decorator';
 import { AuditService } from '../audit/audit.service';
 import { billingService } from '../billing/billing.service';
+import { metaAdsService } from '../container';
+import { AdsProviderService, type AdsServicePrisma } from './ads-provider.service';
 
 const audit = new AuditService();
 const demoAdapter = new DemoAdProviderAdapter();
+
+/** Provider connections / create-paused / manage / estimate / kill-switch. */
+const providerService = new AdsProviderService({
+  prisma: adsPrisma() as AdsServicePrisma,
+  adapterFor: (platform) => adsProviderAdapterFor(platform),
+  resolveConnection: (tenantId, brandId, platform, opts) =>
+    resolveAdsConnection(adsPrisma(), tenantId, brandId, platform, process.env, new Date(), opts),
+  syncAccount: (tenantId, brandId, platform, days) =>
+    syncAdAccount(tenantId, brandId, platform, { days }),
+  mirrorMetaLink: (metaLink) => mirrorMetaAdsLink(adsPrisma(), metaLink),
+  meta: metaAdsService,
+  audit: (input) => audit.write(input).then(() => undefined),
+});
 
 type CampaignRow = {
   id: string;
@@ -64,6 +86,16 @@ type CampaignRow = {
   audienceJson: string;
   creativeJson: string;
   destinationUrl: string | null;
+  origin: string;
+  externalCampaignId: string | null;
+  externalAdSetId: string | null;
+  externalAdId: string | null;
+  externalStatus: string | null;
+  idempotencyKey: string | null;
+  destinationType: string;
+  whatsappNumber: string | null;
+  lastSyncedAt: Date | null;
+  archivedAt: Date | null;
   blockedReason: string | null;
   createdBy: string;
   approvedBy: string | null;
@@ -157,6 +189,15 @@ function serializeCampaign(row: CampaignRow, brandName: string | null, metrics: 
       languages: audience.languages,
     },
     destination_url: row.destinationUrl,
+    destination_type: row.destinationType ?? 'url',
+    whatsapp_number: row.whatsappNumber ?? null,
+    origin: row.origin ?? 'oma',
+    external_campaign_id: row.externalCampaignId ?? null,
+    external_ad_set_id: row.externalAdSetId ?? null,
+    external_ad_id: row.externalAdId ?? null,
+    external_status: row.externalStatus ?? null,
+    last_synced_at: row.lastSyncedAt?.toISOString() ?? null,
+    archived_at: row.archivedAt?.toISOString() ?? null,
     creative: {
       title: creative.title,
       caption: creative.caption,
@@ -186,9 +227,10 @@ function notFound(what: string) {
 /**
  * Ads & Promotion. Tenant-scoped from the session, gated on tenant.manage
  * (same capability as automation/workspace settings) plus the
- * ads_promotion plan feature on create/activate. Live activation refuses
- * honestly (409 AD_ACCOUNT_NOT_CONNECTED) until a connected ad account
- * exists; demo mode simulates deterministic metrics and never spends.
+ * ads_promotion plan feature on create/activate. Live activation creates
+ * provider objects PAUSED (write gate META_ADS_WRITE=1 for Meta) and only
+ * the explicit resume goes live; without a connected write-enabled account
+ * it refuses honestly. Demo mode simulates metrics and never spends.
  */
 @Controller('api/v1/ads')
 @UseGuards(AuthGuard)
@@ -318,6 +360,8 @@ export class AdsController {
       audienceJson: JSON.stringify(input.audience),
       creativeJson: JSON.stringify(creative),
       destinationUrl: input.destinationUrl,
+      destinationType: input.destinationType,
+      whatsappNumber: input.whatsappNumber,
       createdBy: userId,
     };
   }
@@ -363,39 +407,6 @@ export class AdsController {
     return metrics;
   }
 
-  /**
-   * Whether a live ad account is connected for this brand/platform. Meta is
-   * the only platform with a link model today (MetaAdsLink CONNECTED);
-   * FIXTURE/PENDING_ACCOUNT never count as connected. Other platforms have
-   * no account model yet, so live honestly reports not connected.
-   */
-  private async liveAccountConnected(
-    tenantId: string,
-    brandId: string,
-    platform: string,
-  ): Promise<boolean> {
-    if (platform !== 'meta') return false;
-    const link = await getPrisma().metaAdsLink.findFirst({
-      where: tenantWhere(tenantId, { brandId }),
-      select: { status: true },
-    });
-    return link?.status === 'CONNECTED';
-  }
-
-  private liveRefusal(
-    code: 'AD_ACCOUNT_NOT_CONNECTED' | 'AD_PROVIDER_NOT_CONFIGURED',
-    message: string,
-  ) {
-    return new DomainError(
-      code,
-      message,
-      409,
-      code === 'AD_ACCOUNT_NOT_CONNECTED'
-        ? 'errors.ads.account_not_connected'
-        : 'errors.ads.provider_not_configured',
-    );
-  }
-
   @Get('campaigns')
   @UseGuards(CapabilitiesGuard)
   @RequireCapabilities('tenant.manage')
@@ -405,12 +416,18 @@ export class AdsController {
     @Query('status') status?: string,
     @Query('platform') platform?: string,
     @Query('q') q?: string,
+    @Query('origin') origin?: string,
+    @Query('include_archived') includeArchived?: string,
   ) {
     const { tenantId } = this.ctx(req);
     const where: Record<string, unknown> = {};
     if (brandId) where.brandId = brandId;
     if (status && isAdCampaignStatus(status)) where.status = status;
+    else if (includeArchived !== '1' && includeArchived !== 'true') {
+      where.status = { not: 'archived' };
+    }
     if (platform && isAdPlatform(platform)) where.platform = platform;
+    if (origin === 'oma' || origin === 'platform') where.origin = origin;
     if (q?.trim()) where.name = { contains: q.trim(), mode: 'insensitive' };
     const rows = (await getPrisma().adCampaign.findMany({
       where: tenantWhere(tenantId, where),
@@ -604,6 +621,9 @@ export class AdsController {
       },
       destination_url:
         body?.destination_url === undefined ? current.destinationUrl : body.destination_url,
+      destination_type: body?.destination_type ?? current.destinationType ?? 'url',
+      whatsapp_number:
+        body?.whatsapp_number === undefined ? current.whatsappNumber : body.whatsapp_number,
       creative: body?.creative ?? {
         title: creative.title,
         caption: creative.caption,
@@ -615,6 +635,22 @@ export class AdsController {
       tenantId,
       parsed.value,
     );
+    // External campaign: budget/end-date edits push to the provider first;
+    // a provider failure surfaces blockedReason and nothing diverges locally.
+    if (
+      current.externalCampaignId &&
+      (body?.budget_total !== undefined ||
+        body?.budget_daily !== undefined ||
+        body?.end_date !== undefined)
+    ) {
+      await providerService.manageExternal(
+        tenantId,
+        userId,
+        current as unknown as Record<string, unknown>,
+        'budget',
+        body ?? {},
+      );
+    }
     const {
       tenantId: _tenantId,
       createdBy: _createdBy,
@@ -688,6 +724,9 @@ export class AdsController {
           audienceJson: current.audienceJson,
           creativeJson: current.creativeJson,
           destinationUrl: current.destinationUrl,
+          destinationType: current.destinationType ?? 'url',
+          whatsappNumber: current.whatsappNumber ?? null,
+          origin: 'oma',
           blockedReason: null,
           createdBy: userId,
         },
@@ -727,46 +766,48 @@ export class AdsController {
         }
       }
       if (mode === 'live') {
-        const connected = await this.liveAccountConnected(
-          tenantId,
-          current.brandId,
-          current.platform,
-        );
-        const adapter = new LiveAdProviderAdapter({
-          accountConnected: connected,
-          // No live provider env is wired in this phase (DEC-016); even a
-          // connected account cannot spend until integration lands.
-          providerConfigured: false,
-        });
-        const result = await adapter.activate(
-          {
-            campaignId: current.id,
-            platform: current.platform as AdPlatform,
-            objective: current.objective as AdCampaignInput['objective'],
-            budgetTotal: money(current.budgetTotal),
-            budgetDaily: current.budgetDaily == null ? null : money(current.budgetDaily),
-            startDate: dateOnly(current.startDate),
-            endDate: dateOnly(current.endDate),
-          },
-          todayUtc(),
-        );
-        if (!result.ok) {
-          // Campaign stays paused; the reason is visible on the record.
-          await prisma.adCampaign.update({
-            where: { id: current.id },
-            data: { status: 'paused', blockedReason: result.message },
-          });
+        // Create-on-provider is always PAUSED; only an explicit resume on an
+        // already-created campaign goes live (plan lifecycle).
+        if (!current.externalCampaignId) {
+          const created = (await providerService.createOnProvider(
+            tenantId,
+            userId,
+            current as unknown as Record<string, unknown>,
+          )) as unknown as CampaignRow;
           await audit.write({
             actorUserId: userId,
             tenantId,
-            action: 'ads.campaign_activation_blocked',
+            action: 'ads.campaign_activation_paused_on_provider',
             targetType: 'AdCampaign',
-            targetId: current.id,
-            afterRef: `mode:live code:${result.code}`,
+            targetId: created.id,
+            afterRef: `mode:live external:${created.externalCampaignId}`,
             correlationId: req.oma?.correlationId,
           });
-          throw this.liveRefusal(result.code, result.message);
+          const metrics = (await this.metricsFor([created.id])).get(created.id) ?? [];
+          return {
+            data: serializeCampaign(created, brandName, metrics),
+            provider: { created_paused: true, external_campaign_id: created.externalCampaignId },
+          };
         }
+        if (action === 'activate') {
+          // Already on provider and paused: activation alone never spends.
+          const metrics = (await this.metricsFor([current.id])).get(current.id) ?? [];
+          return {
+            data: serializeCampaign(current, brandName, metrics),
+            provider: { created_paused: true, external_campaign_id: current.externalCampaignId },
+          };
+        }
+        const resumed = (await providerService.manageExternal(
+          tenantId,
+          userId,
+          current as unknown as Record<string, unknown>,
+          'resume',
+        )) as unknown as CampaignRow;
+        const metrics = (await this.metricsFor([resumed.id])).get(resumed.id) ?? [];
+        return {
+          data: serializeCampaign(resumed, brandName, metrics),
+          provider: { created_paused: false, external_campaign_id: resumed.externalCampaignId },
+        };
       }
       const row = (await prisma.adCampaign.update({
         where: { id: current.id },
@@ -788,7 +829,26 @@ export class AdsController {
       return { data: serializeCampaign(row, brandName, metrics) };
     }
 
+    if (current.externalCampaignId && (action === 'pause' || action === 'archive')) {
+      const updated = (await providerService.manageExternal(
+        tenantId,
+        userId,
+        current as unknown as Record<string, unknown>,
+        action,
+      )) as unknown as CampaignRow;
+      const metrics = (await this.metricsFor([updated.id])).get(updated.id) ?? [];
+      return { data: serializeCampaign(updated, brandName, metrics) };
+    }
+    if (current.externalCampaignId && action === 'complete') {
+      await providerService.manageExternal(
+        tenantId,
+        userId,
+        current as unknown as Record<string, unknown>,
+        'pause',
+      );
+    }
     const data: Record<string, unknown> = { status: target };
+    if (action === 'archive') data.archivedAt = new Date();
     if (action === 'approve') {
       data.approvedBy = userId;
       data.approvedAt = new Date();
@@ -808,6 +868,7 @@ export class AdsController {
       reject: 'ads.campaign_rejected',
       pause: 'ads.campaign_paused',
       complete: 'ads.campaign_completed',
+      archive: 'ads.campaign_archived',
     };
     await audit.write({
       actorUserId: userId,
@@ -832,29 +893,16 @@ export class AdsController {
     const names = await this.brandNames(tenantId, [current.brandId]);
     const brandName = names.get(current.brandId) ?? null;
 
-    if (current.mode === 'live') {
-      const connected = await this.liveAccountConnected(
-        tenantId,
-        current.brandId,
-        current.platform,
-      );
-      const adapter = new LiveAdProviderAdapter({
-        accountConnected: connected,
-        providerConfigured: false,
-      });
-      const result = await adapter.syncMetrics(
-        {
-          campaignId: current.id,
-          platform: current.platform as AdPlatform,
-          objective: current.objective as AdCampaignInput['objective'],
-          budgetTotal: money(current.budgetTotal),
-          budgetDaily: current.budgetDaily == null ? null : money(current.budgetDaily),
-          startDate: dateOnly(current.startDate),
-          endDate: dateOnly(current.endDate),
-        },
-        todayUtc(),
-      );
-      if (!result.ok) throw this.liveRefusal(result.code, result.message);
+    if (current.mode === 'live' || current.externalCampaignId) {
+      const platform = providerService.assertPlatform(current.platform);
+      await providerService.syncConnection(tenantId, userId, current.brandId, platform);
+      const row = await this.loadCampaign(tenantId, id);
+      const metrics = (await this.metricsFor([row.id])).get(row.id) ?? [];
+      return {
+        data: serializeCampaign(row, brandName, metrics),
+        metrics: metrics.map(serializeDaily),
+        summary: aggregateAdMetrics(metrics),
+      };
     }
 
     // Demo (or not-yet-activated) campaigns regenerate deterministic rows;
@@ -875,6 +923,219 @@ export class AdsController {
       metrics: metrics.map(serializeDaily),
       summary: aggregateAdMetrics(metrics),
     };
+  }
+
+  // --- Provider connections (per brand + platform) ---
+
+  @Get('connections')
+  @UseGuards(CapabilitiesGuard)
+  @RequireCapabilities('tenant.manage')
+  async connections(@Req() req: Request, @Query('brand_id') brandId?: string) {
+    const { tenantId } = this.ctx(req);
+    if (!brandId) throw validationError([{ field: 'brand_id', code: 'required' }]);
+    return providerService.connections(tenantId, brandId);
+  }
+
+  @Post('connections/:platform/connect')
+  @UseGuards(CsrfGuard, CapabilitiesGuard)
+  @RequireCapabilities('tenant.manage')
+  async connectStart(
+    @Req() req: Request,
+    @Param('platform') platform: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    const { tenantId, userId } = this.ctx(req);
+    const brandId = typeof body?.brand_id === 'string' ? body.brand_id : '';
+    if (!brandId) throw validationError([{ field: 'brand_id', code: 'required' }]);
+    return providerService.connectStart(
+      tenantId,
+      userId,
+      brandId,
+      providerService.assertPlatform(platform),
+    );
+  }
+
+  @Get('connections/:platform/accounts')
+  @UseGuards(CapabilitiesGuard)
+  @RequireCapabilities('tenant.manage')
+  async connectionAccounts(
+    @Req() req: Request,
+    @Param('platform') platform: string,
+    @Query('brand_id') brandId?: string,
+  ) {
+    const { tenantId } = this.ctx(req);
+    if (!brandId) throw validationError([{ field: 'brand_id', code: 'required' }]);
+    return providerService.listAccounts(
+      tenantId,
+      brandId,
+      providerService.assertPlatform(platform),
+    );
+  }
+
+  @Get('connections/:platform/assets')
+  @UseGuards(CapabilitiesGuard)
+  @RequireCapabilities('tenant.manage')
+  async connectionAssets(
+    @Req() req: Request,
+    @Param('platform') platform: string,
+    @Query('brand_id') brandId?: string,
+  ) {
+    const { tenantId } = this.ctx(req);
+    if (!brandId) throw validationError([{ field: 'brand_id', code: 'required' }]);
+    return providerService.listAssets(tenantId, brandId, providerService.assertPlatform(platform));
+  }
+
+  @Post('connections/:platform/select')
+  @UseGuards(CsrfGuard, CapabilitiesGuard)
+  @RequireCapabilities('tenant.manage')
+  async connectionSelect(
+    @Req() req: Request,
+    @Param('platform') platform: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    const { tenantId, userId } = this.ctx(req);
+    const brandId = typeof body?.brand_id === 'string' ? body.brand_id : '';
+    if (!brandId) throw validationError([{ field: 'brand_id', code: 'required' }]);
+    const data = await providerService.select(
+      tenantId,
+      userId,
+      brandId,
+      providerService.assertPlatform(platform),
+      body ?? {},
+    );
+    return { data };
+  }
+
+  @Post('connections/:platform/disconnect')
+  @UseGuards(CsrfGuard, CapabilitiesGuard)
+  @RequireCapabilities('tenant.manage')
+  async connectionDisconnect(
+    @Req() req: Request,
+    @Param('platform') platform: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    const { tenantId, userId } = this.ctx(req);
+    const brandId = typeof body?.brand_id === 'string' ? body.brand_id : '';
+    if (!brandId) throw validationError([{ field: 'brand_id', code: 'required' }]);
+    return providerService.disconnect(
+      tenantId,
+      userId,
+      brandId,
+      providerService.assertPlatform(platform),
+    );
+  }
+
+  /** Import provider campaigns (dedupe upsert) + ingest daily metrics. */
+  @Post('connections/:platform/sync')
+  @UseGuards(CsrfGuard, CapabilitiesGuard)
+  @RequireCapabilities('tenant.manage')
+  async connectionSync(
+    @Req() req: Request,
+    @Param('platform') platform: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    const { tenantId, userId } = this.ctx(req);
+    const brandId = typeof body?.brand_id === 'string' ? body.brand_id : '';
+    if (!brandId) throw validationError([{ field: 'brand_id', code: 'required' }]);
+    await this.assertAdsFeature(tenantId);
+    return providerService.syncConnection(
+      tenantId,
+      userId,
+      brandId,
+      providerService.assertPlatform(platform),
+      Number(body?.days) || undefined,
+    );
+  }
+
+  /** Sync one campaign's brand/platform connection now (status + metrics). */
+  @Post('campaigns/:id/sync-now')
+  @UseGuards(CsrfGuard, CapabilitiesGuard)
+  @RequireCapabilities('tenant.manage')
+  async syncNow(@Req() req: Request, @Param('id') id: string) {
+    const { tenantId, userId } = this.ctx(req);
+    const current = await this.loadCampaign(tenantId, id);
+    if (!current.externalCampaignId && current.mode !== 'live') {
+      throw new DomainError(
+        'CONFLICT_STATE',
+        'Demo campaigns sync via metrics/sync; connect an ad account for platform sync.',
+        409,
+        'errors.ads.account_not_connected',
+        [{ code: 'AD_ACCOUNT_NOT_CONNECTED' }],
+      );
+    }
+    await providerService.syncConnection(
+      tenantId,
+      userId,
+      current.brandId,
+      providerService.assertPlatform(current.platform),
+    );
+    const row = await this.loadCampaign(tenantId, id);
+    const names = await this.brandNames(tenantId, [row.brandId]);
+    const metrics = (await this.metricsFor([row.id])).get(row.id) ?? [];
+    return {
+      data: serializeCampaign(row, names.get(row.brandId) ?? null, metrics),
+      metrics: metrics.map(serializeDaily),
+      summary: aggregateAdMetrics(metrics),
+    };
+  }
+
+  /**
+   * Manage an external campaign: pause | resume | budget | end_date | archive.
+   * Applied to the provider first; failures set blockedReason, never diverge.
+   */
+  @Post('campaigns/:id/manage')
+  @UseGuards(CsrfGuard, CapabilitiesGuard)
+  @RequireCapabilities('tenant.manage')
+  async manage(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    const { tenantId, userId } = this.ctx(req);
+    const action = body?.action;
+    if (
+      action !== 'pause' &&
+      action !== 'resume' &&
+      action !== 'budget' &&
+      action !== 'end_date' &&
+      action !== 'archive'
+    ) {
+      throw validationError([{ field: 'action', code: 'invalid' }]);
+    }
+    const current = await this.loadCampaign(tenantId, id);
+    if (action === 'resume') await this.assertAdsFeature(tenantId);
+    const updated = (await providerService.manageExternal(
+      tenantId,
+      userId,
+      current as unknown as Record<string, unknown>,
+      action,
+      body ?? {},
+    )) as unknown as CampaignRow;
+    const names = await this.brandNames(tenantId, [updated.brandId]);
+    const metrics = (await this.metricsFor([updated.id])).get(updated.id) ?? [];
+    return { data: serializeCampaign(updated, names.get(updated.brandId) ?? null, metrics) };
+  }
+
+  /** Provider delivery estimate; honest unavailable state, never fabricated. */
+  @Post('estimate')
+  @UseGuards(CsrfGuard, CapabilitiesGuard)
+  @RequireCapabilities('tenant.manage')
+  async estimate(@Req() req: Request, @Body() body: Record<string, unknown>) {
+    const { tenantId } = this.ctx(req);
+    const brandId = typeof body?.brand_id === 'string' ? body.brand_id : '';
+    if (!brandId) throw validationError([{ field: 'brand_id', code: 'required' }]);
+    const platform = providerService.assertPlatform(String(body?.platform ?? ''));
+    return providerService.estimate(tenantId, brandId, platform, body ?? {});
+  }
+
+  /** Kill-switch: pause all active campaigns (optionally one brand). */
+  @Post('kill-switch')
+  @UseGuards(CsrfGuard, CapabilitiesGuard)
+  @RequireCapabilities('tenant.manage')
+  async killSwitch(@Req() req: Request, @Body() body: Record<string, unknown>) {
+    const { tenantId, userId } = this.ctx(req);
+    const brandId = typeof body?.brand_id === 'string' && body.brand_id ? body.brand_id : undefined;
+    return providerService.killSwitch(tenantId, userId, brandId);
   }
 
   @Get('campaigns/:id/export.csv')

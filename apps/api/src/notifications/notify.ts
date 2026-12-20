@@ -21,6 +21,8 @@ export const NOTIFICATION_TYPES = [
   'task.assigned',
   'task.comment',
   'automation.rule',
+  'ads.spend_cap_reached',
+  'ads.campaign_ended',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
