@@ -329,7 +329,7 @@ export function ChannelChoiceCards({
             >
               <span className="oma-channel-strip__avatar" aria-hidden>
                 {page?.avatar_url ? (
-                  <img src={page.avatar_url} alt="" />
+                  <img loading="lazy" decoding="async" src={page.avatar_url} alt="" />
                 ) : (
                   <span className="oma-channel-strip__initial">
                     {(page?.name || LABELS[network].en).slice(0, 1).toUpperCase()}
@@ -405,7 +405,7 @@ export function ChannelChoiceCards({
             >
               <span className="oma-channel-accounts__av" aria-hidden>
                 {page.avatar_url ? (
-                  <img src={page.avatar_url} alt="" />
+                  <img loading="lazy" decoding="async" src={page.avatar_url} alt="" />
                 ) : (
                   <span>{(page.name || '?').slice(0, 1).toUpperCase()}</span>
                 )}

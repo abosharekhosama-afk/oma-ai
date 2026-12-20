@@ -123,6 +123,8 @@ function VisualIdentity({ value }: { value: unknown }) {
           .slice(0, 4)
           .map((src) => (
             <img
+              loading="lazy"
+              decoding="async"
               key={src}
               src={src!}
               alt=""

@@ -110,7 +110,11 @@ export function formatPreviewDate(
 function Avatar({ name, url, size = 32 }: { name: string; url?: string | null; size?: number }) {
   return (
     <span className="oma-pp__avatar" style={{ width: size, height: size }} aria-hidden>
-      {url ? <img src={url} alt="" /> : <span>{initials(name)}</span>}
+      {url ? (
+        <img loading="lazy" decoding="async" src={url} alt="" />
+      ) : (
+        <span>{initials(name)}</span>
+      )}
     </span>
   );
 }

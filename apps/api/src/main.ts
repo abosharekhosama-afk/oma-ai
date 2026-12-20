@@ -9,6 +9,7 @@ import { loadEnv } from '@oma/config';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { securityHeaders } from './common/middleware/security-headers.middleware';
+import { compression } from './common/middleware/compression.middleware';
 
 async function bootstrap() {
   const env = loadEnv();
@@ -26,6 +27,7 @@ async function bootstrap() {
 
   app.useBodyParser('json', { limit: '6mb' });
   app.useBodyParser('urlencoded', { limit: '6mb', extended: true });
+  app.use(compression);
   app.use(securityHeaders);
   app.use(cookieParser());
   app.setGlobalPrefix('');
@@ -45,7 +47,11 @@ async function bootstrap() {
   const port = Number(process.env.PORT ?? env.API_PORT ?? 3001);
   const host = isProd ? '0.0.0.0' : '127.0.0.1';
 
-  await app.listen(port, host);
+  const server = await app.listen(port, host);
+  // Keep connections warm through the web rewrite proxy: Node's 5s default
+  // forces a fresh TCP+TLS handshake on most proxied requests.
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
   console.log(`API listening on http://${host}:${port}`);
 }
 

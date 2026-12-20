@@ -116,7 +116,7 @@ export function UserMenu({
       <div className="oma-plx-account-card__header">
         <span className="oma-plx-account-card__avatar" aria-hidden="true">
           {profile?.avatar_url ? (
-            <img src={profile.avatar_url} alt="" />
+            <img loading="lazy" decoding="async" src={profile.avatar_url} alt="" />
           ) : avatarInitials ? (
             avatarInitials
           ) : (
@@ -296,7 +296,7 @@ export function UserMenu({
         >
           <span className="oma-avatar oma-plx-account-trigger__avatar" aria-hidden="true">
             {profile?.avatar_url ? (
-              <img src={profile.avatar_url} alt="" />
+              <img loading="lazy" decoding="async" src={profile.avatar_url} alt="" />
             ) : avatarInitials ? (
               avatarInitials
             ) : (

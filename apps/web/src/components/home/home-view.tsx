@@ -75,7 +75,15 @@ function BrandAvatar({
   size?: number;
 }) {
   return logo ? (
-    <img className="oma-home-avatar" src={logo} alt="" width={size} height={size} />
+    <img
+      loading="lazy"
+      decoding="async"
+      className="oma-home-avatar"
+      src={logo}
+      alt=""
+      width={size}
+      height={size}
+    />
   ) : (
     <span className="oma-home-avatar" style={{ width: size, height: size }} aria-hidden="true">
       {initials(name)}

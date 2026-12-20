@@ -34,7 +34,7 @@ function OmaMark({ size = 22 }: { size?: number }) {
 }
 function WorkspaceMark({ logoUrl, size = 22 }: { logoUrl?: string | null; size?: number }) {
   return logoUrl ? (
-    <img src={logoUrl} alt="" width={size} height={size} />
+    <img loading="lazy" decoding="async" src={logoUrl} alt="" width={size} height={size} />
   ) : (
     <OmaMark size={size} />
   );

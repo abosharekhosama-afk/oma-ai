@@ -113,7 +113,7 @@ function PersonAvatar({
   if (imageUrl) {
     return (
       <span className={cls} aria-hidden>
-        <img src={imageUrl} alt="" />
+        <img loading="lazy" decoding="async" src={imageUrl} alt="" />
       </span>
     );
   }
@@ -648,7 +648,13 @@ export function InboxClient({ mode }: { mode: InboxMode }) {
       >
         {mode === 'comments' ? (
           <span className="oma-plx-inbox-row__media">
-            <img className="oma-plx-inbox-row__thumb-img" src={thumbUrl} alt="" />
+            <img
+              loading="lazy"
+              decoding="async"
+              className="oma-plx-inbox-row__thumb-img"
+              src={thumbUrl}
+              alt=""
+            />
             <InboxPlatformBadge platform={it.platform} className="oma-plx-inbox-row__plat-badge" />
           </span>
         ) : (
@@ -863,6 +869,8 @@ export function InboxClient({ mode }: { mode: InboxMode }) {
 
                   <article className="oma-plx-inbox-post oma-plx-inbox-post--row">
                     <img
+                      loading="lazy"
+                      decoding="async"
                       className="oma-plx-inbox-post__thumb"
                       src={inboxPostThumbnailUrl(detail.id, detailMeta.postThumbnailUrl)}
                       alt=""
@@ -1023,7 +1031,7 @@ export function InboxClient({ mode }: { mode: InboxMode }) {
                             {m.mediaUrls?.length ? (
                               <div className="oma-plx-inbox-comment-card__media">
                                 {m.mediaUrls.map((url) => (
-                                  <img key={url} src={url} alt="" />
+                                  <img loading="lazy" decoding="async" key={url} src={url} alt="" />
                                 ))}
                               </div>
                             ) : null}
@@ -1153,7 +1161,13 @@ export function InboxClient({ mode }: { mode: InboxMode }) {
                               {m.mediaUrls?.length ? (
                                 <div className="oma-plx-inbox-bubble__media">
                                   {m.mediaUrls.map((url) => (
-                                    <img key={url} src={url} alt="" />
+                                    <img
+                                      loading="lazy"
+                                      decoding="async"
+                                      key={url}
+                                      src={url}
+                                      alt=""
+                                    />
                                   ))}
                                 </div>
                               ) : null}
@@ -1205,7 +1219,7 @@ export function InboxClient({ mode }: { mode: InboxMode }) {
                       aria-label={t('inbox.removeMedia') || 'Remove media'}
                       onClick={() => setReplyMedia((prev) => prev.filter((u) => u !== url))}
                     >
-                      <img src={url} alt="" />
+                      <img loading="lazy" decoding="async" src={url} alt="" />
                     </button>
                   ))}
                 </div>

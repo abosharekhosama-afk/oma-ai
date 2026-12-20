@@ -28,7 +28,11 @@ export function BrandMark({ name, logoUrl }: { name: string; logoUrl?: string | 
   const initial = name.trim().slice(0, 1).toUpperCase() || 'B';
   return (
     <span className="oma-brand-mark" aria-hidden="true">
-      {logoUrl ? <img className="oma-brand-logo__img" src={logoUrl} alt="" /> : initial}
+      {logoUrl ? (
+        <img loading="lazy" decoding="async" className="oma-brand-logo__img" src={logoUrl} alt="" />
+      ) : (
+        initial
+      )}
     </span>
   );
 }

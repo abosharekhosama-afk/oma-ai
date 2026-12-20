@@ -351,7 +351,13 @@ export default function AccountPage() {
                   aria-label={t('account.avatar_label') || 'Avatar'}
                 >
                   {showImg ? (
-                    <img src={normalizedAvatarUrl} alt="" onError={() => setImgBroken(true)} />
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      src={normalizedAvatarUrl}
+                      alt=""
+                      onError={() => setImgBroken(true)}
+                    />
                   ) : (
                     <span>{initials(name || profile.email)}</span>
                   )}

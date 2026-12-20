@@ -85,7 +85,11 @@ export function BrandLogo({
 }) {
   return (
     <span className="oma-bs-logo" style={{ inlineSize: size, blockSize: size }} aria-hidden="true">
-      {url ? <img src={url} alt="" /> : <span>{initials(name || '·')}</span>}
+      {url ? (
+        <img loading="lazy" decoding="async" src={url} alt="" />
+      ) : (
+        <span>{initials(name || '·')}</span>
+      )}
     </span>
   );
 }
@@ -93,7 +97,7 @@ export function BrandLogo({
 function Avatar({ name, url }: { name: string; url: string | null }) {
   return (
     <span className="oma-bs-avatar" aria-hidden="true">
-      {url ? <img src={url} alt="" /> : initials(name || '·')}
+      {url ? <img loading="lazy" decoding="async" src={url} alt="" /> : initials(name || '·')}
     </span>
   );
 }

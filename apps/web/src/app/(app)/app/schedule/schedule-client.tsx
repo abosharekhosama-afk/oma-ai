@@ -1268,7 +1268,7 @@ export default function SchedulePage() {
                   : null;
                 return previewUrl ? (
                   <div className="oma-plx-sched-detail-card__cover">
-                    <img src={previewUrl} alt="" />
+                    <img loading="lazy" decoding="async" src={previewUrl} alt="" />
                   </div>
                 ) : (
                   <div className="oma-plx-sched-detail-card__cover oma-plx-sched-detail-card__cover--empty" />

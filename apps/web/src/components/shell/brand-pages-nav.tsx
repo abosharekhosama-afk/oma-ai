@@ -78,7 +78,13 @@ export function BrandPagesNav({ collapsed }: { collapsed: boolean }) {
               >
                 <span className="oma-nav-page__avatar" aria-hidden="true">
                   {b.logo_url ? (
-                    <img className="oma-brand-logo__img" src={b.logo_url} alt="" />
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      className="oma-brand-logo__img"
+                      src={b.logo_url}
+                      alt=""
+                    />
                   ) : (
                     initials(b.name)
                   )}

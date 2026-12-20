@@ -1162,7 +1162,14 @@ export function PlanableDashboard() {
                     }
                   >
                     {pageLogo ? (
-                      <img src={pageLogo} alt="" width={48} height={48} />
+                      <img
+                        loading="lazy"
+                        decoding="async"
+                        src={pageLogo}
+                        alt=""
+                        width={48}
+                        height={48}
+                      />
                     ) : (
                       <ImageIcon />
                     )}
@@ -1221,7 +1228,14 @@ export function PlanableDashboard() {
                           style={{ background: pageColor, color: '#fff' }}
                         >
                           {pageLogo ? (
-                            <img src={pageLogo} alt="" width={18} height={18} />
+                            <img
+                              loading="lazy"
+                              decoding="async"
+                              src={pageLogo}
+                              alt=""
+                              width={18}
+                              height={18}
+                            />
                           ) : (
                             initials(pageName || wsName || 'P')
                           )}
@@ -1348,7 +1362,7 @@ function WorkspaceCard(props: {
       </button>
       <span className="plx-ws-avatar">
         {props.logoUrl ? (
-          <img src={props.logoUrl} alt="" width={28} height={28} />
+          <img loading="lazy" decoding="async" src={props.logoUrl} alt="" width={28} height={28} />
         ) : (
           <ImageIcon width={22} height={22} />
         )}

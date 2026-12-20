@@ -748,6 +748,8 @@ export default function AdminBillingClient() {
                 {previewId === order.id && receipts[order.id] ? (
                   <figure className="oma-billing__receipt-preview">
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={receipts[order.id]}
                       alt={isAr ? 'صورة إشعار التحويل' : 'Transfer receipt'}
                     />
