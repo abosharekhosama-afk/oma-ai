@@ -5,44 +5,38 @@ import {
   type ExtractedProduct,
 } from './extractors';
 import { extractHydrationProducts } from './hydration-json-extract';
-import { productDedupeKey } from './product-catalog';
+import {
+  analyzePageIntelligence,
+  mergeProductStrategies,
+  type PageIntelligence,
+  type ProductFieldEvidence,
+} from './scanner-intelligence';
 import type { PageProductKind } from './product-detection';
 
-export type PageExtraction = ReturnType<typeof extractFromHtml>;
-
-function mergeProducts(
-  staticProducts: ExtractedProduct[],
-  extra: ExtractedProduct[],
-): ExtractedProduct[] {
-  if (extra.length === 0) return staticProducts;
-  const keys = new Set(staticProducts.map((p) => productDedupeKey(p)));
-  const merged = [...staticProducts];
-  for (const product of extra) {
-    const key = productDedupeKey(product);
-    if (keys.has(key)) continue;
-    keys.add(key);
-    merged.push(product);
-  }
-  return merged;
-}
+export type PageExtraction = ReturnType<typeof extractFromHtml> & {
+  /** Multi-strategy intelligence: clean markdown, feeds/hreflang, GraphQL
+   * discovery, schema items and per-strategy counts for this page. */
+  intelligence: PageIntelligence;
+  /** Per-product field evidence (strategy/confidence/conflict), by name. */
+  productFieldEvidence: Record<string, ProductFieldEvidence>;
+};
 
 /**
  * Static HTML extraction plus embedded hydration JSON (no Chromium).
- * Hydration products supplement the DOM/JSON-LD parse when catalog fields are thin.
+ * Products from every strategy are merged field by field — the strongest
+ * evidence wins per field and conflicts stay visible in the evidence map.
  */
 export function extractPageContent(url: string, html: string): PageExtraction {
   const base = extractFromHtml(url, html);
   const hydration = extractHydrationProducts(url, html);
-  const staticMedia = base.products.reduce((n, p) => n + (p.media?.length ?? 0), 0);
-  const hydrationMedia = hydration.reduce((n, p) => n + (p.media?.length ?? 0), 0);
-  const shouldMerge =
-    hydration.length > 0 &&
-    (base.products.length === 0 ||
-      hydration.length > base.products.length ||
-      (base.products.length > 0 && staticMedia === 0 && hydrationMedia > 0));
-  if (!shouldMerge) return base;
-  const products = mergeProducts(base.products, hydration);
-  return { ...base, products };
+  const merged = mergeProductStrategies([...base.products, ...hydration]);
+  const products = merged.map((entry) => entry.product);
+  const productFieldEvidence: Record<string, ProductFieldEvidence> = {};
+  for (const entry of merged) {
+    productFieldEvidence[entry.product.name] = entry.fieldEvidence;
+  }
+  const intelligence = analyzePageIntelligence(url, html, products);
+  return { ...base, products, intelligence, productFieldEvidence };
 }
 
 export type { ExtractedField, ExtractedLink, ExtractedProduct, PageProductKind };

@@ -514,6 +514,15 @@ export class SchedulerService {
       now: new Date(),
       slots: body.repack === true ? c.slots : undefined,
     });
+    // Identical pending bulk-reschedule proposal is reused, not duplicated.
+    const payloadJson = JSON.stringify(proposal);
+    const pendingTwin = await this.prisma.schedulerProposal.findFirst({
+      where: { tenantId, brandId, kind: 'bulk_reschedule', status: 'proposed', payloadJson },
+      select: { id: true },
+    });
+    if (pendingTwin) {
+      return { data: { proposal_id: String(pendingTwin.id), deduplicated: true, ...proposal } };
+    }
     const row = await this.prisma.schedulerProposal.create({
       data: {
         id: newId(),
@@ -523,7 +532,7 @@ export class SchedulerService {
         status: 'proposed',
         decidedBy: null,
         decidedAt: null,
-        payloadJson: JSON.stringify(proposal),
+        payloadJson,
         createdBy: userId,
       },
     });

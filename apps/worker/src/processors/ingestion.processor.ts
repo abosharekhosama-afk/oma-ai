@@ -473,6 +473,7 @@ export function startIngestionProcessor(
               ).length,
             ]),
           ),
+          scanner_intelligence: counts.scannerIntelligence ?? null,
           ai_availability: brandAiAvailabilityAfterScanComplete(),
         };
 

@@ -83,6 +83,28 @@ type CoverageSnapshot = {
     coverage_percent: number;
     complete: boolean;
   } | null;
+  scanner_intelligence?: {
+    strategy_counts?: Record<string, number>;
+    markdown_pages?: number;
+    feeds_discovered?: number;
+    feed_entries?: number;
+    hreflang_alternates?: number;
+    schema_items?: number;
+    schema_missing_fields?: number;
+    sitemap_images?: number;
+    sitemap_videos?: number;
+    quality?: {
+      averageConfidence?: number;
+      notExtractedReasons?: Record<string, number>;
+    };
+    change_event_counts?: Record<string, number>;
+    change_events?: Array<{
+      name: string;
+      type: string;
+      before?: string | null;
+      after?: string | null;
+    }>;
+  } | null;
   differential?: {
     added: number;
     changed: number;
@@ -260,6 +282,76 @@ export function CoverageDisclosure({
                 : ''}
             </dd>
           </div>
+        ) : null}
+        {coverage?.scanner_intelligence ? (
+          <>
+            <div>
+              <dt>{t('brand.coverage.scannerIntelligence')}</dt>
+              <dd data-testid="coverage-scanner-intelligence">
+                {t('brand.coverage.scannerIntelligenceDetail')
+                  .replace(
+                    '{strategies}',
+                    Object.entries(coverage.scanner_intelligence.strategy_counts ?? {})
+                      .map(
+                        ([strategy, count]) =>
+                          `${t(`brand.coverage.strategy.${strategy}`)} ×${count}`,
+                      )
+                      .join(' · ') || '—',
+                  )
+                  .replace(
+                    '{confidence}',
+                    String(
+                      Math.round(
+                        (coverage.scanner_intelligence.quality?.averageConfidence ?? 0) * 100,
+                      ),
+                    ),
+                  )
+                  .replace('{markdown}', String(coverage.scanner_intelligence.markdown_pages ?? 0))
+                  .replace('{feeds}', String(coverage.scanner_intelligence.feeds_discovered ?? 0))
+                  .replace('{entries}', String(coverage.scanner_intelligence.feed_entries ?? 0))
+                  .replace(
+                    '{hreflang}',
+                    String(coverage.scanner_intelligence.hreflang_alternates ?? 0),
+                  )
+                  .replace('{schema}', String(coverage.scanner_intelligence.schema_items ?? 0))
+                  .replace(
+                    '{missing}',
+                    String(coverage.scanner_intelligence.schema_missing_fields ?? 0),
+                  )
+                  .replace('{images}', String(coverage.scanner_intelligence.sitemap_images ?? 0))
+                  .replace('{videos}', String(coverage.scanner_intelligence.sitemap_videos ?? 0))}
+              </dd>
+            </div>
+            {coverage.scanner_intelligence.quality?.notExtractedReasons &&
+            Object.keys(coverage.scanner_intelligence.quality.notExtractedReasons).length > 0 ? (
+              <div>
+                <dt>{t('brand.coverage.notExtracted')}</dt>
+                <dd data-testid="coverage-not-extracted">
+                  {Object.entries(coverage.scanner_intelligence.quality.notExtractedReasons)
+                    .map(([reason, count]) => `${t(`brand.coverage.missing.${reason}`)} ×${count}`)
+                    .join(' · ')}
+                </dd>
+              </div>
+            ) : null}
+            {coverage.scanner_intelligence.change_events &&
+            coverage.scanner_intelligence.change_events.length > 0 ? (
+              <div>
+                <dt>{t('brand.coverage.changeEvents')}</dt>
+                <dd data-testid="coverage-change-events">
+                  <ul className="oma-coverage-pages">
+                    {coverage.scanner_intelligence.change_events.slice(0, 8).map((event, i) => (
+                      <li key={`${event.name}-${event.type}-${i}`}>
+                        {event.name} — {t(`brand.coverage.change.${event.type}`)}
+                        {event.before || event.after
+                          ? ` (${event.before ?? '—'} ← ${event.after ?? '—'})`
+                          : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            ) : null}
+          </>
         ) : null}
         {coverage?.js_render_mode ? (
           <>
