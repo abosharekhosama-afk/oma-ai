@@ -14,6 +14,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { DomainExceptionFilter } from './common/filters/domain-exception.filter';
 import { CorrelationMiddleware } from './common/middleware/correlation.middleware';
 import { RateLimitGuard } from './common/guards/rate-limit.guard';
+import { CapabilitiesGuard } from './common/guards/capabilities.guard';
 import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor';
 import { AnalyticsInvalidationInterceptor } from './common/interceptors/analytics-invalidation.interceptor';
 import { HealthController } from './health/health.controller';
@@ -137,6 +138,9 @@ import { ExportController } from './export/export.controller';
   providers: [
     { provide: APP_FILTER, useClass: DomainExceptionFilter },
     { provide: APP_GUARD, useClass: RateLimitGuard },
+    // Registered so @UseGuards(CapabilitiesGuard) resolves with a real
+    // Reflector and @RequireCapabilities metadata is actually read.
+    CapabilitiesGuard,
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
     { provide: APP_INTERCEPTOR, useClass: AnalyticsInvalidationInterceptor },
   ],

@@ -61,7 +61,7 @@ describe('ads.manage capability matrix', () => {
   });
 
   it('legacy meta-ads connection routes require ads.manage', () => {
-    const guard = readFileSync(repo('apps/api/src/common/guards/capabilities.guard.ts'), 'utf8');
+    const guard = readFileSync(repo('packages/domain/src/authz/route-requirements.ts'), 'utf8');
     const metaAds = guard.split('\n').filter((l) => l.includes('meta-ads'));
     expect(metaAds.length).toBeGreaterThanOrEqual(6);
     for (const line of metaAds) expect(line).toContain("['ads.manage']");
