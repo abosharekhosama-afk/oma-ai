@@ -35,6 +35,9 @@ approach of these open-source projects (reference only):
 | [Prophet](https://github.com/meta/prophet)                             | MIT          | Reference for future forecasting; not integrated                                          |
 | [Darts](https://github.com/unit8co/darts)                              | Apache-2.0   | Reference for future anomaly detection; not integrated                                    |
 | [CAMeL Tools](https://github.com/CAMeL-Lab/camel_tools)                | MIT          | Reference for future Arabic sentiment work; not integrated                                |
+| [postiz-cheap](https://github.com/SamurAIGPT/postiz-cheap)             | MIT          | Reference for social scheduler/AI writer/calendar patterns (timing feature); not integrated |
+| [Darts](https://github.com/unit8co/darts)                              | Apache-2.0   | Reference for time-series forecasting/anomaly concepts behind heatmap calibration          |
+| [Prophet](https://github.com/meta/prophet)                             | MIT          | Reference for seasonality/forecasting concepts behind activity heatmap                      |
 
 Explicitly **not** used, to keep OMA commercially closed without copyleft
 obligations:
@@ -43,6 +46,14 @@ obligations:
   reference only; no code copied.
 - **Mixpost** (`inovector/mixpost`) — AGPL-3.0. Studied as product
   reference only; no code copied.
+- **Brightbean Studio** (`brightbeanxyz/brightbean-studio`) — AGPL-3.0.
+  Not used; no code copied.
+- **TryPost** (`trypostit/trypost`) — license unconfirmed; not used and
+  no code copied until its license is verified.
+
+No ready-made open-source project for best-time-to-post was found in the
+2026-12-22 GitHub research, so the publish/promotion timing engine is
+written inside OMA; the projects above are references only.
 - **GrowthBook enterprise** directories — commercial license; not used.
 
 If any of the permissively licensed projects above is ever integrated as a

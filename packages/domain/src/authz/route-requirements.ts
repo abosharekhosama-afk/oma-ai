@@ -517,6 +517,9 @@ export const ROUTE_REQUIREMENTS: Record<string, string[]> = {
     'strategy.edit',
   ],
   'POST /api/v1/brands/:brandId/adaptive-strategy/predict/:itemId': ['strategy.edit'],
+  // Publish & promotion timing intelligence: same deny-by-default lesson.
+  'GET /api/v1/brands/:brandId/publish-timing': ['strategy.read'],
+  'POST /api/v1/brands/:brandId/publish-timing/recompute': ['strategy.edit'],
   // Automation rules: tenant.manage, same table requirement.
   'GET /api/v1/automation/rules': ['tenant.manage'],
   'POST /api/v1/automation/rules': ['tenant.manage'],

@@ -506,6 +506,29 @@ export class AdaptiveStrategyService {
     }
 
     const winners = winningArms(arms, 1);
+    // Brand memory is written on EVERY recompute (live defect: the success
+    // toast claimed a memory record while the section stayed empty when no
+    // winning arm existed yet).
+    await this.prisma.brandMemoryEntry.create({
+      data: {
+        id: newId(),
+        tenantId,
+        brandId,
+        kind: 'observation',
+        titleEn: winners.length
+          ? 'Adaptive learning recomputed with a winning combination'
+          : 'Adaptive learning recomputed: collecting measured evidence',
+        titleAr: winners.length
+          ? 'أعيد حساب التعلم التكيفي مع تركيبة فائزة'
+          : 'أعيد حساب التعلم التكيفي: جمع أدلة مقاسة',
+        detailEn: `${observations.filter((o) => !o.simulated).length} real observations, ${suggestionsCreated} new suggestions, ${calibrated} predictions calibrated.`,
+        detailAr: `${observations.filter((o) => !o.simulated).length} ملاحظة حقيقية، ${suggestionsCreated} اقتراح جديد، ${calibrated} توقع عُيّر.`,
+        evidenceJson: JSON.stringify({ proposal_id: proposalRow.id }),
+        sourceType: 'adaptive_recompute',
+        sourceId: String(proposalRow.id),
+        createdBy: userId,
+      },
+    });
     if (winners.length) {
       await this.prisma.brandMemoryEntry.create({
         data: {
