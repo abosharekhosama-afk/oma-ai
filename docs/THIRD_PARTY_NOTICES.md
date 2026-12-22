@@ -85,3 +85,28 @@ Design references (permissive licenses, reference only):
 Explicitly **not** used: Postiz (AGPL-3.0), Mixpost (AGPL-3.0),
 Brightbean Studio (AGPL-3.0) — product reference only, no code copied;
 TryPost — license unconfirmed, not used.
+
+## Website scanner intelligence
+
+The scanner engine in `packages/domain/src/brand/scanner-intelligence.ts`
+(multi-strategy field merge with per-field confidence/evidence, clean
+main-content Markdown, respectful request-queue policy, feed/hreflang/
+GraphQL read-only discovery, schema-guided extraction, semantic dedupe,
+price/availability change events) was **written in-house for OMA**. No
+third-party source code was copied and no runtime dependency was added.
+Boundaries: no browser rendering by default, no bot-wall/CAPTCHA bypass,
+no stealth, robots/politeness honoured, same-origin public data only.
+
+Design references (reference only):
+
+| Project | License | How it was used |
+| --- | --- | --- |
+| [Crawl4AI](https://github.com/unclecode/crawl4ai) | Apache-2.0 | Reference for multi-strategy extraction patterns |
+| [Trafilatura](https://github.com/adbar/trafilatura) | Apache-2.0 | Reference for clean main-text extraction |
+| [Crawlee](https://github.com/apify/crawlee) | Apache-2.0 | Reference for request-queue/session patterns |
+| [Scrapy](https://github.com/scrapy/scrapy) | BSD-3-Clause | Reference for crawler architecture |
+| [Cheerio](https://github.com/cheeriojs/cheerio) | MIT | Reference for HTML parsing patterns |
+
+Explicitly **not** used: **Firecrawl** (`firecrawl/firecrawl`) — AGPL-3.0.
+Product/idea reference only; no code copied, so OMA stays commercially
+closed without copyleft obligations.

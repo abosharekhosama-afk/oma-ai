@@ -52,6 +52,12 @@ import {
   shouldAdoptRenderedExtraction,
   productMediaUrlCount,
   productAttributesJson,
+  ScannerRequestQueue,
+  extractionQualityReport,
+  extractProductsFromJsonDocument,
+  parseFeedXml,
+  parseSitemapExtensions,
+  productChangeEvents,
   type WebsiteConnectorPort,
 } from '@oma/domain';
 import {
@@ -421,6 +427,37 @@ export async function runExtractionForScan(input: {
       }
     }
   };
+  // Scanner intelligence aggregates (strategies, markdown, feeds, schema).
+  const requestQueue = new ScannerRequestQueue({ politenessMs: politenessIntervalMs });
+  const strategyCounts: Record<string, number> = {};
+  const feedUrlSet = new Set<string>();
+  const graphqlReadableSet = new Set<string>();
+  const graphqlEndpointSet = new Set<string>();
+  let hreflangAlternates = 0;
+  let schemaItemsFound = 0;
+  let schemaMissingFields = 0;
+  let markdownPages = 0;
+  let markdownWords = 0;
+  let sitemapImages = 0;
+  let sitemapVideos = 0;
+  const collectPageIntelligence = (extracted: ReturnType<typeof extractPageContent>) => {
+    const intel = extracted.intelligence;
+    for (const [strategy, count] of Object.entries(intel.strategyCounts)) {
+      strategyCounts[strategy] = (strategyCounts[strategy] ?? 0) + count;
+    }
+    for (const feed of intel.alternates.feeds) {
+      if (feedUrlSet.size < 12) feedUrlSet.add(feed.url);
+    }
+    hreflangAlternates += intel.alternates.hreflang.length;
+    schemaItemsFound += intel.schemaItems.length;
+    schemaMissingFields += intel.schemaItems.reduce((n, i) => n + i.missingFields.length, 0);
+    if (intel.markdown.wordCount > 0) {
+      markdownPages += 1;
+      markdownWords += intel.markdown.wordCount;
+    }
+    for (const url of intel.graphql.readableGetUrls) graphqlReadableSet.add(url);
+    for (const url of intel.graphql.endpoints) graphqlEndpointSet.add(url);
+  };
   let urlsFromSitemap = 0;
   let sitemapDocumentsFetchedTotal = 0;
   let urlsFromHomeBootstrap = 0;
@@ -497,6 +534,10 @@ export async function runExtractionForScan(input: {
         });
         if (fetched.status >= 400) continue;
         const parsed = parseSitemapXml(fetched.body, sitemapUrlParseLimit);
+        const extensions = parseSitemapExtensions(fetched.body);
+        sitemapImages += extensions.images;
+        sitemapVideos += extensions.videos;
+        hreflangAlternates += extensions.alternates.length;
         for (const nested of parsed.sitemaps) {
           if (
             sitemapDocs.length + sitemapDocumentsFetched < maxSitemapDocuments &&
@@ -567,6 +608,7 @@ export async function runExtractionForScan(input: {
         }
         collectJsDataReferences(fetched.finalUrl, fetched.body);
         const extracted = extractPageContent(fetched.finalUrl, fetched.body);
+        collectPageIntelligence(extracted);
         for (const link of extracted.links) {
           if (link.rel.includes('nofollow')) continue;
           try {
@@ -779,14 +821,20 @@ export async function runExtractionForScan(input: {
         url: normalizedUrl,
         maxBytes,
       });
+      requestQueue.observeResponse(fetched.status, 0);
+      politenessIntervalMs = Math.max(politenessIntervalMs, requestQueue.politenessMs);
       if (fetched.status >= 400) {
-        if (fetched.status === 429) {
+        if (fetched.status === 429 || fetched.status === 503) {
           const rateTries = rateLimitRetries.get(hash) ?? 0;
-          if (rateTries < 3) {
+          const delay = requestQueue.retryDelayMs({
+            status: fetched.status,
+            attempt: rateTries,
+          });
+          if (delay !== null) {
             rateLimitRetries.set(hash, rateTries + 1);
             visited.delete(hash);
             enqueueCrawlUrl(frontier, normalizedUrl, current.depth);
-            await sleep(2000 * (rateTries + 1));
+            await sleep(delay);
             continue;
           }
         }
@@ -876,6 +924,7 @@ export async function runExtractionForScan(input: {
       }
       collectJsDataReferences(fetched.finalUrl, htmlBody);
       let extracted = extractPageContent(fetched.finalUrl, htmlBody);
+      collectPageIntelligence(extracted);
       let pageUsedRendered = false;
       const decision = decideJsRender({
         mode: jsRenderMode,
@@ -1147,6 +1196,67 @@ export async function runExtractionForScan(input: {
     }
   }
 
+  // Feed + read-only GraphQL phase (browserless, same-origin, robots and
+  // politeness honoured). GraphQL mutations are never sent; only public
+  // GET URLs already carrying a read-only query are fetched.
+  let feedEntriesFound = 0;
+  let feedsFetched = 0;
+  let graphqlFetched = 0;
+  if (!fixtureCrawl && Date.now() < deadline) {
+    for (const feedUrl of [...feedUrlSet].slice(0, 4)) {
+      if (Date.now() >= deadline) break;
+      try {
+        const robots = await input.connector.evaluateRobots(
+          new URL(feedUrl).host,
+          pagePath(feedUrl),
+        );
+        if (robots === 'DISALLOW') continue;
+        const waitMs = lastFetchStartedAt + politenessIntervalMs - Date.now();
+        if (waitMs > 0) await sleep(waitMs);
+        lastFetchStartedAt = Date.now();
+        const fetched = await input.connector.fetchPublic({
+          url: feedUrl,
+          maxBytes: JSON_API_MAX_BYTES,
+          accept: 'xml',
+        });
+        feedsFetched += 1;
+        if (fetched.status < 400) {
+          feedEntriesFound += parseFeedXml(fetched.body, fetched.finalUrl).length;
+        }
+      } catch {
+        // feed discovery is best-effort
+      }
+    }
+    for (const gqlUrl of [...graphqlReadableSet].slice(0, 4)) {
+      if (Date.now() >= deadline) break;
+      try {
+        const robots = await input.connector.evaluateRobots(new URL(gqlUrl).host, pagePath(gqlUrl));
+        if (robots === 'DISALLOW') continue;
+        const waitMs = lastFetchStartedAt + politenessIntervalMs - Date.now();
+        if (waitMs > 0) await sleep(waitMs);
+        lastFetchStartedAt = Date.now();
+        const fetched = await input.connector.fetchPublic({
+          url: gqlUrl,
+          maxBytes: JSON_API_MAX_BYTES,
+          accept: 'json',
+        });
+        graphqlFetched += 1;
+        if (fetched.status < 400) {
+          const document = JSON.parse(fetched.body) as unknown;
+          for (const product of extractProductsFromJsonDocument(
+            fetched.finalUrl,
+            document,
+            'JSON_API',
+          )) {
+            catalog.add(product, product.sourceUrl);
+          }
+        }
+      } catch {
+        // GraphQL read is best-effort; deterministic extraction stands
+      }
+    }
+  }
+
   await emitProgress({
     progressPercent: scanCatalogProgressPercent(),
     status: 'EXTRACTING',
@@ -1246,5 +1356,67 @@ export async function runExtractionForScan(input: {
     jsonApiFailures,
     jsonApiPatternsSeen,
     jsonApiRejectedCrossOrigin,
+    scannerIntelligence: await (async () => {
+      const currentProducts = catalog.list().map((entry) => entry.product);
+      let changeEvents: ReturnType<typeof productChangeEvents> = [];
+      if (previousScan) {
+        const prevRows = await getPrisma().discoveredProductService.findMany({
+          where: { scanAttemptId: previousScan.id },
+          select: {
+            kind: true,
+            name: true,
+            skuPublic: true,
+            priceAmount: true,
+            priceCurrency: true,
+            availability: true,
+            platformId: true,
+          },
+        });
+        changeEvents = productChangeEvents(
+          prevRows.map(
+            (row: {
+              kind: string;
+              name: string;
+              skuPublic: string | null;
+              priceAmount: string | null;
+              priceCurrency: string | null;
+              availability: string | null;
+              platformId: string | null;
+            }) => ({
+              kind: row.kind as 'PRODUCT' | 'SERVICE',
+              name: row.name,
+              skuPublic: row.skuPublic ?? undefined,
+              priceAmount: row.priceAmount ?? undefined,
+              priceCurrency: row.priceCurrency ?? undefined,
+              availability: row.availability ?? undefined,
+              platformId: row.platformId ?? undefined,
+            }),
+          ),
+          currentProducts,
+        );
+      }
+      return {
+        strategy_counts: strategyCounts,
+        markdown_pages: markdownPages,
+        markdown_words: markdownWords,
+        feeds_discovered: feedUrlSet.size,
+        feeds_fetched: feedsFetched,
+        feed_entries: feedEntriesFound,
+        hreflang_alternates: hreflangAlternates,
+        schema_items: schemaItemsFound,
+        schema_missing_fields: schemaMissingFields,
+        sitemap_images: sitemapImages,
+        sitemap_videos: sitemapVideos,
+        graphql_endpoints: graphqlEndpointSet.size,
+        graphql_readable_get: graphqlReadableSet.size,
+        graphql_fetched: graphqlFetched,
+        quality: extractionQualityReport(currentProducts),
+        change_events: changeEvents.slice(0, 100),
+        change_event_counts: changeEvents.reduce<Record<string, number>>((counts, event) => {
+          counts[event.type] = (counts[event.type] ?? 0) + 1;
+          return counts;
+        }, {}),
+      };
+    })(),
   };
 }

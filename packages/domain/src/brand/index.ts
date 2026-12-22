@@ -44,3 +44,4 @@ export * from './weekly-product-picks';
 export * from './trend-signals';
 export * from './remote-product-media';
 export * from './smart-scan';
+export * from './scanner-intelligence';

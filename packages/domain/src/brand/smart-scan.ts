@@ -264,7 +264,7 @@ export function contentHasSettled(
  * a page copied from an older extractor was never re-examined by the new
  * one, so rescans would report "unchanged" forever with the old gaps.
  */
-export const SCAN_EXTRACTOR_VERSION = 4;
+export const SCAN_EXTRACTOR_VERSION = 5;
 
 export function extractorVersionFromCoverage(coverage: unknown): number | null {
   if (!coverage || typeof coverage !== 'object') return null;
