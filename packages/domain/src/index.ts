@@ -5,6 +5,7 @@ export * from './auth/session-token';
 export * from './auth/email-verification';
 export * from './auth/sso';
 export * from './authz/capabilities';
+export * from './authz/route-requirements';
 export * from './authz/system-role';
 export * from './authz/brand-roles';
 export * from './tenant/slug';

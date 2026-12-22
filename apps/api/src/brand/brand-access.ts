@@ -1,6 +1,6 @@
 import { createIdentityCache } from '../common/auth/identity-cache';
 import { currentBrandScope, getPrisma, withoutBrandScope } from '@oma/db';
-import type { BrandMemberRole } from '@oma/domain';
+import { isWorkspaceAdminMembership, type BrandMemberRole } from '@oma/domain';
 
 /** `all` = every brand in the tenant (not limited by BrandMember rows). */
 export type BrandAccess = { all: true } | { all: false; roles: Map<string, BrandMemberRole> };
@@ -13,15 +13,7 @@ type MembershipRow = {
 
 /** Workspace-wide brand visibility (not narrowed by per-brand member roles). */
 export function membershipIsWorkspaceAdmin(m: MembershipRow): boolean {
-  const role = (m.displayRole ?? '').toLowerCase();
-  if (role === 'owner' || role === 'administrator' || role === 'admin') return true;
-  return m.grants.some(
-    (g) =>
-      g.capabilityCode === 'tenant.manage' ||
-      g.sourceProfileCode === 'COMPANY_OWNER' ||
-      g.sourceProfileCode === 'PLATFORM_OWNER' ||
-      g.sourceProfileCode === 'ADMIN',
-  );
+  return isWorkspaceAdminMembership(m);
 }
 
 /**
