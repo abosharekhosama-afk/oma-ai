@@ -69,6 +69,7 @@ export * from './billing/signatures';
 export * from './listening/rules';
 export * from './analytics/optimal-send-times';
 export * from './analytics/publish-timing';
+export * from './analytics/scheduler-intelligence';
 export * from './analytics/publish-queue';
 export * from './analytics/post-metric-window';
 export * from './analytics/insights-schedule';

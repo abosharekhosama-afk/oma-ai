@@ -59,3 +59,29 @@ written inside OMA; the projects above are references only.
 If any of the permissively licensed projects above is ever integrated as a
 real dependency, its copyright notice and license text must be added here
 and shipped with the product as its license requires.
+
+## Scheduler & publishing intelligence
+
+The scheduler engine in
+`packages/domain/src/analytics/scheduler-intelligence.ts` (posting
+slots/queue fill, evergreen recycling, smart calendar, deterministic
+forecast/anomaly detection, performance board, learned hashtag groups,
+winning templates, scoped agent API keys) was **written in-house for
+OMA**. No third-party source code was copied and no runtime dependency
+was added. The agent-API idea (scoped keys for external agents) is
+inspired by the general pattern only.
+
+Design references (permissive licenses, reference only):
+
+| Project | License | How it was used |
+| --- | --- | --- |
+| [postiz-cheap](https://github.com/SamurAIGPT/postiz-cheap) | MIT | Reference for social scheduler/calendar/queue patterns |
+| [Darts](https://github.com/unit8co/darts) | Apache-2.0 | Reference for time-series forecasting/anomaly concepts |
+| [Prophet](https://github.com/meta/prophet) | MIT | Reference for seasonality/forecast-interval concepts |
+| [Vowpal Wabbit](https://github.com/VowpalWabbit/vowpal_wabbit) | BSD-3-Clause | Reference for contextual-bandit concepts |
+| [MABWiser](https://github.com/fidelity/mabwiser) | Apache-2.0 | Reference for bandit policy structure |
+| [contextualbandits](https://github.com/david-cortes/contextualbandits) | BSD-2-Clause | Reference for UCB-style exploration |
+
+Explicitly **not** used: Postiz (AGPL-3.0), Mixpost (AGPL-3.0),
+Brightbean Studio (AGPL-3.0) — product reference only, no code copied;
+TryPost — license unconfirmed, not used.

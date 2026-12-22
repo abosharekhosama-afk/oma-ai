@@ -20,6 +20,7 @@ import { BrandPlxPageHead } from '../../../../../../components/brand/brand-plx-s
 import { formatBrandDateTime } from '../../../../../../lib/brand-format';
 import { AdaptiveStrategySection } from '../../../../../../components/strategy/adaptive-strategy-section';
 import { PublishTimingSection } from '../../../../../../components/strategy/publish-timing-section';
+import { SchedulerSection } from '../../../../../../components/strategy/scheduler-section';
 
 export default function StrategiesListPage() {
   const t = useT();
@@ -156,6 +157,7 @@ export default function StrategiesListPage() {
       )}
       <AdaptiveStrategySection brandId={brandId} />
       <PublishTimingSection brandId={brandId} />
+      <SchedulerSection brandId={brandId} />
     </BrandWorkspaceShell>
   );
 }
