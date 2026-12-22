@@ -43,6 +43,12 @@ import { StrategyController } from './strategy/strategy.controller';
 import { PaidExecutionController } from './strategy/paid-execution.controller';
 import { StrategyMonthlyReviewController } from './strategy/strategy-monthly-review.controller';
 import { AdaptiveStrategyController } from './strategy/adaptive-strategy.controller';
+import { PublishTimingController } from './analytics/publish-timing.controller';
+import {
+  AgentApiController,
+  AgentKeysController,
+  SchedulerController,
+} from './scheduler/scheduler.controller';
 import { ContentGapsController } from './strategy/content-gaps.controller';
 import { MetaAdsController } from './strategy/meta-ads.controller';
 import { BriefController } from './brief/brief.controller';
@@ -98,6 +104,10 @@ import { ExportController } from './export/export.controller';
     PaidExecutionController,
     StrategyMonthlyReviewController,
     AdaptiveStrategyController,
+    PublishTimingController,
+    SchedulerController,
+    AgentKeysController,
+    AgentApiController,
     ContentGapsController,
     MetaAdsController,
     BriefController,

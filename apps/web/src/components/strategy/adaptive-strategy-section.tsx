@@ -13,6 +13,7 @@ import { api } from '../../lib/api';
 import { getApiError } from '../../lib/brand-api';
 import { useLocale, useT } from '../../lib/use-locale';
 import { EmptyState, ErrorState } from '../ui/empty-state';
+import { evidenceLabel } from '../../lib/evidence-label';
 
 type Genome = {
   topic: string;
@@ -205,7 +206,7 @@ export function AdaptiveStrategySection({ brandId }: { brandId: string }) {
                     <span className="oma-muted">
                       (
                       {Object.entries(diff.evidence)
-                        .map(([k, v]) => `${k}: ${v}`)
+                        .map(([k, v]) => `${evidenceLabel(k, ar ? 'ar' : 'en')}: ${v}`)
                         .join(' · ')}
                       )
                     </span>

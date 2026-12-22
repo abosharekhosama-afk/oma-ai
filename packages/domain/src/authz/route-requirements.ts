@@ -517,6 +517,32 @@ export const ROUTE_REQUIREMENTS: Record<string, string[]> = {
     'strategy.edit',
   ],
   'POST /api/v1/brands/:brandId/adaptive-strategy/predict/:itemId': ['strategy.edit'],
+  // Publish & promotion timing intelligence: same deny-by-default lesson.
+  'GET /api/v1/brands/:brandId/publish-timing': ['strategy.read'],
+  'POST /api/v1/brands/:brandId/publish-timing/recompute': ['strategy.edit'],
+  // Scheduler intelligence + agent API: same deny-by-default lesson.
+  // Agent routes are authenticated by scoped API key (draft/propose/read
+  // only, never publish/spend); the capability listed is the human
+  // equivalent enforced as a key scope, and they are registered here so
+  // the route-matching test covers every path.
+  'GET /api/v1/brands/:brandId/scheduler': ['strategy.read'],
+  'POST /api/v1/brands/:brandId/scheduler/slots': ['content.schedule'],
+  'DELETE /api/v1/brands/:brandId/scheduler/slots/:slotId': ['content.schedule'],
+  'POST /api/v1/brands/:brandId/scheduler/fill/apply': ['content.schedule'],
+  'POST /api/v1/brands/:brandId/scheduler/reschedule/propose': ['content.schedule'],
+  'POST /api/v1/brands/:brandId/scheduler/reschedule/:proposalId/decide': ['content.schedule'],
+  'POST /api/v1/brands/:brandId/scheduler/copy': ['content.create'],
+  'POST /api/v1/brands/:brandId/scheduler/evergreen': ['content.update'],
+  'POST /api/v1/brands/:brandId/scheduler/evergreen/:evergreenId/recycle': ['content.create'],
+  'GET /api/v1/brands/:brandId/scheduler/export.csv': ['analytics.read'],
+  'POST /api/v1/brands/:brandId/scheduler/templates': ['content.create'],
+  'POST /api/v1/brands/:brandId/scheduler/hashtag-groups': ['content.update'],
+  'GET /api/v1/agent-keys': ['tenant.manage'],
+  'POST /api/v1/agent-keys': ['tenant.manage'],
+  'DELETE /api/v1/agent-keys/:keyId': ['tenant.manage'],
+  'POST /api/v1/agent/brands/:brandId/drafts': ['content.create'],
+  'POST /api/v1/agent/brands/:brandId/schedule-proposals': ['content.schedule'],
+  'GET /api/v1/agent/brands/:brandId/analytics': ['analytics.read'],
   // Automation rules: tenant.manage, same table requirement.
   'GET /api/v1/automation/rules': ['tenant.manage'],
   'POST /api/v1/automation/rules': ['tenant.manage'],
@@ -880,6 +906,9 @@ export function matchRequirements(method: string, path: string): string[] | null
       .replace(':platform', '[^/]+')
       .replace(':proposalId', '[^/]+')
       .replace(':suggestionId', '[^/]+')
+      .replace(':slotId', '[^/]+')
+      .replace(':evergreenId', '[^/]+')
+      .replace(':keyId', '[^/]+')
       .replace(':ruleId', '[^/]+');
     if (
       new RegExp('^' + pattern.replace(/\//g, '\\/') + '$').test(`${method.toUpperCase()} ${path}`)

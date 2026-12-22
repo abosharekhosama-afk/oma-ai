@@ -15,6 +15,7 @@ import {
 } from '../../lib/ads-ai-api';
 import { adsErrorMessage, formatAdsDateTime, formatAdsMoney } from '../../lib/ads-api';
 import { useLocale, useT } from '../../lib/use-locale';
+import { sourceLabel as localiseSource } from '../../lib/evidence-label';
 import { Dialog } from '../ui/dialog';
 import { useToast } from '../ui/toast';
 import type { AdsWizardPrefill } from './ads-create-wizard';
@@ -71,6 +72,7 @@ export function AiSourceBadge({
   simulated: boolean;
 }) {
   const t = useT();
+  const locale = useLocale();
   if (!sourceLabel && !simulated) return null;
   return (
     <span
@@ -78,7 +80,7 @@ export function AiSourceBadge({
       data-tone={simulated ? 'demo' : 'info'}
       title={simulated ? t('ads.ai.sourceSimulated') : undefined}
     >
-      {t('ads.ai.source')}: {sourceLabel ?? t('ads.mode.demo')}
+      {t('ads.ai.source')}: {localiseSource(sourceLabel, locale === 'ar' ? 'ar' : 'en') ?? t('ads.mode.demo')}
       {simulated ? ` · ${t('ads.ai.sourceSimulated')}` : ''}
     </span>
   );

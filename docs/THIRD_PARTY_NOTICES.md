@@ -35,6 +35,9 @@ approach of these open-source projects (reference only):
 | [Prophet](https://github.com/meta/prophet)                             | MIT          | Reference for future forecasting; not integrated                                          |
 | [Darts](https://github.com/unit8co/darts)                              | Apache-2.0   | Reference for future anomaly detection; not integrated                                    |
 | [CAMeL Tools](https://github.com/CAMeL-Lab/camel_tools)                | MIT          | Reference for future Arabic sentiment work; not integrated                                |
+| [postiz-cheap](https://github.com/SamurAIGPT/postiz-cheap)             | MIT          | Reference for social scheduler/AI writer/calendar patterns (timing feature); not integrated |
+| [Darts](https://github.com/unit8co/darts)                              | Apache-2.0   | Reference for time-series forecasting/anomaly concepts behind heatmap calibration          |
+| [Prophet](https://github.com/meta/prophet)                             | MIT          | Reference for seasonality/forecasting concepts behind activity heatmap                      |
 
 Explicitly **not** used, to keep OMA commercially closed without copyleft
 obligations:
@@ -43,8 +46,42 @@ obligations:
   reference only; no code copied.
 - **Mixpost** (`inovector/mixpost`) — AGPL-3.0. Studied as product
   reference only; no code copied.
+- **Brightbean Studio** (`brightbeanxyz/brightbean-studio`) — AGPL-3.0.
+  Not used; no code copied.
+- **TryPost** (`trypostit/trypost`) — license unconfirmed; not used and
+  no code copied until its license is verified.
+
+No ready-made open-source project for best-time-to-post was found in the
+2026-12-22 GitHub research, so the publish/promotion timing engine is
+written inside OMA; the projects above are references only.
 - **GrowthBook enterprise** directories — commercial license; not used.
 
 If any of the permissively licensed projects above is ever integrated as a
 real dependency, its copyright notice and license text must be added here
 and shipped with the product as its license requires.
+
+## Scheduler & publishing intelligence
+
+The scheduler engine in
+`packages/domain/src/analytics/scheduler-intelligence.ts` (posting
+slots/queue fill, evergreen recycling, smart calendar, deterministic
+forecast/anomaly detection, performance board, learned hashtag groups,
+winning templates, scoped agent API keys) was **written in-house for
+OMA**. No third-party source code was copied and no runtime dependency
+was added. The agent-API idea (scoped keys for external agents) is
+inspired by the general pattern only.
+
+Design references (permissive licenses, reference only):
+
+| Project | License | How it was used |
+| --- | --- | --- |
+| [postiz-cheap](https://github.com/SamurAIGPT/postiz-cheap) | MIT | Reference for social scheduler/calendar/queue patterns |
+| [Darts](https://github.com/unit8co/darts) | Apache-2.0 | Reference for time-series forecasting/anomaly concepts |
+| [Prophet](https://github.com/meta/prophet) | MIT | Reference for seasonality/forecast-interval concepts |
+| [Vowpal Wabbit](https://github.com/VowpalWabbit/vowpal_wabbit) | BSD-3-Clause | Reference for contextual-bandit concepts |
+| [MABWiser](https://github.com/fidelity/mabwiser) | Apache-2.0 | Reference for bandit policy structure |
+| [contextualbandits](https://github.com/david-cortes/contextualbandits) | BSD-2-Clause | Reference for UCB-style exploration |
+
+Explicitly **not** used: Postiz (AGPL-3.0), Mixpost (AGPL-3.0),
+Brightbean Studio (AGPL-3.0) — product reference only, no code copied;
+TryPost — license unconfirmed, not used.

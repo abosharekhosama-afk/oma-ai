@@ -4302,3 +4302,103 @@ model AdaptiveCalendarSuggestion {
   @@unique([tenantId, brandId, kind, contentItemId])
   @@index([tenantId, brandId, status, createdAt])
 }
+
+/// Scheduler intelligence: weekly posting-slot rule per brand/platform
+/// (audience-local). Slots only propose; a human approves every fill.
+model BrandPostingSlot {
+  id        String   @id
+  tenantId  String
+  brandId   String
+  platform  String
+  /// 0=Sunday .. 6=Saturday, audience-local.
+  dayOfWeek Int
+  /// HH:mm audience-local.
+  timeLocal String
+  enabled   Boolean  @default(true)
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, brandId, platform, dayOfWeek, timeLocal])
+  @@index([tenantId, brandId])
+}
+
+/// Evergreen recycling library entry: computed interval + repeat cap are
+/// derived in @oma/domain; recycling is blocked during a negative
+/// listening wave and always needs human approval (creates a draft).
+model EvergreenItem {
+  id             String    @id
+  tenantId       String
+  brandId        String
+  contentItemId  String
+  repeatCount    Int       @default(0)
+  lastRecycledAt DateTime?
+  enabled        Boolean   @default(true)
+  createdBy      String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([tenantId, brandId, contentItemId])
+  @@index([tenantId, brandId])
+}
+
+/// Learned/saved hashtag group for a brand.
+model HashtagGroup {
+  id        String   @id
+  tenantId  String
+  brandId   String
+  nameEn    String
+  nameAr    String
+  tags      String[] @default([])
+  avgReward Float    @default(0)
+  samples   Int      @default(0)
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, brandId])
+}
+
+/// Scheduler proposal awaiting human decision (bulk reschedule, agent
+/// schedule proposal). Approving applies schedule changes only — never
+/// publishing, spending, resuming or budget changes.
+model SchedulerProposal {
+  id          String    @id
+  tenantId    String
+  brandId     String
+  /// bulk_reschedule | agent_schedule
+  kind        String
+  /// proposed | approved | rejected
+  status      String    @default("proposed")
+  payloadJson String    @default("{}")
+  createdBy   String
+  decidedBy   String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([tenantId, brandId, status, createdAt])
+}
+
+/// Agent API key: scoped to draft.create / schedule.propose /
+/// analytics.read only. The secret is shown once at creation; only its
+/// SHA-256 hash is stored. Never grants publish/spend/approve.
+model AgentApiKey {
+  id         String    @id
+  tenantId   String
+  /// Optional brand restriction; null = every brand in the tenant.
+  brandId    String?
+  name       String
+  /// Public lookup prefix (not secret).
+  prefix     String    @unique
+  secretHash String
+  scopes     String[]  @default([])
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  createdBy  String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([tenantId, createdAt])
+}
