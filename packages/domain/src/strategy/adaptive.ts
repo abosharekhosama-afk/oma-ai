@@ -658,3 +658,77 @@ export function adaptiveActionVerdict(input: {
   }
   return { allowed: true };
 }
+
+// ---------------------------------------------------------------------------
+// Proposal dedupe fingerprint
+// ---------------------------------------------------------------------------
+
+function bucketEvidenceValue(value: number | string): string {
+  if (typeof value === 'string') return value.trim().toLowerCase();
+  if (!Number.isFinite(value)) return '0';
+  const abs = Math.abs(value);
+  // Small ratios/scores: 0.05 steps so metric drift is not a new proposal.
+  if (abs < 2) return (Math.round(value / 0.05) * 0.05).toFixed(2);
+  // Counts stay exact while small (planned 5 -> 6 is material), then coarsen.
+  if (abs < 20) return String(Math.round(value));
+  if (abs < 1000) return String(Math.round(value / 5) * 5);
+  return String(Math.round(value / 100) * 100);
+}
+
+/**
+ * Deterministic fingerprint of a revision proposal: brand + strategy +
+ * simulated flag + each diff's code, change identity and bucketed material
+ * evidence. Recompute with no material change yields the same fingerprint,
+ * so the service refreshes the pending proposal instead of duplicating it
+ * (live defect 2026-12-23: two identical proposals after one recompute).
+ */
+export function adaptiveProposalFingerprint(input: {
+  brandId: string;
+  strategyId?: string | null;
+  simulated?: boolean;
+  diffs: Array<{ code?: unknown; changeEn?: unknown; evidence?: Record<string, unknown> }>;
+}): string {
+  const diffPart = [...input.diffs]
+    .map((d) => {
+      const evidence = d.evidence ?? {};
+      const ev = Object.keys(evidence)
+        .sort()
+        .map((k) => `${k}=${bucketEvidenceValue(evidence[k] as number | string)}`)
+        .join(',');
+      return `${String(d.code ?? '')}|${String(d.changeEn ?? '').trim().toLowerCase()}|${ev}`;
+    })
+    .sort()
+    .join(';');
+  const raw = `${input.brandId}|${input.strategyId ?? ''}|${input.simulated ? 'sim' : 'real'}|${diffPart}`;
+  // FNV-1a 64-bit-ish (two 32-bit lanes) — stable across runs/platforms.
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < raw.length; i += 1) {
+    const c = raw.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+  }
+  return `apf_${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+/**
+ * Display dedupe for pre-existing duplicates: pending proposals sharing a
+ * fingerprint collapse to the newest (human decides on that one); decided
+ * rows are history and always kept. Nothing is deleted.
+ */
+export function dedupePendingProposals<T extends { status?: unknown; createdAt?: unknown }>(
+  rows: T[],
+  fingerprintOf: (row: T) => string,
+): T[] {
+  const newestPending = new Map<string, T>();
+  for (const row of rows) {
+    if (String(row.status) !== 'proposed') continue;
+    const fp = fingerprintOf(row);
+    const current = newestPending.get(fp);
+    const t = new Date(row.createdAt as string).getTime() || 0;
+    const ct = current ? new Date(current.createdAt as string).getTime() || 0 : -1;
+    if (!current || t >= ct) newestPending.set(fp, row);
+  }
+  const keep = new Set(newestPending.values());
+  return rows.filter((r) => String(r.status) !== 'proposed' || keep.has(r));
+}

@@ -240,3 +240,90 @@ describe('adaptive strategy service', () => {
     });
   });
 });
+
+describe('adaptive proposal dedupe (live defect 2026-12-23)', () => {
+  it('recompute twice with no material change keeps one proposal', async () => {
+    const prisma = seedBrand();
+    const service = new AdaptiveStrategyService(prisma, audit);
+    const first = await service.recompute('t1', 'user1', 'brand1');
+    const second = await service.recompute('t1', 'user1', 'brand1');
+    expect(first.data.proposal_state).toBe('created');
+    expect(second.data.proposal_state).toBe('duplicate_refreshed');
+    expect(second.data.proposal.id).toBe(first.data.proposal.id);
+    expect(prisma.adaptiveStrategyProposal.rows).toHaveLength(1);
+    const memory = prisma.brandMemoryEntry.rows.at(-1);
+    expect(String(memory?.detailAr)).toContain('لم يُنشأ من جديد');
+  });
+
+  it('material evidence change creates a new proposal', async () => {
+    const prisma = seedBrand();
+    const service = new AdaptiveStrategyService(prisma, audit);
+    await service.recompute('t1', 'user1', 'brand1');
+    // Material change: many more planned-but-unpublished posts (cadence gap).
+    for (let i = 0; i < 6; i += 1) {
+      prisma.contentItem.rows.push({
+        id: `draft${i}`,
+        tenantId: 't1',
+        brandId: 'brand1',
+        titleAr: 'مسودة',
+        captionAr: 'نص',
+        contentType: 'POST',
+        channel: 'facebook',
+        status: 'DRAFT',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        archivedAt: null,
+      });
+    }
+    const second = await service.recompute('t1', 'user1', 'brand1');
+    expect(second.data.proposal_state).toBe('created');
+    expect(prisma.adaptiveStrategyProposal.rows).toHaveLength(2);
+  });
+
+  it('rejected identical proposal is not resurrected without material change', async () => {
+    const prisma = seedBrand();
+    const service = new AdaptiveStrategyService(prisma, audit);
+    const { data } = await service.recompute('t1', 'user1', 'brand1');
+    await service.decideProposal(
+      't1',
+      'approver',
+      'brand1',
+      String(data.proposal.id),
+      { decision: 'rejected', confirm: true },
+      ['strategy.approve'],
+    );
+    const again = await service.recompute('t1', 'user1', 'brand1');
+    expect(again.data.proposal_state).toBe('suppressed_rejected');
+    expect(prisma.adaptiveStrategyProposal.rows).toHaveLength(1);
+    expect(prisma.adaptiveStrategyProposal.rows[0]?.status).toBe('rejected');
+  });
+
+  it('overview collapses pre-existing identical pending duplicates to newest, keeps history', async () => {
+    const prisma = seedBrand();
+    const service = new AdaptiveStrategyService(prisma, audit);
+    await service.recompute('t1', 'user1', 'brand1');
+    const original = prisma.adaptiveStrategyProposal.rows[0]!;
+    prisma.adaptiveStrategyProposal.rows.push({
+      ...original,
+      id: 'twin-newer',
+      createdAt: new Date(Date.now() + 60_000),
+    });
+    prisma.adaptiveStrategyProposal.rows.push({
+      ...original,
+      id: 'decided-history',
+      status: 'approved',
+      createdAt: new Date(Date.now() - 60_000),
+    });
+    const view = await service.overview('t1', 'brand1', ['strategy.read']);
+    const ids = view.data.proposals.map((p) => p.id);
+    expect(ids).toContain('twin-newer');
+    expect(ids).not.toContain(original.id);
+    expect(ids).toContain('decided-history');
+    // Nothing deleted.
+    expect(prisma.adaptiveStrategyProposal.rows).toHaveLength(3);
+    // Tenant isolation still holds for the deduped view.
+    await expect(service.overview('other', 'brand1', ['strategy.read'])).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});

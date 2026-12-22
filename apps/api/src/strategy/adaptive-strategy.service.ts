@@ -15,6 +15,8 @@
 import {
   DomainError,
   adaptiveActionVerdict,
+  adaptiveProposalFingerprint,
+  dedupePendingProposals,
   buildCalendarSuggestions,
   calibrationFactor,
   extractContentGenome,
@@ -248,7 +250,16 @@ export class AdaptiveStrategyService {
           real_samples: a.realSamples,
           confidence: a.confidence,
         })),
-        proposals: proposals.map((p) => this.proposalView(p)),
+        // Pre-existing identical pending duplicates collapse to the newest
+        // for display/decision; rows are never deleted.
+        proposals: dedupePendingProposals(proposals, (p) =>
+          adaptiveProposalFingerprint({
+            brandId,
+            strategyId: (p.strategyId as string) ?? null,
+            simulated: Boolean(p.simulated),
+            diffs: parseJson(p.diffsJson, []),
+          }),
+        ).map((p) => this.proposalView(p)),
         // Approver/editor without ads.manage never see promotion actions.
         suggestions: suggestions
           .filter((s) => canAds || !s.requiresAdsManage)
@@ -386,22 +397,79 @@ export class AdaptiveStrategyService {
       orderBy: { updatedAt: 'desc' },
       select: { id: true },
     });
-    const proposalRow = await this.prisma.adaptiveStrategyProposal.create({
-      data: {
-        id: newId(),
-        tenantId,
-        brandId,
-        strategyId: strategy?.id ?? null,
-        status: 'proposed',
-        summaryEn: proposal.summaryEn,
-        summaryAr: proposal.summaryAr,
-        diffsJson: JSON.stringify(proposal.diffs),
-        evidenceJson: JSON.stringify({ planned_actual: planned, arms: arms.slice(0, 10) }),
-        confidence: proposal.confidence,
-        simulated: proposal.simulated,
-        createdBy: userId,
-      },
+    // Dedupe by deterministic fingerprint: recompute with no material
+    // change refreshes the pending proposal instead of creating an
+    // identical twin, and a rejected identical proposal is not resurrected
+    // until the evidence materially changes (new fingerprint).
+    const fingerprint = adaptiveProposalFingerprint({
+      brandId,
+      strategyId: (strategy?.id as string) ?? null,
+      simulated: proposal.simulated,
+      diffs: proposal.diffs,
     });
+    const priorProposals = await this.prisma.adaptiveStrategyProposal.findMany({
+      where: { tenantId, brandId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    const fingerprintOf = (row: Row) =>
+      adaptiveProposalFingerprint({
+        brandId,
+        strategyId: (row.strategyId as string) ?? null,
+        simulated: Boolean(row.simulated),
+        diffs: parseJson(row.diffsJson, []),
+      });
+    const pendingTwin = priorProposals.find(
+      (row) => String(row.status) === 'proposed' && fingerprintOf(row) === fingerprint,
+    );
+    const rejectedTwin = priorProposals.find(
+      (row) => String(row.status) === 'rejected' && fingerprintOf(row) === fingerprint,
+    );
+    let proposalRow: Row;
+    let proposalState: 'created' | 'duplicate_refreshed' | 'suppressed_rejected';
+    if (pendingTwin) {
+      proposalRow = await this.prisma.adaptiveStrategyProposal.update({
+        where: { id: pendingTwin.id },
+        data: {
+          summaryEn: proposal.summaryEn,
+          summaryAr: proposal.summaryAr,
+          diffsJson: JSON.stringify(proposal.diffs),
+          evidenceJson: JSON.stringify({
+            planned_actual: planned,
+            arms: arms.slice(0, 10),
+            fingerprint,
+          }),
+          confidence: proposal.confidence,
+          simulated: proposal.simulated,
+        },
+      });
+      proposalState = 'duplicate_refreshed';
+    } else if (rejectedTwin) {
+      proposalRow = rejectedTwin;
+      proposalState = 'suppressed_rejected';
+    } else {
+      proposalRow = await this.prisma.adaptiveStrategyProposal.create({
+        data: {
+          id: newId(),
+          tenantId,
+          brandId,
+          strategyId: strategy?.id ?? null,
+          status: 'proposed',
+          summaryEn: proposal.summaryEn,
+          summaryAr: proposal.summaryAr,
+          diffsJson: JSON.stringify(proposal.diffs),
+          evidenceJson: JSON.stringify({
+            planned_actual: planned,
+            arms: arms.slice(0, 10),
+            fingerprint,
+          }),
+          confidence: proposal.confidence,
+          simulated: proposal.simulated,
+          createdBy: userId,
+        },
+      });
+      proposalState = 'created';
+    }
 
     // Calendar suggestions from breakout/stale/gap/product/trend signals.
     const breakout = observations
@@ -483,11 +551,18 @@ export class AdaptiveStrategyService {
           brandId,
           kind: suggestion.kind,
           contentItemId: suggestion.contentItemId,
-          status: 'proposed',
         },
-        select: { id: true },
+        select: { id: true, status: true, titleAr: true },
       });
-      if (existing) continue;
+      // Pending twin dedupes; a dismissed identical suggestion is not
+      // resurrected by recompute until its title/evidence changes.
+      if (
+        existing &&
+        (String(existing.status) === 'proposed' ||
+          (String(existing.status) === 'dismissed' &&
+            String(existing.titleAr) === suggestion.titleAr))
+      )
+        continue;
       await this.prisma.adaptiveCalendarSuggestion.create({
         data: {
           id: newId(),
@@ -521,9 +596,9 @@ export class AdaptiveStrategyService {
         titleAr: winners.length
           ? 'أعيد حساب التعلم التكيفي مع تركيبة فائزة'
           : 'أعيد حساب التعلم التكيفي: جمع أدلة مقاسة',
-        detailEn: `${observations.filter((o) => !o.simulated).length} real observations, ${suggestionsCreated} new suggestions, ${calibrated} predictions calibrated.`,
-        detailAr: `${observations.filter((o) => !o.simulated).length} ملاحظة حقيقية، ${suggestionsCreated} اقتراح جديد، ${calibrated} توقع عُيّر.`,
-        evidenceJson: JSON.stringify({ proposal_id: proposalRow.id }),
+        detailEn: `${observations.filter((o) => !o.simulated).length} real observations, ${suggestionsCreated} new suggestions, ${calibrated} predictions calibrated. Revision proposal: ${proposalState === 'created' ? 'new' : proposalState === 'duplicate_refreshed' ? 'unchanged duplicate refreshed, not recreated' : 'identical to a rejected proposal, not recreated'}.`,
+        detailAr: `${observations.filter((o) => !o.simulated).length} ملاحظة حقيقية، ${suggestionsCreated} اقتراح جديد، ${calibrated} توقع عُيّر. اقتراح المراجعة: ${proposalState === 'created' ? 'جديد' : proposalState === 'duplicate_refreshed' ? 'مكرر بلا تغير جوهري، حُدّث ولم يُنشأ من جديد' : 'مطابق لاقتراح مرفوض، لم يُعد إنشاؤه'}.`,
+        evidenceJson: JSON.stringify({ proposal_id: proposalRow.id, proposal_state: proposalState, fingerprint }),
         sourceType: 'adaptive_recompute',
         sourceId: String(proposalRow.id),
         createdBy: userId,
@@ -561,6 +636,7 @@ export class AdaptiveStrategyService {
     return {
       data: {
         proposal: this.proposalView(proposalRow),
+        proposal_state: proposalState,
         suggestions_created: suggestionsCreated,
         calibrated_predictions: calibrated,
         observations: observations.length,

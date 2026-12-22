@@ -339,11 +339,16 @@ export class PublishTimingService {
           brandId,
           kind: proposal.kind,
           contentItemId: proposal.contentItemId,
-          status: 'proposed',
         },
-        select: { id: true },
+        select: { id: true, status: true, titleAr: true },
       });
-      if (existing) continue;
+      if (
+        existing &&
+        (String(existing.status) === 'proposed' ||
+          (String(existing.status) === 'dismissed' &&
+            String(existing.titleAr) === proposal.titleAr))
+      )
+        continue;
       await this.prisma.adaptiveCalendarSuggestion.create({
         data: {
           id: newId(),
