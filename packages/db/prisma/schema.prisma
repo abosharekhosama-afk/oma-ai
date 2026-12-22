@@ -4178,3 +4178,127 @@ model AdCopyVariant {
   @@index([tenantId, adCampaignId, createdAt])
   @@index([tenantId, brandId, status])
 }
+
+/// Adaptive strategy: deterministic content genome per post (topic/angle/
+/// format/length/time/platform/CTA/media + bandit arm key). Recomputed on
+/// demand from the post itself; the row is the persisted learning input.
+model ContentGenome {
+  id            String   @id
+  tenantId      String
+  brandId       String
+  contentItemId String
+  topic         String
+  angle         String
+  format        String
+  length        String
+  timeBucket    String
+  platform      String
+  cta           String
+  media         String
+  armKey        String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([tenantId, contentItemId])
+  @@index([tenantId, brandId, armKey])
+}
+
+/// Adaptive strategy: a proposed strategy revision with numeric diffs.
+/// Human approval is mandatory; approving records the decision and brand
+/// memory, it never publishes or spends by itself.
+model AdaptiveStrategyProposal {
+  id              String    @id
+  tenantId        String
+  brandId         String
+  strategyId      String?
+  /// proposed | approved | rejected
+  status          String    @default("proposed")
+  summaryEn       String
+  summaryAr       String
+  /// JSON StrategyDiff[] with numeric evidence per change.
+  diffsJson       String    @default("[]")
+  /// JSON planned-vs-actual snapshot the proposal was computed from.
+  evidenceJson    String    @default("{}")
+  confidence      Float     @default(0)
+  simulated       Boolean   @default(false)
+  decidedBy       String?
+  decidedAt       DateTime?
+  decisionNote    String?
+  createdBy       String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([tenantId, brandId, status, createdAt])
+}
+
+/// Adaptive strategy: brand memory — what was tried, what worked, what
+/// failed, and why. Append-only learning record per brand.
+model BrandMemoryEntry {
+  id         String   @id
+  tenantId   String
+  brandId    String
+  /// experiment | success | failure | decision | observation
+  kind       String
+  titleEn    String
+  titleAr    String
+  detailEn   String?
+  detailAr   String?
+  /// JSON evidence snapshot.
+  evidenceJson String @default("{}")
+  sourceType String?
+  sourceId   String?
+  createdBy  String?
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, brandId, createdAt])
+  @@index([tenantId, brandId, kind])
+}
+
+/// Adaptive strategy: pre-publish prediction for one post, later calibrated
+/// against the measured outcome (actualReward filled after publishing).
+model ContentPrediction {
+  id               String   @id
+  tenantId         String
+  brandId          String
+  contentItemId    String
+  armKey           String
+  score            Int
+  expectedReach    Int?
+  expectedEngagement Int?
+  confidence       Float    @default(0)
+  /// JSON reasons + improvement.
+  reasonsJson      String   @default("[]")
+  simulatedBasis   Boolean  @default(false)
+  actualReward     Float?
+  calibratedAt     DateTime?
+  createdBy        String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([tenantId, contentItemId])
+  @@index([tenantId, brandId, createdAt])
+}
+
+/// Adaptive strategy: calendar suggestion (breakout promotion, follow-up
+/// series, stale replacement, gap fill, trend ride). Approval-only;
+/// promotion kinds additionally require ads.manage at decision time.
+model AdaptiveCalendarSuggestion {
+  id              String    @id
+  tenantId        String
+  brandId         String
+  kind            String
+  /// proposed | accepted | dismissed
+  status          String    @default("proposed")
+  titleEn         String
+  titleAr         String
+  evidenceJson    String    @default("{}")
+  contentItemId   String?
+  requiresAdsManage Boolean @default(false)
+  decidedBy       String?
+  decidedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([tenantId, brandId, kind, contentItemId])
+  @@index([tenantId, brandId, status, createdAt])
+}
