@@ -25,3 +25,5 @@ export * from './review-apply';
 export * from './content-gaps';
 export * from './generation-context';
 export * from './strategy-readiness';
+
+export * from './adaptive';

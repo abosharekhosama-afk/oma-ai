@@ -13,3 +13,38 @@ Packages added for the Planable UI implementation base. Licenses were read from 
 `@ant-design/cssinjs` is a transitive dependency of `antd` and `@ant-design/nextjs-registry`. `dayjs` is a direct dependency of `@oma/ui` and `@oma/web` because Ant Design `DatePicker` uses it.
 
 `@ant-design/pro-components` is not installed.
+
+## Adaptive strategy learning loop
+
+The adaptive (self-adjusting) strategy engine in
+`packages/domain/src/strategy/adaptive.ts` was **written in-house for OMA**.
+No third-party source code was copied into this repository, and no new
+runtime dependency was added for this feature.
+
+The design was informed by studying the published contextual-bandit
+approach of these open-source projects (reference only):
+
+| Project                                                                | License      | How it was used                                                                           |
+| ---------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------- |
+| [Vowpal Wabbit](https://github.com/VowpalWabbit/vowpal_wabbit)         | BSD-3-Clause | Reference for contextual-bandit exploration/exploitation concepts                         |
+| [MABWiser](https://github.com/fidelity/mabwiser)                       | Apache-2.0   | Reference for bandit policy structure                                                     |
+| [contextualbandits](https://github.com/david-cortes/contextualbandits) | BSD-2-Clause | Reference for UCB-style exploration bonuses                                               |
+| [GrowthBook](https://github.com/growthbook/growthbook) (core)          | MIT          | Reference for experiment-analysis concepts only; **enterprise directories were not used** |
+| [PyMC-Marketing](https://github.com/pymc-labs/pymc-marketing)          | Apache-2.0   | Reference for future marketing-mix/budget modelling; not integrated                       |
+| [Robyn](https://github.com/facebookexperimental/Robyn)                 | MIT          | Reference for future budget allocation; not integrated                                    |
+| [Prophet](https://github.com/meta/prophet)                             | MIT          | Reference for future forecasting; not integrated                                          |
+| [Darts](https://github.com/unit8co/darts)                              | Apache-2.0   | Reference for future anomaly detection; not integrated                                    |
+| [CAMeL Tools](https://github.com/CAMeL-Lab/camel_tools)                | MIT          | Reference for future Arabic sentiment work; not integrated                                |
+
+Explicitly **not** used, to keep OMA commercially closed without copyleft
+obligations:
+
+- **Postiz** (`gitroomhq/postiz-app`) — AGPL-3.0. Studied as product
+  reference only; no code copied.
+- **Mixpost** (`inovector/mixpost`) — AGPL-3.0. Studied as product
+  reference only; no code copied.
+- **GrowthBook enterprise** directories — commercial license; not used.
+
+If any of the permissively licensed projects above is ever integrated as a
+real dependency, its copyright notice and license text must be added here
+and shipped with the product as its license requires.
