@@ -6,6 +6,62 @@ import { fieldLabel } from './profile-sections';
 
 const MAX_LISTED_PAGES = 8;
 
+type Translate = (key: string) => string;
+
+/** Translated value for a programmatic code, or the honest generic fallback. */
+function codeLabel(t: Translate, prefix: string, code: string, fallbackKey: string): string {
+  const key = `${prefix}.${code}`;
+  const value = t(key);
+  if (value && value !== key) return value;
+  const fallback = t(fallbackKey);
+  return fallback && fallback !== fallbackKey ? fallback : statusLabel(t, code);
+}
+
+/** Wrapping stat list: long coverage figures never truncate mid-sentence. */
+function StatList({
+  items,
+  testId,
+}: {
+  items: Array<{ label: string; value: string | number }>;
+  testId?: string;
+}) {
+  return (
+    <ul className="oma-coverage-stats" data-testid={testId}>
+      {items.map((item) => (
+        <li key={item.label}>
+          <span className="oma-muted">{item.label}</span> <strong>{item.value}</strong>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ChipList({ items, testId }: { items: string[]; testId?: string }) {
+  return (
+    <ul className="oma-brand-tag-list oma-coverage-chips" data-testid={testId}>
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Strategy confidence weights mirrored from the domain scanner
+ * (STRATEGY_CONFIDENCE) so scans recorded before clean-text pages were
+ * counted still show a confidence derived from their actual pages.
+ */
+const STRATEGY_CONFIDENCE: Record<string, number> = {
+  STRUCTURED_DATA: 0.92,
+  EMBEDDED_STATE: 0.84,
+  JSON_API: 0.88,
+  GRAPHQL: 0.88,
+  FEED: 0.82,
+  SEMANTIC_DOM: 0.7,
+  CLEAN_TEXT: 0.55,
+  AI_SUGGESTION: 0.45,
+};
+
 function PageList({
   pages,
   t,
@@ -144,18 +200,42 @@ export function CoverageDisclosure({
           <div>
             <dt>{t('brand.coverage.siteCoverage')}</dt>
             <dd data-testid="coverage-site-coverage">
-              {t('brand.coverage.siteCoverageDetail')
-                .replace('{percent}', String(coverage.coverage_report.coverage_percent))
-                .replace('{scanned}', String(coverage.coverage_report.scanned))
-                .replace('{discovered}', String(coverage.coverage_report.discovered))
-                .replace('{unchanged}', String(coverage.coverage_report.unchanged))
-                .replace('{failed}', String(coverage.coverage_report.failed))
-                .replace('{robots}', String(coverage.coverage_report.skipped_robots))
-                .replace('{deduped}', String(coverage.coverage_report.deduped))
-                .replace('{remaining}', String(coverage.coverage_report.remaining))}{' '}
+              <strong>{coverage.coverage_report.coverage_percent}%</strong>{' '}
               {coverage.coverage_report.complete
                 ? t('brand.coverage.siteCoverageComplete')
                 : t('brand.coverage.siteCoverageIncomplete')}
+              <StatList
+                items={[
+                  {
+                    label: t('brand.coverage.count.scanned'),
+                    value: coverage.coverage_report.scanned,
+                  },
+                  {
+                    label: t('brand.coverage.count.discovered'),
+                    value: coverage.coverage_report.discovered,
+                  },
+                  {
+                    label: t('brand.coverage.count.unchanged'),
+                    value: coverage.coverage_report.unchanged,
+                  },
+                  {
+                    label: t('brand.coverage.count.failed'),
+                    value: coverage.coverage_report.failed,
+                  },
+                  {
+                    label: t('brand.coverage.count.robots'),
+                    value: coverage.coverage_report.skipped_robots,
+                  },
+                  {
+                    label: t('brand.coverage.count.deduped'),
+                    value: coverage.coverage_report.deduped,
+                  },
+                  {
+                    label: t('brand.coverage.count.remaining'),
+                    value: coverage.coverage_report.remaining,
+                  },
+                ]}
+              />
             </dd>
           </div>
         ) : null}
@@ -259,27 +339,58 @@ export function CoverageDisclosure({
           <div>
             <dt>{t('brand.coverage.jsData')}</dt>
             <dd data-testid="coverage-js-data">
-              {t('brand.coverage.jsDataDetail')
-                .replace('{embedded}', String(coverage.embedded_state_products ?? 0))
-                .replace('{apiProducts}', String(coverage.json_api_products ?? 0))
-                .replace('{discovered}', String(coverage.json_api_endpoints_discovered ?? 0))
-                .replace('{tried}', String(coverage.json_api_endpoints_tried ?? 0))
-                .replace('{failed}', String(coverage.json_api_endpoints_failed ?? 0))
-                .replace('{bundles}', String(coverage.json_api_bundles_fetched ?? 0))}
-              {coverage.json_api_patterns_seen != null
-                ? ` · ${t('brand.coverage.jsDataPatterns')
-                    .replace('{patterns}', String(coverage.json_api_patterns_seen))
-                    .replace(
-                      '{crossOrigin}',
-                      String(coverage.json_api_rejected_cross_origin ?? 0),
-                    )}`
-                : ''}
+              <StatList
+                items={[
+                  {
+                    label: t('brand.coverage.count.embedded'),
+                    value: coverage.embedded_state_products ?? 0,
+                  },
+                  {
+                    label: t('brand.coverage.count.apiProducts'),
+                    value: coverage.json_api_products ?? 0,
+                  },
+                  {
+                    label: t('brand.coverage.count.endpointsDiscovered'),
+                    value: coverage.json_api_endpoints_discovered ?? 0,
+                  },
+                  {
+                    label: t('brand.coverage.count.endpointsTried'),
+                    value: coverage.json_api_endpoints_tried ?? 0,
+                  },
+                  {
+                    label: t('brand.coverage.count.endpointsFailed'),
+                    value: coverage.json_api_endpoints_failed ?? 0,
+                  },
+                  {
+                    label: t('brand.coverage.count.bundles'),
+                    value: coverage.json_api_bundles_fetched ?? 0,
+                  },
+                  ...(coverage.json_api_patterns_seen != null
+                    ? [
+                        {
+                          label: t('brand.coverage.count.patterns'),
+                          value: coverage.json_api_patterns_seen,
+                        },
+                        {
+                          label: t('brand.coverage.count.crossOrigin'),
+                          value: coverage.json_api_rejected_cross_origin ?? 0,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
               {coverage.product_source_counts &&
-              Object.keys(coverage.product_source_counts).length > 0
-                ? ` (${Object.entries(coverage.product_source_counts)
-                    .map(([source, count]) => `${source} ×${count}`)
-                    .join(' · ')})`
-                : ''}
+              Object.keys(coverage.product_source_counts).length > 0 ? (
+                <>
+                  <span className="oma-muted">{t('brand.coverage.sourcesLabel')}</span>
+                  <ChipList
+                    items={Object.entries(coverage.product_source_counts).map(
+                      ([source, count]) =>
+                        `${codeLabel(t, 'brand.coverage.source', source, 'brand.coverage.source.UNKNOWN')} ×${count}`,
+                    )}
+                  />
+                </>
+              ) : null}
             </dd>
           </div>
         ) : null}
@@ -288,38 +399,124 @@ export function CoverageDisclosure({
             <div>
               <dt>{t('brand.coverage.scannerIntelligence')}</dt>
               <dd data-testid="coverage-scanner-intelligence">
-                {t('brand.coverage.scannerIntelligenceDetail')
-                  .replace(
-                    '{strategies}',
-                    Object.entries(coverage.scanner_intelligence.strategy_counts ?? {})
-                      .map(
-                        ([strategy, count]) =>
-                          `${t(`brand.coverage.strategy.${strategy}`)} ×${count}`,
-                      )
-                      .join(' · ') || '—',
-                  )
-                  .replace(
-                    '{confidence}',
-                    String(
-                      Math.round(
-                        (coverage.scanner_intelligence.quality?.averageConfidence ?? 0) * 100,
-                      ),
-                    ),
-                  )
-                  .replace('{markdown}', String(coverage.scanner_intelligence.markdown_pages ?? 0))
-                  .replace('{feeds}', String(coverage.scanner_intelligence.feeds_discovered ?? 0))
-                  .replace('{entries}', String(coverage.scanner_intelligence.feed_entries ?? 0))
-                  .replace(
-                    '{hreflang}',
-                    String(coverage.scanner_intelligence.hreflang_alternates ?? 0),
-                  )
-                  .replace('{schema}', String(coverage.scanner_intelligence.schema_items ?? 0))
-                  .replace(
-                    '{missing}',
-                    String(coverage.scanner_intelligence.schema_missing_fields ?? 0),
-                  )
-                  .replace('{images}', String(coverage.scanner_intelligence.sitemap_images ?? 0))
-                  .replace('{videos}', String(coverage.scanner_intelligence.sitemap_videos ?? 0))}
+                {(() => {
+                  const intel = coverage.scanner_intelligence;
+                  const counts: Record<string, number> = { ...(intel.strategy_counts ?? {}) };
+                  // Scans recorded before clean-text pages were counted as a
+                  // strategy: derive it from the actual clean pages found.
+                  if ((intel.markdown_pages ?? 0) > 0 && !counts.CLEAN_TEXT) {
+                    counts.CLEAN_TEXT = intel.markdown_pages ?? 0;
+                  }
+                  const strategies = Object.entries(counts).filter(([, c]) => c > 0);
+                  const recorded = intel.quality?.averageConfidence ?? 0;
+                  let weighted = 0;
+                  let total = 0;
+                  for (const [strategy, count] of strategies) {
+                    const w = STRATEGY_CONFIDENCE[strategy];
+                    if (w != null) {
+                      weighted += w * count;
+                      total += count;
+                    }
+                  }
+                  const confidence = recorded > 0 ? recorded : total ? weighted / total : 0;
+                  return (
+                    <>
+                      {strategies.length ? (
+                        <ChipList
+                          testId="coverage-strategies"
+                          items={strategies.map(
+                            ([strategy, count]) =>
+                              `${codeLabel(t, 'brand.coverage.strategy', strategy, 'status.enum.UNKNOWN')} ×${count}`,
+                          )}
+                        />
+                      ) : (
+                        <p className="oma-muted">{t('brand.coverage.strategiesNone')}</p>
+                      )}
+                      {confidence > 0 ? (
+                        <StatList
+                          items={[
+                            {
+                              label: t('brand.coverage.averageConfidence'),
+                              value: `${Math.round(confidence * 100)}%`,
+                            },
+                            {
+                              label: t('brand.coverage.count.markdown'),
+                              value: intel.markdown_pages ?? 0,
+                            },
+                            {
+                              label: t('brand.coverage.count.feeds'),
+                              value: intel.feeds_discovered ?? 0,
+                            },
+                            {
+                              label: t('brand.coverage.count.feedEntries'),
+                              value: intel.feed_entries ?? 0,
+                            },
+                            {
+                              label: t('brand.coverage.count.hreflang'),
+                              value: intel.hreflang_alternates ?? 0,
+                            },
+                            {
+                              label: t('brand.coverage.count.schema'),
+                              value: intel.schema_items ?? 0,
+                            },
+                            {
+                              label: t('brand.coverage.count.schemaMissing'),
+                              value: intel.schema_missing_fields ?? 0,
+                            },
+                            {
+                              label: t('brand.coverage.count.sitemapImages'),
+                              value: intel.sitemap_images ?? 0,
+                            },
+                            {
+                              label: t('brand.coverage.count.sitemapVideos'),
+                              value: intel.sitemap_videos ?? 0,
+                            },
+                          ]}
+                        />
+                      ) : (
+                        <>
+                          <p className="oma-muted">{t('brand.coverage.confidenceNone')}</p>
+                          <StatList
+                            items={[
+                              {
+                                label: t('brand.coverage.count.markdown'),
+                                value: intel.markdown_pages ?? 0,
+                              },
+                              {
+                                label: t('brand.coverage.count.feeds'),
+                                value: intel.feeds_discovered ?? 0,
+                              },
+                              {
+                                label: t('brand.coverage.count.feedEntries'),
+                                value: intel.feed_entries ?? 0,
+                              },
+                              {
+                                label: t('brand.coverage.count.hreflang'),
+                                value: intel.hreflang_alternates ?? 0,
+                              },
+                              {
+                                label: t('brand.coverage.count.schema'),
+                                value: intel.schema_items ?? 0,
+                              },
+                              {
+                                label: t('brand.coverage.count.schemaMissing'),
+                                value: intel.schema_missing_fields ?? 0,
+                              },
+                              {
+                                label: t('brand.coverage.count.sitemapImages'),
+                                value: intel.sitemap_images ?? 0,
+                              },
+                              {
+                                label: t('brand.coverage.count.sitemapVideos'),
+                                value: intel.sitemap_videos ?? 0,
+                              },
+                            ]}
+                          />
+                        </>
+                      )}
+                    </>
+                  );
+                })()}
               </dd>
             </div>
             {coverage.scanner_intelligence.quality?.notExtractedReasons &&
@@ -327,9 +524,14 @@ export function CoverageDisclosure({
               <div>
                 <dt>{t('brand.coverage.notExtracted')}</dt>
                 <dd data-testid="coverage-not-extracted">
-                  {Object.entries(coverage.scanner_intelligence.quality.notExtractedReasons)
-                    .map(([reason, count]) => `${t(`brand.coverage.missing.${reason}`)} ×${count}`)
-                    .join(' · ')}
+                  <ChipList
+                    items={Object.entries(
+                      coverage.scanner_intelligence.quality.notExtractedReasons,
+                    ).map(
+                      ([reason, count]) =>
+                        `${codeLabel(t, 'brand.coverage.missing', reason, 'status.enum.UNKNOWN')} ×${count}`,
+                    )}
+                  />
                 </dd>
               </div>
             ) : null}
@@ -341,7 +543,8 @@ export function CoverageDisclosure({
                   <ul className="oma-coverage-pages">
                     {coverage.scanner_intelligence.change_events.slice(0, 8).map((event, i) => (
                       <li key={`${event.name}-${event.type}-${i}`}>
-                        {event.name} — {t(`brand.coverage.change.${event.type}`)}
+                        {event.name} —{' '}
+                        {codeLabel(t, 'brand.coverage.change', event.type, 'status.enum.UNKNOWN')}
                         {event.before || event.after
                           ? ` (${event.before ?? '—'} ← ${event.after ?? '—'})`
                           : ''}
@@ -358,12 +561,42 @@ export function CoverageDisclosure({
             <div>
               <dt>{t('brand.coverage.jsRender')}</dt>
               <dd data-testid="coverage-js-render">
-                {t('brand.coverage.jsRenderDetail')
-                  .replace('{engine}', coverage.scan_engine ?? '—')
-                  .replace('{mode}', statusLabel(t, coverage.js_render_mode))
-                  .replace('{rendered}', String(coverage.pages_js_rendered ?? 0))
-                  .replace('{attempted}', String(coverage.pages_js_render_attempted ?? 0))
-                  .replace('{failed}', String(coverage.pages_js_render_failed ?? 0))}
+                <StatList
+                  items={[
+                    {
+                      label: t('brand.coverage.engineLabel'),
+                      value: coverage.scan_engine
+                        ? codeLabel(
+                            t,
+                            'brand.coverage.engine',
+                            coverage.scan_engine,
+                            'status.enum.UNKNOWN',
+                          )
+                        : t('status.enum.UNKNOWN'),
+                    },
+                    {
+                      label: t('brand.coverage.renderModeLabel'),
+                      value: codeLabel(
+                        t,
+                        'brand.coverage.renderMode',
+                        coverage.js_render_mode,
+                        'status.enum.UNKNOWN',
+                      ),
+                    },
+                    {
+                      label: t('brand.coverage.count.rendered'),
+                      value: coverage.pages_js_rendered ?? 0,
+                    },
+                    {
+                      label: t('brand.coverage.count.attempted'),
+                      value: coverage.pages_js_render_attempted ?? 0,
+                    },
+                    {
+                      label: t('brand.coverage.count.renderFailed'),
+                      value: coverage.pages_js_render_failed ?? 0,
+                    },
+                  ]}
+                />
               </dd>
             </div>
             {coverage.js_render_decision_reasons &&
@@ -371,9 +604,12 @@ export function CoverageDisclosure({
               <div>
                 <dt>{t('brand.coverage.jsRenderDecisions')}</dt>
                 <dd data-testid="coverage-js-render-decisions">
-                  {Object.entries(coverage.js_render_decision_reasons)
-                    .map(([reason, count]) => `${reason} ×${count}`)
-                    .join(' · ')}
+                  <ChipList
+                    items={Object.entries(coverage.js_render_decision_reasons).map(
+                      ([reason, count]) =>
+                        `${codeLabel(t, 'brand.coverage.renderDecision', reason, 'brand.coverage.renderDecision.unknown')} ×${count}`,
+                    )}
+                  />
                 </dd>
               </div>
             ) : null}
@@ -391,7 +627,16 @@ export function CoverageDisclosure({
               <div>
                 <dt>{t('brand.coverage.jsRenderErrors')}</dt>
                 <dd data-testid="coverage-js-render-errors">
-                  {coverage.js_render_errors!.join(', ')}
+                  <ChipList
+                    items={coverage.js_render_errors!.map((code) =>
+                      codeLabel(
+                        t,
+                        'brand.coverage.renderError',
+                        code,
+                        'brand.coverage.renderError.unknown',
+                      ),
+                    )}
+                  />
                 </dd>
               </div>
             ) : null}
@@ -399,7 +644,7 @@ export function CoverageDisclosure({
               <div>
                 <dt>{t('brand.coverage.jsRenderErrorDetails')}</dt>
                 <dd data-testid="coverage-js-render-error-details">
-                  <ul>
+                  <ul className="oma-coverage-pages">
                     {coverage.js_render_error_details!.map((line) => (
                       <li key={line}>{line}</li>
                     ))}

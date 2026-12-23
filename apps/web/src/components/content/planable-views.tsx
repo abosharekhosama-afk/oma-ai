@@ -6,6 +6,7 @@ import type { CalendarDisplay, CalendarElement } from '../../lib/content-views';
 import { NetworkIcon } from './network-icon';
 import { isPlaceholderAsset } from './post-preview-model';
 import { MediaSurface } from './media-surface';
+import { contentLabel } from './content-label';
 
 /* ── shared status glyphs (approved green · pending grey · scheduled blue clock · overdue red) ── */
 
@@ -158,7 +159,7 @@ export function CalendarPostCard({
           {has('labels')
             ? labels.slice(0, campaign && has('campaigns') ? 1 : 2).map((l) => (
                 <span key={l} className="oma-pv-chip">
-                  {l}
+                  {contentLabel(t, l)}
                 </span>
               ))
             : null}

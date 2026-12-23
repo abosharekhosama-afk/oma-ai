@@ -208,7 +208,9 @@ export default function BrandDetailPage() {
                 <dd>
                   {scan ? (
                     <>
-                      <Link href={`/app/brands/${brandId}/scans/${scan.id}`}>{scan.status}</Link>{' '}
+                      <Link href={`/app/brands/${brandId}/scans/${scan.id}`}>
+                        {statusLabel(t, scan.status)}
+                      </Link>{' '}
                       <ConnectorModeChip
                         mode={scan.connector_mode}
                         scanHint={{
