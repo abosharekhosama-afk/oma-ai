@@ -1,5 +1,5 @@
 import { parse as parseHtml, type HTMLElement } from 'node-html-parser';
-import { detectPageProducts, type PageProductKind } from './product-detection';
+import { detectPageProducts, isProductDetailUrl, type PageProductKind } from './product-detection';
 import { maxProductMediaFromEnv } from './product-media-url';
 import type { ExtractedProduct } from './product-values';
 
@@ -93,8 +93,10 @@ function typeList(node: Record<string, unknown>): string {
 function classifyPage(url: string, root: HTMLElement, productKind: PageProductKind): string {
   const path = new URL(url).pathname.toLowerCase();
   if (path === '/' || path === '') return 'HOME';
-  // Only a page that describes one product is a PRODUCT page; listings are collections.
-  if (productKind === 'PRODUCT_DETAIL') return 'PRODUCT';
+  // Only a page that describes one product is a PRODUCT page; listings are
+  // collections. A /products/<slug> detail URL is a product page even when
+  // its price only renders via JS — never classify it as a collection.
+  if (productKind === 'PRODUCT_DETAIL' || isProductDetailUrl(url)) return 'PRODUCT';
   if (productKind === 'LISTING') return 'COLLECTION';
   if (productKind === 'SERVICE') return 'SERVICE';
   if (path.includes('service') || path.includes('solution') || path.includes('pricing'))

@@ -50,6 +50,8 @@ export async function fetchPlatformCatalog(input: {
   deadline: number;
   maxProducts: number;
   mediaCap: number;
+  /** Sitemap/frontier already contains /products/<slug> detail URLs. */
+  productUrlEvidence?: boolean;
 }): Promise<PlatformCatalogResult> {
   if (
     process.env.BRAND_PLATFORM_ADAPTERS === '0' ||
@@ -96,6 +98,50 @@ export async function fetchPlatformCatalog(input: {
     }
   }
 
+  if (!detection && input.productUrlEvidence) {
+    // Headless Shopify/Woo storefronts may carry no platform markers in the
+    // first fetched page (Allbirds live defect: /products/<slug> sitemap,
+    // zero products). One polite same-origin read-only probe of the public
+    // catalog endpoints, robots-checked, decides; a miss costs two requests
+    // and is reported, never retried in a loop.
+    const probes: Array<{
+      platform: 'shopify' | 'woocommerce';
+      url: string;
+      parse: (json: unknown) => ExtractedProduct[];
+    }> = [
+      {
+        platform: 'shopify',
+        url: shopifyProductsUrl(origin, 1),
+        parse: (json) => parseShopifyProducts(json, origin, { cap: input.mediaCap }),
+      },
+      {
+        platform: 'woocommerce',
+        url: wooStoreProductsUrl(origin, 1),
+        parse: (json) => parseWooStoreProducts(json, origin, { cap: input.mediaCap }),
+      },
+    ];
+    for (const probe of probes) {
+      if (Date.now() > input.deadline) break;
+      try {
+        if (
+          (await input.connector.evaluateRobots(new URL(probe.url).host, pathOf(probe.url))) ===
+          'DISALLOW'
+        )
+          continue;
+        requests += 1;
+        const res = await input.connector.fetchPublic({ url: probe.url, accept: 'json', maxBytes });
+        if (res.status >= 400) continue;
+        const batch = probe.parse(JSON.parse(res.body));
+        if (batch.length > 0) {
+          detection = { platform: probe.platform, evidence: 'public catalog probe' };
+          break;
+        }
+      } catch {
+        // probe is best-effort; page extraction still runs
+      }
+    }
+  }
+
   if (!detection || !API_BACKED_PLATFORMS.has(detection.platform)) {
     return { detection, products: [], requests, error: null };
   }
@@ -110,7 +156,12 @@ export async function fetchPlatformCatalog(input: {
           break;
         requests += 1;
         const res = await input.connector.fetchPublic({ url, accept: 'json', maxBytes });
-        if (res.status >= 400) break;
+        if (res.status >= 400) {
+          if (page === 1 && products.length === 0) {
+            return { detection, products, requests, error: `HTTP_${res.status}` };
+          }
+          break;
+        }
         const batch = parseShopifyProducts(JSON.parse(res.body), origin, {
           currency: detection.currencyHint,
           cap: input.mediaCap,
@@ -126,7 +177,12 @@ export async function fetchPlatformCatalog(input: {
           break;
         requests += 1;
         const res = await input.connector.fetchPublic({ url, accept: 'json', maxBytes });
-        if (res.status >= 400) break;
+        if (res.status >= 400) {
+          if (page === 1 && products.length === 0) {
+            return { detection, products, requests, error: `HTTP_${res.status}` };
+          }
+          break;
+        }
         const batch = parseWooStoreProducts(JSON.parse(res.body), origin, { cap: input.mediaCap });
         if (!batch.length) break;
         products.push(...batch);

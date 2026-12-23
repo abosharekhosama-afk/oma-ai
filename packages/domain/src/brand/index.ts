@@ -45,3 +45,4 @@ export * from './trend-signals';
 export * from './remote-product-media';
 export * from './smart-scan';
 export * from './scanner-intelligence';
+export * from './scan-architecture';

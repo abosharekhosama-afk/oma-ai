@@ -91,6 +91,23 @@ export class CrawlFrontier {
     return undefined;
   }
 
+  /** Next entries in crawl order without removing them (bounded prefetch). */
+  peek(limit: number): FrontierEntry[] {
+    const out: FrontierEntry[] = [];
+    for (const bucket of this.buckets) {
+      for (const entry of bucket) {
+        out.push(entry);
+        if (out.length >= limit) return out;
+      }
+    }
+    return out;
+  }
+
+  /** True when inventory already contains product-detail URLs. */
+  hasProductDetailUrl(): boolean {
+    return this.buckets.some((bucket) => bucket.some((entry) => isProductDetailUrl(entry.url)));
+  }
+
   get size(): number {
     return this.buckets.reduce((n, b) => n + b.length, 0);
   }

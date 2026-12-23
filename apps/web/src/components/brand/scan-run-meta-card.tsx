@@ -29,7 +29,7 @@ export function ScanRunMetaCard({ scan, testId = 'scan-run-meta' }: Props) {
   const started = scan.started_at;
   const finished = scan.finished_at;
   const duration = durationMinutes(started, finished);
-  const maxPages = scan.coverage?.scan_max_pages ?? scan.pages_fetched;
+  const maxPages = scan.coverage?.scan_max_pages ?? null;
 
   return (
     <section className="oma-scan-run-meta" data-testid={testId}>
@@ -70,9 +70,12 @@ export function ScanRunMetaCard({ scan, testId = 'scan-run-meta' }: Props) {
         <div>
           <dt>{t('brand.discovery.statsScanPages')}</dt>
           <dd>
-            {t('brand.discovery.statsScanFetched')
+            {(maxPages != null
+              ? t('brand.discovery.statsScanFetched')
+              : t('brand.discovery.statsScanFetchedNoLimit')
+            )
               .replace('{fetched}', String(scan.pages_fetched))
-              .replace('{max}', String(maxPages))}
+              .replace('{max}', String(maxPages ?? ''))}
           </dd>
         </div>
         {scan.discovery_summary ? (

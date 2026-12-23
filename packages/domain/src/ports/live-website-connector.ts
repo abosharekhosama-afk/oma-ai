@@ -58,9 +58,9 @@ export const DEFAULT_LIVE_CONNECTOR_OPTIONS = {
   timeoutMs: 15_000,
   connectTimeoutMs: 5_000,
   maxRedirects: 5,
-  perHostConcurrency: 1,
+  perHostConcurrency: 2,
   delayMs: 750,
-  maxRetries: 4,
+  maxRetries: 2,
   allowedPorts: [80, 443],
   allowPrivateHosts: false,
   maxBytes: 1_000_000,
@@ -207,42 +207,42 @@ function robotsCandidateUrls(host: string): string[] {
 }
 
 class HostLimiter {
-  private readonly tails = new Map<string, Promise<void>>();
-  private readonly lastAt = new Map<string, number>();
+  private readonly lastStartAt = new Map<string, number>();
   private readonly inflight = new Map<string, number>();
+  private readonly waiters = new Map<string, Array<() => void>>();
 
   constructor(
     private readonly concurrency: number,
     private readonly delayMs: number,
   ) {}
 
+  /**
+   * Bounded per-host concurrency with polite start spacing. The previous
+   * implementation chained every request behind the previous one's full
+   * duration, so configured concurrency never overlapped and one slow page
+   * serialised the whole scan (Allbirds stall contributor).
+   */
   async schedule<T>(host: string, extraDelayMs: number, fn: () => Promise<T>): Promise<T> {
-    const prev = this.tails.get(host) ?? Promise.resolve();
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    this.tails.set(
-      host,
-      prev.then(() => gate).catch(() => gate),
-    );
-    await prev.catch(() => undefined);
-    while ((this.inflight.get(host) ?? 0) >= Math.max(1, this.concurrency)) {
-      await sleep(25);
+    const limit = Math.max(1, this.concurrency);
+    while ((this.inflight.get(host) ?? 0) >= limit) {
+      await new Promise<void>((resolve) => {
+        const queue = this.waiters.get(host) ?? [];
+        queue.push(resolve);
+        this.waiters.set(host, queue);
+      });
     }
-    const wait = Math.max(
-      0,
-      (this.lastAt.get(host) ?? 0) + Math.max(this.delayMs, extraDelayMs) - Date.now(),
-    );
-    if (wait > 0) await sleep(wait);
     this.inflight.set(host, (this.inflight.get(host) ?? 0) + 1);
     try {
-      const result = await fn();
-      this.lastAt.set(host, Date.now());
-      return result;
+      const spacing = Math.max(this.delayMs, extraDelayMs);
+      const wait = Math.max(0, (this.lastStartAt.get(host) ?? 0) + spacing - Date.now());
+      if (wait > 0) await sleep(wait);
+      this.lastStartAt.set(host, Date.now());
+      return await fn();
     } finally {
       this.inflight.set(host, Math.max(0, (this.inflight.get(host) ?? 1) - 1));
-      release();
+      const queue = this.waiters.get(host) ?? [];
+      const next = queue.shift();
+      if (next) next();
     }
   }
 }
@@ -460,7 +460,7 @@ export function createLiveWebsiteConnector(
             extraHeaders,
           );
           if ((fetched.status === 429 || fetched.status === 503) && attempt < options.maxRetries) {
-            const wait = parseRetryAfter(fetched.retryAfter) ?? Math.min(500 * 2 ** attempt, 8_000);
+            const wait = Math.min(parseRetryAfter(fetched.retryAfter) ?? 500 * 2 ** attempt, 4_000);
             await sleep(wait);
             attempt += 1;
             continue;

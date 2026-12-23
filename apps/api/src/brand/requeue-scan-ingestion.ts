@@ -1,6 +1,6 @@
 import { Queue } from 'bullmq';
 import Redis from 'ioredis';
-import { bullIngestionJobId } from '@oma/domain';
+import { bullIngestionJobId, decideStallRecovery, stallGenerationJobId } from '@oma/domain';
 import { getPrisma } from '@oma/db';
 
 function redisConnection(): Redis | null {
@@ -21,6 +21,9 @@ export type RequeueScanInput = {
     max_depth?: number;
     max_duration_seconds?: number;
   };
+  /** Last progress heartbeat; an active job past the stall window is force-requeued. */
+  heartbeatAtMs?: number | null;
+  stallSeconds?: number;
 };
 
 /** Re-queue the ingestion BullMQ job so a stalled or interrupted scan can continue. */
@@ -33,12 +36,30 @@ export async function requeueScanIngestionJob(
   const prefix = process.env.BULLMQ_PREFIX || 'oma';
   const queue = new Queue('ingestion', { connection: conn, prefix });
   try {
-    const jobId = bullIngestionJobId(input.jobRunId);
+    const baseJobId = bullIngestionJobId(input.jobRunId);
+    let jobId = baseJobId;
     const existing = await queue.getJob(jobId);
     if (existing) {
       const state = await existing.getState();
       if (state === 'active') {
-        return { requeued: false, reason: 'job_active' };
+        const stallSeconds = input.stallSeconds ?? 90;
+        const decision = decideStallRecovery({
+          jobState: state,
+          heartbeatAtMs: input.heartbeatAtMs ?? null,
+          nowMs: Date.now(),
+          stallSeconds,
+        });
+        if (decision.action !== 'force_requeue') {
+          return { requeued: false, reason: 'job_active' };
+        }
+        // Hung active job: try removing it, else enqueue a deterministic
+        // generation job. Checkpoint + unique page/catalog keys make the
+        // resumed run idempotent if the old worker ever wakes.
+        const removed = await existing
+          .remove()
+          .then(() => true)
+          .catch(() => false);
+        if (!removed) jobId = stallGenerationJobId(baseJobId, Date.now(), stallSeconds);
       }
       if (state === 'waiting' || state === 'delayed' || state === 'prioritized') {
         await getPrisma().scanAttempt.updateMany({

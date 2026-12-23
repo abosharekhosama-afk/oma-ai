@@ -384,7 +384,8 @@ export function startIngestionProcessor(
           pages_fetched: counts.coverageReport?.fetched ?? counts.pagesFetched,
           pages_failed: counts.coverageReport?.failed ?? counts.pagesFailed,
           pages_skipped: counts.coverageReport?.skipped ?? counts.pagesSkipped,
-          scan_max_pages: data.config?.max_pages ?? null,
+          scan_max_pages: counts.maxPages ?? data.config?.max_pages ?? null,
+          phase_stats: counts.phaseStats ?? null,
           pages_discovered: counts.coverageReport?.total_accounted ?? pagesDiscovered,
           products_discovered: productsDiscovered,
           services_discovered: servicesDiscovered,
@@ -604,7 +605,10 @@ export function startIngestionProcessor(
     {
       connection,
       prefix: process.env.BULLMQ_PREFIX || 'oma',
-      concurrency: 1,
+      concurrency: Math.min(
+        4,
+        Math.max(1, Number(process.env.BRAND_SCAN_WORKER_CONCURRENCY ?? 2) || 2),
+      ),
       lockDuration: Number(process.env.BULLMQ_INGESTION_LOCK_MS ?? 300_000),
     },
   );

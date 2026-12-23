@@ -281,7 +281,9 @@ export function StrategyAiAssistant({
                     <p className="oma-social-proposal-card__value">{item.value}</p>
                     {item.kind && item.kind !== 'proposal' ? (
                       <span className="oma-badge oma-badge-muted oma-social-proposal-card__kind">
-                        {item.kind}
+                        {t(`strategy.ai.kind.${item.kind}`) !== `strategy.ai.kind.${item.kind}`
+                          ? t(`strategy.ai.kind.${item.kind}`)
+                          : t('strategy.ai.kind.other')}
                       </span>
                     ) : null}
                   </li>

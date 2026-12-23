@@ -53,6 +53,10 @@ import {
   productMediaUrlCount,
   productAttributesJson,
   ScannerRequestQueue,
+  AdaptiveConcurrency,
+  emptyScanPhaseStats,
+  recordPhase,
+  scanPageTimeoutMs,
   extractionQualityReport,
   extractProductsFromJsonDocument,
   parseFeedXml,
@@ -429,6 +433,9 @@ export async function runExtractionForScan(input: {
   };
   // Scanner intelligence aggregates (strategies, markdown, feeds, schema).
   const requestQueue = new ScannerRequestQueue({ politenessMs: politenessIntervalMs });
+  const phaseStats = emptyScanPhaseStats();
+  const adaptive = new AdaptiveConcurrency({ min: 1, max: 3, initial: 2 });
+  const pageTimeoutMs = scanPageTimeoutMs(process.env);
   const strategyCounts: Record<string, number> = {};
   const feedUrlSet = new Set<string>();
   const graphqlReadableSet = new Set<string>();
@@ -527,11 +534,14 @@ export async function runExtractionForScan(input: {
         sitemapDocumentsFetched,
       });
       try {
+        const mapStarted = Date.now();
         const fetched = await input.connector.fetchPublic({
           url: sitemapUrl,
           maxBytes: Math.min(maxBytes, 512_000),
           accept: 'xml',
+          timeoutMs: Math.max(pageTimeoutMs, 20_000),
         });
+        recordPhase(phaseStats, 'map', fetched.status < 400, Date.now() - mapStarted);
         if (fetched.status >= 400) continue;
         const parsed = parseSitemapXml(fetched.body, sitemapUrlParseLimit);
         const extensions = parseSitemapExtensions(fetched.body);
@@ -599,6 +609,7 @@ export async function runExtractionForScan(input: {
             deadline,
             maxProducts,
             mediaCap,
+            productUrlEvidence: frontier.hasProductDetailUrl(),
           });
           catalogStats.platform = platform.detection?.platform ?? null;
           catalogStats.platformEvidence = platform.detection?.evidence ?? null;
@@ -647,6 +658,72 @@ export async function runExtractionForScan(input: {
   });
 
   let lastFetchStartedAt = 0;
+  // Heartbeat on EVERY attempt outcome (success, failure, skip): progress
+  // used to emit only after a successful page, so a run of slow/failed
+  // pages looked stalled and resume answered job_active forever.
+  const emitAttemptProgress = async () => {
+    await emitProgress({
+      progressPercent:
+        frontier.discovered > 0
+          ? Math.min(
+              96,
+              Math.max(
+                8,
+                Math.round(
+                  computeScanCoverage({
+                    discovered: frontier.discovered,
+                    scanned: pagesFetched - pagesUnchanged,
+                    unchanged: pagesUnchanged,
+                    failed: pagesFailed,
+                    deduped: frontier.deduped,
+                    skippedRobots: pagesSkippedRobots,
+                    skippedOther: Math.max(0, pagesSkipped - pagesSkippedRobots),
+                    remaining: frontier.size,
+                  }).accounted_percent * 0.88,
+                ),
+              ),
+            )
+          : scanCrawlProgressPercent(pagesFetched, maxPages),
+      status: 'CRAWLING',
+      pagesFetched,
+      pagesFailed,
+      pagesSkipped,
+      frontierRemaining: frontier.size,
+    }).catch(() => undefined);
+  };
+  // Bounded adaptive prefetch: fetch overlaps persist/extract of the current
+  // page; per-host start spacing stays with the connector limiter and the
+  // politeness interval, concurrency collapses on 429/503/5xx/timeout.
+  type PrefetchOutcome =
+    | { kind: 'robots' }
+    | { kind: 'fetched'; fetched: Awaited<ReturnType<typeof input.connector.fetchPublic>> }
+    | { kind: 'error'; error: unknown };
+  const prefetchCache = new Map<string, Promise<PrefetchOutcome>>();
+  const startPrefetch = (url: string) => {
+    let key: string;
+    try {
+      key = canonicalHash(canonicalizeUrl(url));
+    } catch {
+      return;
+    }
+    if (prefetchCache.has(key) || visited.has(key) || Date.now() >= deadline) return;
+    if (/\/cdn-cgi\//.test(url) || /\.xml(\.gz)?($|\?)/i.test(url)) return;
+    const promise = (async (): Promise<PrefetchOutcome> => {
+      try {
+        const robots = await input.connector.evaluateRobots(new URL(url).host, pagePath(url));
+        if (robots === 'DISALLOW') return { kind: 'robots' };
+        const fetched = await input.connector.fetchPublic({
+          url,
+          maxBytes,
+          timeoutMs: pageTimeoutMs,
+        });
+        return { kind: 'fetched', fetched };
+      } catch (error) {
+        return { kind: 'error', error };
+      }
+    })();
+    prefetchCache.set(key, promise);
+  };
   while (
     frontier.size > 0 &&
     pagesFetched < maxPages &&
@@ -667,6 +744,7 @@ export async function runExtractionForScan(input: {
     if (visited.has(hash)) continue;
     visited.add(hash);
 
+    for (const next of frontier.peek(adaptive.value)) startPrefetch(next.url);
     const crawledPathname = new URL(normalizedUrl).pathname;
     if (crawledPathname.includes('/cdn-cgi/')) {
       pagesSkipped += 1;
@@ -791,7 +869,15 @@ export async function runExtractionForScan(input: {
       pagesRefetchedExtractorUpgrade += 1;
     }
     const host = new URL(normalizedUrl).host;
-    const robots = await input.connector.evaluateRobots(host, pagePath(normalizedUrl));
+    const prefetched = prefetchCache.get(hash);
+    if (prefetched) prefetchCache.delete(hash);
+    const prefetchedOutcome = prefetched ? await prefetched : null;
+    const robots =
+      prefetchedOutcome?.kind === 'robots'
+        ? 'DISALLOW'
+        : prefetchedOutcome
+          ? 'ALLOW'
+          : await input.connector.evaluateRobots(host, pagePath(normalizedUrl));
     if (robots === 'DISALLOW') {
       pagesSkipped += 1;
       pagesSkippedRobots += 1;
@@ -810,17 +896,29 @@ export async function runExtractionForScan(input: {
           failureReason: 'ROBOTS',
         },
       });
+      await emitAttemptProgress();
       continue;
     }
 
     try {
-      const waitMs = lastFetchStartedAt + politenessIntervalMs - Date.now();
-      if (waitMs > 0) await sleep(waitMs);
-      lastFetchStartedAt = Date.now();
-      const fetched = await input.connector.fetchPublic({
-        url: normalizedUrl,
-        maxBytes,
-      });
+      const fetchStarted = Date.now();
+      let fetched: Awaited<ReturnType<typeof input.connector.fetchPublic>>;
+      if (prefetchedOutcome?.kind === 'fetched') {
+        fetched = prefetchedOutcome.fetched;
+      } else if (prefetchedOutcome?.kind === 'error') {
+        throw prefetchedOutcome.error;
+      } else {
+        const waitMs = lastFetchStartedAt + politenessIntervalMs - Date.now();
+        if (waitMs > 0) await sleep(waitMs);
+        lastFetchStartedAt = Date.now();
+        fetched = await input.connector.fetchPublic({
+          url: normalizedUrl,
+          maxBytes,
+          timeoutMs: pageTimeoutMs,
+        });
+      }
+      recordPhase(phaseStats, 'fetch', fetched.status < 400, Date.now() - fetchStarted);
+      adaptive.observe(fetched.status);
       requestQueue.observeResponse(fetched.status, 0);
       politenessIntervalMs = Math.max(politenessIntervalMs, requestQueue.politenessMs);
       if (fetched.status >= 400) {
@@ -833,8 +931,10 @@ export async function runExtractionForScan(input: {
           if (delay !== null) {
             rateLimitRetries.set(hash, rateTries + 1);
             visited.delete(hash);
+            prefetchCache.delete(hash);
             enqueueCrawlUrl(frontier, normalizedUrl, current.depth);
-            await sleep(delay);
+            await emitAttemptProgress();
+            await sleep(Math.min(delay, 5_000));
             continue;
           }
         }
@@ -857,6 +957,7 @@ export async function runExtractionForScan(input: {
               failureReason: 'MARKETING_SEED_MISS',
             },
           });
+          await emitAttemptProgress();
           continue;
         }
         if (fetched.status === 429) {
@@ -880,6 +981,7 @@ export async function runExtractionForScan(input: {
               failureReason: 'HTTP_429_RATE_LIMIT',
             },
           });
+          await emitAttemptProgress();
           continue;
         }
         pagesFailed += 1;
@@ -901,6 +1003,7 @@ export async function runExtractionForScan(input: {
             failureReason: `HTTP_${fetched.status}`,
           },
         });
+        await emitAttemptProgress();
         continue;
       }
 
@@ -914,6 +1017,7 @@ export async function runExtractionForScan(input: {
           deadline,
           maxProducts,
           mediaCap,
+          productUrlEvidence: frontier.hasProductDetailUrl(),
         });
         catalogStats.platform = platform.detection?.platform ?? null;
         catalogStats.platformEvidence = platform.detection?.evidence ?? null;
@@ -993,6 +1097,7 @@ export async function runExtractionForScan(input: {
       if (seenCanonicalHashes.has(pageCanonHash)) {
         pagesSkipped += 1;
         recordSkipped(normalizedUrl, 'CANONICAL_DUPLICATE');
+        await emitAttemptProgress();
         continue;
       }
       seenCanonicalHashes.add(pageCanonHash);
@@ -1032,9 +1137,10 @@ export async function runExtractionForScan(input: {
         },
       });
 
-      for (const field of extracted.fields) {
-        await getPrisma().extractedObservation.create({
-          data: {
+      const persistStarted = Date.now();
+      if (extracted.fields.length > 0) {
+        await getPrisma().extractedObservation.createMany({
+          data: extracted.fields.map((field) => ({
             id: newId(),
             tenantId: input.tenantId,
             brandId: input.brandId,
@@ -1043,12 +1149,13 @@ export async function runExtractionForScan(input: {
             discoveryTier: discoveryTierForField(field.fieldKey) as never,
             valueJson: field.value === null ? null : JSON.stringify(field.value),
             isUnknown: field.isUnknown,
-            infoState: 'OBSERVED',
+            infoState: 'OBSERVED' as const,
             confidence: field.confidence,
             evidenceId,
-          },
+          })),
         });
       }
+      recordPhase(phaseStats, 'persist', true, Date.now() - persistStarted);
 
       for (const key of [productUrlKey(normalizedUrl), productUrlKey(pageCanonical)]) {
         if (key && !pageIdByKey.has(key)) pageIdByKey.set(key, pageId);
@@ -1101,6 +1208,8 @@ export async function runExtractionForScan(input: {
         continue;
       }
       pagesFailed += 1;
+      adaptive.observe(null);
+      recordPhase(phaseStats, 'fetch', false, 0);
       const reason = err instanceof Error ? err.message.slice(0, 120) : 'FETCH_ERROR';
       if (failedPageSamples.length < maxFailedSamples) {
         failedPageSamples.push({ url: normalizedUrl, reason });
@@ -1121,6 +1230,7 @@ export async function runExtractionForScan(input: {
           },
         })
         .catch(() => undefined);
+      await emitAttemptProgress();
     }
   }
 
@@ -1318,6 +1428,8 @@ export async function runExtractionForScan(input: {
     pagesFetched,
     pagesFailed,
     pagesSkipped,
+    maxPages,
+    phaseStats,
     urlsFromHomeBootstrap,
     urlsFromSitemap,
     sitemapDocumentsFetched: sitemapDocumentsFetchedTotal,

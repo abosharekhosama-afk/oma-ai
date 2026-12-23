@@ -333,8 +333,7 @@ export class StrategyService {
           draftProfileVersionId: input.draft_profile_version_id ?? null,
           organicEnabled: input.organic_enabled ?? true,
           paidEnabled: input.paid_enabled ?? false,
-          paidDisabledRationale:
-            (input.paid_enabled ?? false) ? null : 'Paid track not enabled for this draft',
+          paidDisabledRationale: null,
           foundationJson: JSON.stringify({
             goals: [],
             positioning: { value: '', infoClass: 'USER_AUTHORED' },

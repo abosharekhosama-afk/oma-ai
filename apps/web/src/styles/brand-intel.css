@@ -1291,6 +1291,17 @@ video.oma-media-carousel__media {
   background: var(--oma-home-day-bg);
 }
 
+.oma-plx-brand-ai-strip__copy {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.oma-plx-brand-ai-strip__copy p,
+.oma-plx-brand-ai-strip__copy strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .oma-plx-brand-ai-strip__copy p {
   margin: 4px 0 0;
   font-size: 13px;

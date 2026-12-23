@@ -19,10 +19,16 @@ describe('client-rendered storefront (sanitized regression fixtures)', () => {
     }
   });
 
-  it('category page is a collection with no products', () => {
+  it('category page is a collection; its cards stay as incomplete products', () => {
+    // Scanner v2: a listing card whose price only renders via JS is a real
+    // product marked incomplete by the quality gate — it must not vanish.
     const r = extractFromHtml(`${ORIGIN}/ar/categories/motion-toys`, read('category.html'));
     expect(r.classification).toBe('COLLECTION');
-    expect(r.products).toEqual([]);
+    expect(r.products.map((p) => p.sourceUrl)).toEqual([
+      `${ORIGIN}/ar/products/item-103`,
+      `${ORIGIN}/ar/products/item-104`,
+    ]);
+    expect(r.products.every((p) => p.priceAmount === undefined)).toBe(true);
   });
 
   it('product detail page: own gallery only, real price/category/specs', () => {
@@ -64,7 +70,8 @@ describe('client-rendered storefront (sanitized regression fixtures)', () => {
       for (const product of extractFromHtml(url, read(file)).products) acc.add(product, url);
     }
     const list = acc.list();
-    expect(list).toHaveLength(1);
+    // Detail product (ar+en merged) plus the two incomplete listing cards.
+    expect(list).toHaveLength(3);
     for (const { product } of list) {
       expect((product.media ?? []).length).toBeLessThanOrEqual(3);
     }

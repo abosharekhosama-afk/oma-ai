@@ -1,5 +1,10 @@
 import { getPrisma } from '@oma/db';
-import { bullIngestionJobId, canResumeScan } from '@oma/domain';
+import {
+  bullIngestionJobId,
+  canResumeScan,
+  decideStallRecovery,
+  stallGenerationJobId,
+} from '@oma/domain';
 import { createLogger } from '@oma/observability';
 import { Queue } from 'bullmq';
 import type IORedis from 'ioredis';
@@ -30,16 +35,35 @@ export async function requeueScanIngestionJob(
     actorUserId: string | null;
     correlationId: string | null;
     config?: IngestionJobPayload['config'];
+    heartbeatAtMs?: number | null;
+    stallSeconds?: number;
   },
 ): Promise<{ requeued: boolean; reason?: string }> {
   const prefix = process.env.BULLMQ_PREFIX || 'oma';
   const queue = new Queue('ingestion', { connection, prefix });
   try {
-    const jobId = bullIngestionJobId(input.jobRunId);
+    const baseJobId = bullIngestionJobId(input.jobRunId);
+    let jobId = baseJobId;
     const existing = await queue.getJob(jobId);
     if (existing) {
       const state = await existing.getState();
-      if (state === 'active') return { requeued: false, reason: 'job_active' };
+      if (state === 'active') {
+        const stallSeconds = input.stallSeconds ?? 90;
+        const decision = decideStallRecovery({
+          jobState: state,
+          heartbeatAtMs: input.heartbeatAtMs ?? null,
+          nowMs: Date.now(),
+          stallSeconds,
+        });
+        if (decision.action !== 'force_requeue') {
+          return { requeued: false, reason: 'job_active' };
+        }
+        const removed = await existing
+          .remove()
+          .then(() => true)
+          .catch(() => false);
+        if (!removed) jobId = stallGenerationJobId(baseJobId, Date.now(), stallSeconds);
+      }
       if (state === 'waiting' || state === 'delayed' || state === 'prioritized') {
         await getPrisma().scanAttempt.updateMany({
           where: {
@@ -134,6 +158,8 @@ export async function tickStalledBrandScans(connection: IORedis) {
       actorUserId: jobRun.actorUserId,
       correlationId: jobRun.correlationId,
       config: parseJobConfig(jobRun.payloadJson),
+      heartbeatAtMs: (scan.progressUpdatedAt ?? scan.startedAt)?.getTime() ?? null,
+      stallSeconds: stallSec,
     });
     if (result.requeued) {
       log.info({ scanId: scan.id, jobRunId: jobRun.id }, 'requeued stalled brand scan');

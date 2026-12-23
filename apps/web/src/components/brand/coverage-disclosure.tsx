@@ -326,7 +326,16 @@ export function CoverageDisclosure({
         <div>
           <dt>{t('brand.coverage.failedPages')}</dt>
           <dd>
-            <PageList pages={failed} t={t} testId="coverage-failed-pages" />
+            {failed.length === 0 && (coverage?.pages_failed ?? 0) > 0 ? (
+              <span data-testid="coverage-failed-pages">
+                {t('brand.coverage.failedPagesPending').replace(
+                  '{count}',
+                  String(coverage?.pages_failed ?? 0),
+                )}
+              </span>
+            ) : (
+              <PageList pages={failed} t={t} testId="coverage-failed-pages" />
+            )}
           </dd>
         </div>
         <div>
