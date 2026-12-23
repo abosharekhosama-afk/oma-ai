@@ -40,12 +40,18 @@ export function buildBrandPipelineStages(
       ? t('brand.pipeline.discoveryDetailUnknown')
       : t('brand.pipeline.discoveryTodo');
 
-  const maxPages = scan?.coverage?.scan_max_pages ?? scan?.pages_fetched ?? 0;
+  const maxPages = scan?.coverage?.scan_max_pages ?? null;
+  const statusKey = `brand.scan.outcome.crawl.${scan?.status ?? ''}`;
+  const statusLabel = scan
+    ? t(statusKey) !== statusKey
+      ? t(statusKey)
+      : t('status.enum.UNKNOWN')
+    : '';
   const scanDetail = scan
-    ? t('brand.pipeline.scanDetail')
+    ? (maxPages != null ? t('brand.pipeline.scanDetail') : t('brand.pipeline.scanDetailNoLimit'))
         .replace('{fetched}', String(scan.pages_fetched))
-        .replace('{max}', String(maxPages || '—'))
-        .replace('{status}', scan.status)
+        .replace('{max}', String(maxPages ?? ''))
+        .replace('{status}', statusLabel)
     : t('brand.pipeline.scanTodo');
 
   const planReviewHref = strategyId

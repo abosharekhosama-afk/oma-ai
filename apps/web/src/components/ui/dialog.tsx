@@ -43,7 +43,7 @@ export function Dialog({
       className={className}
       zIndex={zIndex}
       destroyOnHidden
-      closable={hideClose ? false : { 'aria-label': 'Dismiss' }}
+      closable={hideClose ? false : { 'aria-label': t('common.dismiss') }}
       mask={{ closable: true }}
       focusable={{ focusTriggerAfterClose: true }}
       cancelText={closeLabel ?? t('common.close')}

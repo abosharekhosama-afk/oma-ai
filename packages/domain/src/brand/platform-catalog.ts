@@ -39,14 +39,22 @@ export const API_BACKED_PLATFORMS: ReadonlySet<StorefrontPlatform> = new Set([
 
 export function detectStorefrontPlatform(html: string): PlatformDetection | null {
   const head = html.slice(0, 600_000);
-  if (/cdn\.shopify\.com|Shopify\.shop\s*=|myshopify\.com|shopify-section/i.test(head)) {
+  if (
+    /cdn\.shopify\.com|\/cdn\/shop\/|Shopify\.shop\s*=|ShopifyAnalytics|shopify-features|data-shopify|myshopify\.com|shopify-section/i.test(
+      head,
+    )
+  ) {
     return {
       platform: 'shopify',
       evidence: 'shopify markers in HTML',
       currencyHint: shopifyCurrencyHint(head),
     };
   }
-  if (/wp-content\/plugins\/woocommerce|woocommerce-(page|product|no-js)|wc-block-/i.test(head)) {
+  if (
+    /wp-content\/plugins\/woocommerce|woocommerce-(page|product|no-js)|wc-block-|wp-json\/wc\/store/i.test(
+      head,
+    )
+  ) {
     return { platform: 'woocommerce', evidence: 'woocommerce markers in HTML' };
   }
   if (/cdn\.salla\.(sa|network)|salla\.sa\/|window\.salla|salla-/i.test(head)) {

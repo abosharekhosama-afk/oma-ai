@@ -171,12 +171,12 @@ export default function DiscoveryHubPage() {
                 title={t('brand.discovery.pagesTitle')}
                 description={
                   scan
-                    ? t('brand.discovery.statsScanFetched')
+                    ? (scan.coverage?.scan_max_pages != null
+                        ? t('brand.discovery.statsScanFetched')
+                        : t('brand.discovery.statsScanFetchedNoLimit')
+                      )
                         .replace('{fetched}', String(scan.pages_fetched))
-                        .replace(
-                          '{max}',
-                          String(scan.coverage?.scan_max_pages ?? scan.pages_fetched),
-                        )
+                        .replace('{max}', String(scan.coverage?.scan_max_pages ?? ''))
                     : undefined
                 }
                 testId="discovery-pages-preview"

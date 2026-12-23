@@ -49,3 +49,45 @@ AGPL-3.0 — idea reference only, no code copied.
 Extractor version is 5, so unchanged pages are refetched once on the next
 scan instead of copy-forwarded with the old gaps. No migration: results
 ride in the existing scan coverage JSON.
+
+## Scanner architecture v2 (2026-12-23)
+
+Phases are explicit and separately counted (`phase_stats` in scan coverage):
+**map/discover** (robots, sitemap tree, feeds, platform catalog discovery) →
+**fetch** (bounded adaptive prefetch, per-page timeout
+`BRAND_SCANNER_PAGE_TIMEOUT_MS`, default 12s, clamped 3–30s) →
+**extract** (interchangeable strategies: JSON-LD, OpenGraph product, embedded
+state, same-origin JSON, DOM, clean text) → **persist** (batched observation
+writes, checkpoint snapshot for resume).
+
+Reference ideas only, own code (licenses in `docs/THIRD_PARTY_NOTICES.md`):
+Crawlee (Apache-2.0) request-queue dedupe + autoscaled concurrency;
+Scrapy (BSD) request fingerprint/dupefilter, priority, stats, pause/resume;
+Crawl4AI (Apache-2.0) interchangeable extraction strategies;
+Trafilatura (Apache-2.0) feed/sitemap discovery and clean text;
+Firecrawl (AGPL) map/scrape/crawl separation as an idea only — no code copied.
+
+Stall handling: every fetch attempt (success, failure, robots skip, rate-limit
+skip) emits a progress heartbeat. A scan whose heartbeat is stale while its
+BullMQ job still reports active is force-requeued under a deterministic
+generation job id (checkpoint + unique keys make the overlap idempotent);
+manual resume uses the same decision. The ingestion worker runs
+`BRAND_SCAN_WORKER_CONCURRENCY` scans in parallel (default 2, clamped 1–4) so
+one hung scan cannot block the queue. Per-host politeness spacing is kept, but
+requests may overlap up to the adaptive limit (1–3, collapsing to 1 on
+429/503/5xx/timeout).
+
+Product discovery: `/products/<slug>` (and localized equivalents) is always a
+product detail page, never a collection; a detail page whose price only exists
+in JavaScript still yields one incomplete product marked by the quality gate
+instead of disappearing. When sitemap/frontier evidence shows product URLs but
+no storefront markers were detected, one polite same-origin read-only probe of
+Shopify `/products.json` and WooCommerce Store API runs (robots-checked,
+deadline-bounded); a non-empty answer enables normal catalog pagination.
+Catalog HTTP errors are reported, not silently zero.
+
+AI provider status has one source (`resolveAiEngineStatus`) shared by API and
+worker; the worker logs provider/availability/missing config names at startup
+so API/worker env drift is visible. A provider failure never fails the scan:
+the rule-extracted profile stays available and the UI shows a translated
+message, never a raw error code.

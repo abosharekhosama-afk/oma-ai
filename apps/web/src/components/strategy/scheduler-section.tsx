@@ -133,6 +133,24 @@ type AgentKey = {
 const DAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const PLATFORMS = ['instagram', 'facebook', 'tiktok', 'x', 'linkedin', 'youtube', 'threads'];
+const PLATFORM_LABELS_AR: Record<string, string> = {
+  instagram: 'إنستغرام',
+  facebook: 'فيسبوك',
+  tiktok: 'تيك توك',
+  x: 'إكس',
+  linkedin: 'لينكدإن',
+  youtube: 'يوتيوب',
+  threads: 'ثريدز',
+};
+const PLATFORM_LABELS_EN: Record<string, string> = {
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  tiktok: 'TikTok',
+  x: 'X',
+  linkedin: 'LinkedIn',
+  youtube: 'YouTube',
+  threads: 'Threads',
+};
 
 export function SchedulerSection({ brandId }: { brandId: string }) {
   const t = useT();
@@ -213,6 +231,8 @@ export function SchedulerSection({ brandId }: { brandId: string }) {
   if (!data) return null;
 
   const dayName = (d: number) => (ar ? DAYS_AR[d] : DAYS_EN[d]) ?? String(d);
+  const platformLabel = (platform: string) =>
+    (ar ? PLATFORM_LABELS_AR : PLATFORM_LABELS_EN)[platform] ?? platform;
   const pct = (v: number) => `${Math.round(v * 100)}${ar ? '٪' : '%'}`;
   const base = `/api/v1/brands/${brandId}/scheduler`;
   const calendarDays = monthView ? data.calendar.month : data.calendar.week;
@@ -237,7 +257,7 @@ export function SchedulerSection({ brandId }: { brandId: string }) {
         <ul>
           {data.slot_rules.map((s) => (
             <li key={s.id} data-testid="scheduler-slot">
-              {dayName(s.day_of_week)} {s.time_local} · {s.platform}{' '}
+              {dayName(s.day_of_week)} {s.time_local} · {platformLabel(s.platform)}{' '}
               <button
                 type="button"
                 disabled={busy}
@@ -258,7 +278,7 @@ export function SchedulerSection({ brandId }: { brandId: string }) {
           >
             {PLATFORMS.map((p) => (
               <option key={p} value={p}>
-                {p}
+                {platformLabel(p)}
               </option>
             ))}
           </select>
@@ -312,7 +332,8 @@ export function SchedulerSection({ brandId }: { brandId: string }) {
               <li key={a.contentId} data-testid="scheduler-fill-item">
                 <span dir="auto">{a.title}</span>{' '}
                 <span className="oma-muted">
-                  {a.platform} · {new Date(a.slotAt).toLocaleString(ar ? 'ar' : 'en')} ·{' '}
+                  {platformLabel(a.platform)} ·{' '}
+                  {new Date(a.slotAt).toLocaleString(ar ? 'ar' : 'en')} ·{' '}
                   {ar ? a.reasonAr : a.reasonEn}
                 </span>
               </li>
@@ -408,7 +429,7 @@ export function SchedulerSection({ brandId }: { brandId: string }) {
         <option value="">—</option>
         {data.scheduled.map((s) => (
           <option key={s.contentId} value={s.contentId}>
-            {s.title} · {s.platform}
+            {s.title} · {platformLabel(s.platform)}
           </option>
         ))}
       </select>{' '}
@@ -423,7 +444,7 @@ export function SchedulerSection({ brandId }: { brandId: string }) {
               )
             }
           />{' '}
-          {p}{' '}
+          {platformLabel(p)}{' '}
         </label>
       ))}
       <button
@@ -448,7 +469,7 @@ export function SchedulerSection({ brandId }: { brandId: string }) {
             <li key={e.contentId} data-testid="scheduler-evergreen">
               <span dir="auto">{e.title}</span>{' '}
               <span className="oma-muted">
-                {e.platform} ·{' '}
+                {platformLabel(e.platform)} ·{' '}
                 {t('scheduler.evergreenInterval').replace('{days}', String(e.intervalDays))} ·{' '}
                 {t('scheduler.evergreenCap')
                   .replace('{count}', String(e.repeatCount))
@@ -494,7 +515,8 @@ export function SchedulerSection({ brandId }: { brandId: string }) {
         <ul>
           {data.calendar.heatmap_peak.map((c) => (
             <li key={`${c.platform}-${c.dayOfWeek}-${c.hour}`}>
-              {dayName(c.dayOfWeek)} {c.hour}:00 · {c.platform} · {t('scheduler.score')} {c.score}
+              {dayName(c.dayOfWeek)} {c.hour}:00 · {platformLabel(c.platform)} ·{' '}
+              {t('scheduler.score')} {c.score}
               /100 · {c.realSamples} {t('scheduler.samples')}
             </li>
           ))}
@@ -555,7 +577,7 @@ export function SchedulerSection({ brandId }: { brandId: string }) {
       <ul>
         {data.board.bestPlatforms.map((p) => (
           <li key={p.platform}>
-            {p.platform} · {p.avgReward} · {p.samples} {t('scheduler.samples')}
+            {platformLabel(p.platform)} · {p.avgReward} · {p.samples} {t('scheduler.samples')}
           </li>
         ))}
       </ul>
@@ -604,7 +626,7 @@ export function SchedulerSection({ brandId }: { brandId: string }) {
             <li key={tpl.sourceContentId} data-testid="scheduler-template">
               <span dir="auto">{ar ? tpl.nameAr : tpl.nameEn}</span>{' '}
               <span className="oma-muted">
-                {tpl.platform} · {tpl.reward}
+                {platformLabel(tpl.platform)} · {tpl.reward}
               </span>{' '}
               <button
                 type="button"

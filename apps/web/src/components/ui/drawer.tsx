@@ -3,7 +3,7 @@
 import { Drawer as AntDrawer } from '@oma/ui/controls';
 import type { ReactNode } from 'react';
 import { useCallback } from 'react';
-import { useLocale } from '../../lib/use-locale';
+import { useLocale, useT } from '../../lib/use-locale';
 
 export function Drawer({
   open,
@@ -26,6 +26,7 @@ export function Drawer({
 }) {
   const close = useCallback(() => onClose(), [onClose]);
   const rtl = useLocale().toLowerCase().startsWith('ar');
+  const t = useT();
   // Nav drawer opens from the inline-start edge (left in LTR, right in RTL).
   // Detail drawers open from the inline-end edge (right in LTR, left in RTL).
   const placement = nav ? (rtl ? 'right' : 'left') : rtl ? 'left' : 'right';
@@ -41,7 +42,7 @@ export function Drawer({
         .join(' ')}
       size={wide ? 'large' : nav ? 256 : 'default'}
       destroyOnHidden
-      closable={{ 'aria-label': 'Dismiss' }}
+      closable={{ 'aria-label': t('common.dismiss') }}
       mask={{ closable: true }}
       aria-label={label}
     >

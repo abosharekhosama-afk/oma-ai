@@ -432,6 +432,18 @@
   overflow-x: auto;
   scrollbar-width: none;
   max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+@media (max-width: 640px) {
+  [data-testid='strategy-subnav'] {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  [data-testid='strategy-subnav'] a {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 [data-testid='strategy-subnav']::-webkit-scrollbar {
   display: none;

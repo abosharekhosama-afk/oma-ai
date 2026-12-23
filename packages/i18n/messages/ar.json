@@ -5441,5 +5441,17 @@
   "brand.coverage.source.OPEN_GRAPH": "بيانات مشاركة",
   "brand.coverage.source.DOM": "تخطيط الصفحة",
   "brand.coverage.source.UNKNOWN": "مصدر غير معروف",
-  "brand.coverage.sourcesLabel": "مصادر المنتجات"
+  "brand.coverage.sourcesLabel": "مصادر المنتجات",
+  "brand.pipeline.scanDetailNoLimit": "{fetched} صفحة جُلبت — الحالة {status}",
+  "brand.discovery.statsScanFetchedNoLimit": "{fetched} صفحة جُلبت",
+  "brand.scan.outcome.ai.PENDING": "بانتظار التشغيل — المحرك متاح",
+  "brand.ai.providerErrorBody": "رفض مزود الذكاء الاصطناعي الطلب أو تعذّر الوصول إليه. ملف المسح المستخرج بالقواعد متاح، ويمكنك إعادة التحليل.",
+  "brand.ai.enqueueFailedBody": "تعذّر إدراج تحليل الذكاء الاصطناعي في الطابور. يمكنك إعادة المحاولة.",
+  "common.dismiss": "إغلاق",
+  "strategy.organic.cta": "دعوة لاتخاذ إجراء",
+  "strategy.enablement.paidOffPlaceholder": "المسار المدفوع غير مفعّل لهذه المسودة",
+  "strategy.ai.kind.inference": "استنتاج",
+  "strategy.ai.kind.proposal": "اقتراح",
+  "strategy.ai.kind.other": "ملاحظة",
+  "brand.coverage.failedPagesPending": "{count} صفحة فاشلة حتى الآن — تظهر تفاصيلها عند انتهاء الزحف"
 }

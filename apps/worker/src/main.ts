@@ -39,6 +39,17 @@ async function main() {
     },
     'worker integration configuration',
   );
+  const { resolveAiEngineStatus } = await import('@oma/domain');
+  const aiStatus = resolveAiEngineStatus();
+  log.info(
+    {
+      aiProvider: aiStatus.provider,
+      aiAvailability: aiStatus.availability,
+      aiReason: aiStatus.reason,
+      aiMissingConfig: aiStatus.missingConfig,
+    },
+    'worker ai engine configuration (must match API service env)',
+  );
   const connection = new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', {
     maxRetriesPerRequest: null,
   });

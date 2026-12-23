@@ -418,6 +418,8 @@ export class ScanService {
       actorUserId: jobRun.actorUserId ?? actorUserId,
       correlationId: jobRun.correlationId ?? correlationId ?? null,
       config,
+      heartbeatAtMs: (scan.progressUpdatedAt ?? scan.startedAt)?.getTime() ?? null,
+      stallSeconds,
     });
     if (!result.requeued && result.reason === 'redis_unavailable') {
       throw new DomainError('CONFLICT_STATE', 'Queue unavailable', 503, 'errors.conflict_state');

@@ -275,7 +275,9 @@ export default function ScanDetailPage() {
             (scan.analysis_error_code === 'AI_NOT_CONFIGURED' ||
               scan.analysis_error_code === 'NOT_CONFIGURED' ||
               scan.ai_availability === 'NOT_CONFIGURED')
-          ? 'SKIPPED_NOT_CONFIGURED'
+          ? platformAiAvailability === 'AVAILABLE'
+            ? 'PENDING'
+            : 'SKIPPED_NOT_CONFIGURED'
           : !scan.analysis_status || scan.analysis_status === 'NOT_REQUESTED'
             ? 'NOT_RUN'
             : scan.analysis_status;

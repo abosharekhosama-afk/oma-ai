@@ -5441,5 +5441,17 @@
   "brand.coverage.source.OPEN_GRAPH": "Share metadata",
   "brand.coverage.source.DOM": "Page layout",
   "brand.coverage.source.UNKNOWN": "Unknown source",
-  "brand.coverage.sourcesLabel": "Product sources"
+  "brand.coverage.sourcesLabel": "Product sources",
+  "brand.pipeline.scanDetailNoLimit": "{fetched} pages fetched — status {status}",
+  "brand.discovery.statsScanFetchedNoLimit": "{fetched} pages fetched",
+  "brand.scan.outcome.ai.PENDING": "Waiting to run — engine available",
+  "brand.ai.providerErrorBody": "The AI provider rejected the request or could not be reached. The rule-extracted scan profile is available and analysis can be retried.",
+  "brand.ai.enqueueFailedBody": "AI analysis could not be queued. You can retry.",
+  "common.dismiss": "Dismiss",
+  "strategy.organic.cta": "Call to action (CTA)",
+  "strategy.enablement.paidOffPlaceholder": "Paid track not enabled for this draft",
+  "strategy.ai.kind.inference": "Inference",
+  "strategy.ai.kind.proposal": "Proposal",
+  "strategy.ai.kind.other": "Note",
+  "brand.coverage.failedPagesPending": "{count} failed pages so far — details appear when the crawl finishes"
 }

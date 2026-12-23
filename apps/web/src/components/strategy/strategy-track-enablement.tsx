@@ -28,7 +28,12 @@ export function StrategyTrackEnablement({
   const [organicRationale, setOrganicRationale] = useState(
     version.organic_disabled_rationale ?? '',
   );
-  const [paidRationale, setPaidRationale] = useState(version.paid_disabled_rationale ?? '');
+  const legacyPaidDefault = 'Paid track not enabled for this draft';
+  const [paidRationale, setPaidRationale] = useState(
+    version.paid_disabled_rationale === legacyPaidDefault
+      ? ''
+      : (version.paid_disabled_rationale ?? ''),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -37,7 +42,11 @@ export function StrategyTrackEnablement({
     setOrganicEnabled(version.organic_enabled);
     setPaidEnabled(version.paid_enabled);
     setOrganicRationale(version.organic_disabled_rationale ?? '');
-    setPaidRationale(version.paid_disabled_rationale ?? '');
+    setPaidRationale(
+      version.paid_disabled_rationale === legacyPaidDefault
+        ? ''
+        : (version.paid_disabled_rationale ?? ''),
+    );
   }, [
     version.organic_enabled,
     version.paid_enabled,
@@ -122,6 +131,7 @@ export function StrategyTrackEnablement({
         <label className="oma-field-span">
           {t('strategy.enablement.paidOff')}
           <TextArea
+            placeholder={t('strategy.enablement.paidOffPlaceholder')}
             value={paidRationale}
             onChange={(e) => setPaidRationale(e.target.value)}
             disabled={!editable || busy}

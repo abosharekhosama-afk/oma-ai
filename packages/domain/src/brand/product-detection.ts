@@ -1261,6 +1261,43 @@ export function detectPageProducts(input: {
     }
   }
 
+  // A product-detail URL whose price/cart only render via JS (Allbirds-style
+  // Shopify) must not vanish: keep it as an incomplete product named from
+  // og:title / h1 / title / slug, so the quality gate marks its missing
+  // fields instead of the catalog silently reporting zero products.
+  if (isProductDetailUrl(pageUrl) && !merged.some((p) => p.kind === 'PRODUCT')) {
+    const slug = new URL(pageUrl).pathname.split('/').filter(Boolean).pop() ?? '';
+    const slugName = cleanText(decodeURIComponent(slug).replace(/[-_]+/g, ' '), 200);
+    const name =
+      cleanText(metaContent(root, 'og:title'), 200) ??
+      cleanText(textOf(root.querySelectorAll('h1').find((el) => !isExcluded(el))), 200) ??
+      cleanText(textOf(root.querySelector('title'))?.split(/[|–—-]/)[0], 200) ??
+      slugName;
+    if (name && !isGenericLabel(name)) {
+      const ogImage = absolute(metaContent(root, 'og:image'), pageUrl);
+      merged.push({
+        kind: 'PRODUCT',
+        name,
+        description: htmlToPlainText(metaContent(root, 'og:description')),
+        priceAmount: normalizePriceAmount(
+          metaContent(root, 'product:price:amount') ?? metaContent(root, 'og:price:amount'),
+        ),
+        priceCurrency: normalizeCurrency(
+          metaContent(root, 'product:price:currency') ?? metaContent(root, 'og:price:currency'),
+        ),
+        availability: normalizeAvailability(
+          metaContent(root, 'product:availability') ?? metaContent(root, 'og:availability'),
+        ),
+        media: ogImage
+          ? curateProductMedia([{ kind: 'IMAGE', url: ogImage }], { base: pageUrl, cap })
+          : [],
+        sourceUrl: pageUrl,
+        extractionSource: 'DOM_DETAIL',
+        confidence: 0.45,
+      });
+    }
+  }
+
   const service = serviceFromPage(root, pageUrl);
   if (service && !merged.some((m) => sameProduct(m, service))) merged.push(service);
 

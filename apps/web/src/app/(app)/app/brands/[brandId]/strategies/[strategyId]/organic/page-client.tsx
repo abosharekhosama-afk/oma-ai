@@ -104,7 +104,7 @@ export default function StrategyOrganicPage() {
             </p>
             <div className="oma-form-grid">
               <label className="oma-field-span">
-                CTA
+                {t('strategy.organic.cta')}
                 <Input
                   value={cta}
                   onChange={(e) => setCta(e.target.value)}

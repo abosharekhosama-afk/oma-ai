@@ -74,8 +74,13 @@ export function AiUnavailableBanner({
     return (
       <AiStrip variant="warning" testId="ai-analysis-status" action={apiReady ? action : null}>
         <strong>{t('brand.ai.failedTitle')}</strong>
-        <p>{t('brand.ai.failedBody')}</p>
-        {analysisErrorCode ? <p className="oma-muted">{analysisErrorCode}</p> : null}
+        <p>
+          {analysisErrorCode === 'PROVIDER_ERROR'
+            ? t('brand.ai.providerErrorBody')
+            : analysisErrorCode === 'ENQUEUE_FAILED'
+              ? t('brand.ai.enqueueFailedBody')
+              : t('brand.ai.failedBody')}
+        </p>
       </AiStrip>
     );
   }
