@@ -1410,7 +1410,7 @@ export async function runExtractionForScan(input: {
         graphql_endpoints: graphqlEndpointSet.size,
         graphql_readable_get: graphqlReadableSet.size,
         graphql_fetched: graphqlFetched,
-        quality: extractionQualityReport(currentProducts),
+        quality: extractionQualityReport(currentProducts, strategyCounts),
         change_events: changeEvents.slice(0, 100),
         change_event_counts: changeEvents.reduce<Record<string, number>>((counts, event) => {
           counts[event.type] = (counts[event.type] ?? 0) + 1;

@@ -742,7 +742,7 @@ export function InboxClient({ mode }: { mode: InboxMode }) {
         </header>
 
         <div className="oma-plx-inbox-list__scroll">
-          {loading ? <div className="oma-plx-inbox-empty-inline">Loading…</div> : null}
+          {loading ? <div className="oma-plx-inbox-empty-inline">{t('common.loading')}</div> : null}
           {listIsEmpty ? (
             <InboxListEmptyState status={statusTab} onGoToOpen={() => setStatusTab('OPEN')} t={t} />
           ) : null}

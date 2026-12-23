@@ -5,6 +5,7 @@ import { useT } from '../../lib/use-locale';
 import { NetworkIcon } from './network-icon';
 import { PostPreview, type PostPreviewProps, type PreviewApprovalState } from './post-preview';
 import { initials, resolveNetwork } from './post-preview-model';
+import { contentLabel } from './content-label';
 
 export type FeedComment = {
   id: string;
@@ -394,7 +395,7 @@ export function FeedPost(props: FeedPostProps) {
           <div className="oma-fp__labels">
             {labels.map((lab) => (
               <span key={lab} className="oma-plx-label-pill" data-label={lab}>
-                {lab}
+                {contentLabel(t, lab)}
               </span>
             ))}
           </div>

@@ -1000,7 +1000,27 @@ export type ExtractionQualityReport = {
   semanticDuplicateGroups: number;
 };
 
-export function extractionQualityReport(products: ExtractedProduct[]): ExtractionQualityReport {
+/**
+ * Confidence weighted by every strategy actually used (products, schema
+ * items and clean-text pages), so a scan with 76 clean-text pages and no
+ * products reports the clean-text confidence instead of a misleading 0.
+ */
+export function strategyConfidenceAverage(strategyCounts: Record<string, number>): number {
+  let weighted = 0;
+  let total = 0;
+  for (const [strategy, count] of Object.entries(strategyCounts)) {
+    const confidence = STRATEGY_CONFIDENCE[strategy as ExtractionStrategy];
+    if (confidence == null || !Number.isFinite(count) || count <= 0) continue;
+    weighted += confidence * count;
+    total += count;
+  }
+  return total ? Math.round((weighted / total) * 100) / 100 : 0;
+}
+
+export function extractionQualityReport(
+  products: ExtractedProduct[],
+  pageStrategyCounts?: Record<string, number>,
+): ExtractionQualityReport {
   const strategyCounts: Record<string, number> = {};
   const notExtractedReasons: Record<string, number> = {};
   let confidenceSum = 0;
@@ -1022,11 +1042,27 @@ export function extractionQualityReport(products: ExtractedProduct[]): Extractio
       notExtractedReasons.availability_missing =
         (notExtractedReasons.availability_missing ?? 0) + 1;
   }
+  // Page-level strategies (clean text, schema) count toward confidence even
+  // when no product was extracted; product confidence stays field-derived.
+  // Page counts already include product strategies, so subtract those units
+  // to avoid counting every product twice.
+  const nonProductCounts: Record<string, number> = {};
+  for (const [strategy, count] of Object.entries(pageStrategyCounts ?? {})) {
+    const rest = count - (strategyCounts[strategy] ?? 0);
+    if (rest > 0) nonProductCounts[strategy] = rest;
+  }
+  const pageConfidence = strategyConfidenceAverage(nonProductCounts);
+  const pageTotal = Object.values(nonProductCounts).reduce((n, c) => n + c, 0);
   return {
     products: products.length,
-    averageConfidence: products.length
-      ? Math.round((confidenceSum / products.length) * 100) / 100
-      : 0,
+    averageConfidence:
+      products.length && pageTotal
+        ? Math.round(
+            ((confidenceSum + pageConfidence * pageTotal) / (products.length + pageTotal)) * 100,
+          ) / 100
+        : products.length
+          ? Math.round((confidenceSum / products.length) * 100) / 100
+          : pageConfidence,
     strategyCounts,
     notExtractedReasons,
     semanticDuplicateGroups: semanticDuplicateGroups(products).length,
@@ -1059,9 +1095,19 @@ export function analyzePageIntelligence(
   if (schemaItems.length) {
     strategyCounts.STRUCTURED_DATA = (strategyCounts.STRUCTURED_DATA ?? 0) + schemaItems.length;
   }
+  const markdown = htmlToCleanMarkdown(pageUrl, html);
+  // Clean text is a real extraction strategy: count each page it produced
+  // readable content for, or coverage shows "— · 0%" beside clean pages.
+  if (markdown.wordCount > 0) {
+    strategyCounts.CLEAN_TEXT = (strategyCounts.CLEAN_TEXT ?? 0) + 1;
+  }
+  const alternates = discoverPageAlternates(pageUrl, html);
+  if (alternates.feeds.length) {
+    strategyCounts.FEED = (strategyCounts.FEED ?? 0) + alternates.feeds.length;
+  }
   return {
-    markdown: htmlToCleanMarkdown(pageUrl, html),
-    alternates: discoverPageAlternates(pageUrl, html),
+    markdown,
+    alternates,
     graphql: discoverGraphql(pageUrl, html),
     schemaItems,
     strategyCounts,

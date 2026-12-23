@@ -1153,6 +1153,47 @@ video.oma-media-carousel__media {
   overflow-wrap: anywhere;
 }
 
+/* Coverage figures wrap fully (phone + laptop, RTL + LTR): no truncated
+   mid-sentence lines and no horizontal overflow. */
+.oma-coverage-disclosure .oma-detail-dl > div {
+  grid-template-columns: minmax(0, 140px) minmax(0, 1fr);
+}
+.oma-coverage-disclosure .oma-detail-dl dd {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.oma-coverage-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+  max-width: 100%;
+}
+.oma-coverage-stats li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.oma-coverage-chips {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.oma-coverage-chips li {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (max-width: 800px) {
+  .oma-coverage-disclosure .oma-detail-dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------- strategies ---------- */
 .oma-strategy-card-grid {
   display: grid;

@@ -49,10 +49,24 @@ export function statusTone(status: string | null | undefined): Tone {
 /** Localized label for a raw status enum (never shows ACTIVE / NEEDS_REVIEW to users). */
 export function statusLabel(t: (k: string) => string, status?: string | null): string {
   if (!status) return '—';
-  const key = `status.enum.${String(status).toUpperCase()}`;
+  const raw = String(status).trim();
+  const http = /^HTTP_(\d{3})(?:_|$)/i.exec(raw);
+  if (http && !/^HTTP_429/i.test(raw)) {
+    const template = t('status.enum.HTTP_ERROR');
+    if (template && template !== 'status.enum.HTTP_ERROR') {
+      return template.replace('{code}', http[1]!);
+    }
+  }
+  const key = `status.enum.${raw.toUpperCase()}`;
   const v = t(key);
   if (v && v !== key) return v;
-  const words = String(status)
+  // Programmatic codes (SCREAMING_SNAKE / snake_case / kebab) must never leak
+  // as humanized English into either language; say so honestly instead.
+  if (/^[A-Za-z0-9]+(?:[_-][A-Za-z0-9]+)+$/.test(raw) || /^[A-Z][A-Z0-9]*$/.test(raw)) {
+    const unknown = t('status.enum.UNKNOWN');
+    if (unknown && unknown !== 'status.enum.UNKNOWN') return unknown;
+  }
+  const words = raw
     .replace(/[_.-]+/g, ' ')
     .toLowerCase()
     .trim();

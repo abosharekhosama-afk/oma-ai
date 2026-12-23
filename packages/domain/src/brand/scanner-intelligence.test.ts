@@ -15,6 +15,7 @@ import {
   parseSitemapExtensions,
   productChangeEvents,
   semanticDuplicateGroups,
+  strategyConfidenceAverage,
 } from './scanner-intelligence';
 import type { ExtractedProduct } from './product-values';
 
@@ -248,5 +249,17 @@ describe('scanner intelligence', () => {
     expect(intel.graphql.readableGetUrls).toHaveLength(1);
     expect(intel.strategyCounts.STRUCTURED_DATA).toBeGreaterThan(0);
     expect(intel.markdown.markdown).toContain('مشروبات الشتاء');
+    // Clean text and feeds are real strategies with page counts.
+    expect(intel.strategyCounts.CLEAN_TEXT).toBe(1);
+    expect(intel.strategyCounts.FEED).toBe(1);
+  });
+
+  it('confidence reflects clean-text pages even with zero products', () => {
+    // Live Darna rescan: 76 clean-text pages, 0 products showed "— · 0%".
+    expect(strategyConfidenceAverage({ CLEAN_TEXT: 76 })).toBe(0.55);
+    const report = extractionQualityReport([], { CLEAN_TEXT: 76 });
+    expect(report.averageConfidence).toBe(0.55);
+    expect(extractionQualityReport([]).averageConfidence).toBe(0);
+    expect(strategyConfidenceAverage({})).toBe(0);
   });
 });
