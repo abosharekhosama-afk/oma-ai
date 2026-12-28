@@ -6,6 +6,7 @@ import {
   hashPassword,
   issueSessionToken,
   newId,
+  resolveEffectiveCapabilities,
   verifyPassword,
 } from '@oma/domain';
 import { AuditService } from '../audit/audit.service';
@@ -18,7 +19,8 @@ type MembershipRow = {
   id: string;
   tenantId: string;
   tenant: { name: string };
-  grants: Array<{ capabilityCode: string }>;
+  displayRole?: string | null;
+  grants: Array<{ capabilityCode: string; sourceProfileCode?: string | null }>;
 };
 
 /**
@@ -27,25 +29,29 @@ type MembershipRow = {
  * union the granted capabilities.
  */
 function dedupeMembershipsByTenant(memberships: MembershipRow[]) {
-  const byTenant = new Map<
-    string,
-    { id: string; tenant_id: string; tenant_name: string; capabilities: Set<string> }
-  >();
+  const byTenant = new Map<string, { id: string; tenant_name: string; rows: MembershipRow[] }>();
   for (const m of memberships) {
-    const entry = byTenant.get(m.tenantId) ?? {
-      id: m.id,
-      tenant_id: m.tenantId,
-      tenant_name: m.tenant.name,
-      capabilities: new Set<string>(),
-    };
-    for (const g of m.grants) entry.capabilities.add(g.capabilityCode);
+    const entry = byTenant.get(m.tenantId) ?? { id: m.id, tenant_name: m.tenant.name, rows: [] };
+    entry.rows.push(m);
     byTenant.set(m.tenantId, entry);
   }
-  return [...byTenant.values()].map((e) => ({
+  // Mirror the capabilities guard: owner/admin memberships expand to the
+  // current owner profile, so the nav never hides a surface the API would
+  // allow (or shows one it would 403) because the stored grant snapshot
+  // predates a capability such as analytics.read.
+  return [...byTenant.entries()].map(([tenantId, e]) => ({
     id: e.id,
-    tenant_id: e.tenant_id,
+    tenant_id: tenantId,
     tenant_name: e.tenant_name,
-    capabilities: [...e.capabilities],
+    capabilities: resolveEffectiveCapabilities(
+      e.rows.map((m) => ({
+        displayRole: m.displayRole ?? null,
+        grants: m.grants.map((g) => ({
+          capabilityCode: g.capabilityCode,
+          sourceProfileCode: g.sourceProfileCode ?? null,
+        })),
+      })),
+    ),
   }));
 }
 

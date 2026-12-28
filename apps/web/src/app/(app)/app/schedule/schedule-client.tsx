@@ -62,6 +62,8 @@ import { NetworkIcon } from '../../../../components/content/network-icon';
 import { PublishTargetsPanel } from '../../../../components/content/publish-targets-panel';
 import { todayKey, wallTimeToIso } from '../../../../lib/calendar-today';
 import { brandScheduleTimezone } from '../../../../lib/brand-schedule-timezone';
+import { getPreferences } from '../../../../lib/account-api';
+import { getWorkspaceSettings } from '../../../../lib/workspace-extras-api';
 import { useActiveBrandId } from '../../../../lib/active-brand';
 import { contentToScheduleRow, type ScheduleRowExtras } from '../../../../lib/schedule-production';
 import { buildPublishStatusView, formatScheduleWhen } from '../../../../lib/publish-status';
@@ -145,11 +147,19 @@ export default function SchedulePage() {
   const [unavailable, setUnavailable] = useState(false);
   const [socialPages, setSocialPages] = useState<SocialPageRow[]>([]);
   const [bestSlots, setBestSlots] = useState<OptimalSlot[]>([]);
+  // User then workspace timezone, used when the selected brand has none.
+  const [fallbackTz, setFallbackTz] = useState<Array<string | null>>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      const timezoneSettings = Promise.allSettled([getPreferences(), getWorkspaceSettings()]);
       const workspace = await loadScheduleWorkspace();
+      const [userPrefs, workspaceSettings] = await timezoneSettings;
+      setFallbackTz([
+        userPrefs.status === 'fulfilled' ? userPrefs.value.timezone : null,
+        workspaceSettings.status === 'fulfilled' ? workspaceSettings.value.timezone : null,
+      ]);
       setPolicy(workspace.policy);
       setBrands(workspace.brands.map((b) => ({ id: b.id, timezone: b.timezone })));
       setCampaigns(workspace.campaigns as DemoGraph['campaigns']);
@@ -323,14 +333,11 @@ export default function SchedulePage() {
     };
   }, [activeBrandId]);
 
+  // Page clock: selected brand → user/workspace setting → fallback. Not an
+  // arbitrary first brand, and not the selected post's timezone.
   const scheduleTz = useMemo(
-    () =>
-      brandScheduleTimezone(
-        activeBrandId ?? selected?.brandId ?? brands[0]?.id,
-        brands,
-        selected?.timezone,
-      ),
-    [activeBrandId, brands, selected?.brandId, selected?.timezone],
+    () => brandScheduleTimezone(activeBrandId ?? selected?.brandId, brands, null, fallbackTz),
+    [activeBrandId, brands, selected?.brandId, fallbackTz],
   );
   const days = useMemo(() => weekDays(anchor, scheduleTz), [anchor, scheduleTz]);
   const datedRows = useMemo(() => filtered.filter((row) => Boolean(row.plannedAt)), [filtered]);
@@ -1532,7 +1539,7 @@ export default function SchedulePage() {
                                 {step.done ? '✓' : step.current ? '●' : '○'}{' '}
                                 {t(`demo.schedule.timeline.${step.key}`)}
                                 {step.at
-                                  ? ` · ${formatScheduleWhen(step.at, selected.timezone, locale)}`
+                                  ? ` · ${formatScheduleWhen(step.at, selected.timezone || scheduleTz, locale)}`
                                   : ''}
                                 {step.detail && step.key !== 'published' ? (
                                   <span className="oma-muted" style={{ whiteSpace: 'pre-line' }}>

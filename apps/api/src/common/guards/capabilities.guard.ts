@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, Optional } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Inject, Injectable, Optional } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import {
   capabilitiesForBrandRole,
@@ -33,7 +33,11 @@ const membershipGrantsCache =
 
 @Injectable()
 export class CapabilitiesGuard implements CanActivate {
-  constructor(@Optional() private readonly reflector?: Reflector) {}
+  // Explicit token: type-only injection silently yields undefined when the
+  // runtime does not emit decorator metadata (tsx/esbuild), which made
+  // @RequireCapabilities-only routes fall through to the route table and
+  // 403 by default — even for the workspace owner.
+  constructor(@Optional() @Inject(Reflector) private readonly reflector?: Reflector) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<Request>();

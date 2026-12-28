@@ -5,6 +5,8 @@ import {
   createWebsiteConnector,
   isRequiredForApproval,
   isScanCancelledError,
+  monotonicProgressPercent,
+  mergeFailedPageSamples,
   SCAN_CANCELLED_MESSAGE,
   type WebsiteConnectorPort,
 } from '@oma/domain';
@@ -191,6 +193,12 @@ export function startIngestionProcessor(
           await markScanCancelled(prisma, scan.id, jobRun.id);
           return { ok: true, cancelled: true };
         }
+        // Watchdog may have finalized this scan PARTIAL/FAILED at the hard
+        // deadline while this job was hung/queued. A waking job must never
+        // overwrite that terminal state (previously it marked CANCELLED).
+        if (['SUCCEEDED', 'PARTIAL', 'FAILED'].includes(scan.status)) {
+          return { ok: true, skipped: true, status: scan.status };
+        }
 
         await prisma.jobRun.update({
           where: { id: jobRun.id },
@@ -209,6 +217,13 @@ export function startIngestionProcessor(
             connectorMode: scan.connectorMode || brandConnectorMode(),
           }))
         ) {
+          const current = await prisma.scanAttempt.findUnique({
+            where: { id: scan.id },
+            select: { status: true, cancelRequestedAt: true },
+          });
+          if (current && ['SUCCEEDED', 'PARTIAL', 'FAILED'].includes(current.status)) {
+            return { ok: true, skipped: true, status: current.status };
+          }
           await markScanCancelled(prisma, scan.id, jobRun.id);
           return { ok: true, cancelled: true };
         }
@@ -246,7 +261,16 @@ export function startIngestionProcessor(
 
         let lastProgressWrite = 0;
         let lastProgressPercent = -1;
-        const liveCoverage: Record<string, unknown> = {};
+        const liveCoverage: Record<string, unknown> = (() => {
+          try {
+            return scan.coverageJson
+              ? (JSON.parse(scan.coverageJson) as Record<string, unknown>)
+              : {};
+          } catch {
+            return {};
+          }
+        })();
+        let highestProgressPercent = scan.progressPercent ?? 0;
         let cancelLatch = false;
         let lastAbortProbe = 0;
         const shouldAbort = async () => {
@@ -281,7 +305,36 @@ export function startIngestionProcessor(
           frontierRemaining?: number;
           urlsDiscovered?: number;
           coveragePercent?: number;
+          stages?: unknown;
+          failedPageSamples?: Array<{ url: string; reason: string }>;
+          productsDiscovered?: number;
+          plannedTotal?: number;
+          hardDeadlineMs?: number;
         }) => {
+          // Monotonic percent + merged coverage: a progress patch must
+          // never regress the bar or wipe failed_pages/stages (live defects).
+          patch = {
+            ...patch,
+            progressPercent: monotonicProgressPercent(
+              highestProgressPercent,
+              patch.progressPercent,
+            ),
+          };
+          highestProgressPercent = patch.progressPercent;
+          if (patch.stages !== undefined) liveCoverage.scan_stages = patch.stages;
+          if (patch.failedPageSamples !== undefined) {
+            liveCoverage.failed_pages = mergeFailedPageSamples(
+              liveCoverage.failed_pages as Array<{ url: string; reason: string }> | undefined,
+              patch.failedPageSamples,
+            );
+          }
+          if (patch.productsDiscovered !== undefined) {
+            liveCoverage.products_discovered = patch.productsDiscovered;
+          }
+          if (patch.plannedTotal !== undefined) liveCoverage.planned_total = patch.plannedTotal;
+          if (patch.hardDeadlineMs !== undefined) {
+            liveCoverage.hard_deadline_ms = patch.hardDeadlineMs;
+          }
           const now = Date.now();
           const statusChange = patch.status !== undefined;
           const bigJump = patch.progressPercent - lastProgressPercent >= 1;
@@ -340,9 +393,34 @@ export function startIngestionProcessor(
             config: data.config,
             onProgress: reportScanProgress,
             shouldAbort,
+            scanStartedAtMs: (scan.startedAt ?? new Date()).getTime(),
+            onFastStageComplete: async () => {
+              // Preliminary profile from the fast stage: brand profile must
+              // not wait for the deep crawl. Final pass refreshes this draft.
+              const obsCount = await prisma.extractedObservation.count({
+                where: { scanAttemptId: scan.id },
+              });
+              if (obsCount === 0) return;
+              await createProfileDraftFromScan({
+                tenantId: scan.tenantId,
+                brandId: scan.brandId,
+                scanAttemptId: scan.id,
+                aiAvailability: brandAiAvailabilityAfterScanComplete(),
+                coverageSnapshot: { ...liveCoverage, preliminary: true },
+              }).catch((err: unknown) =>
+                log.warn({ err: String(err), scanId: scan.id }, 'preliminary profile draft failed'),
+              );
+            },
           });
         } catch (err) {
           if (isScanCancelledError(err)) {
+            const current = await prisma.scanAttempt.findUnique({
+              where: { id: scan.id },
+              select: { status: true },
+            });
+            if (current && ['SUCCEEDED', 'PARTIAL', 'FAILED'].includes(current.status)) {
+              return { ok: true, skipped: true, status: current.status };
+            }
             await markScanCancelled(prisma, scan.id, jobRun.id);
             return { ok: true, cancelled: true };
           }
@@ -475,6 +553,11 @@ export function startIngestionProcessor(
             ]),
           ),
           scanner_intelligence: counts.scannerIntelligence ?? null,
+          scan_stages: counts.stages ?? liveCoverage.scan_stages ?? null,
+          stage_plan: counts.stagePlan ?? null,
+          planned_total: counts.stagePlan?.planned_total ?? liveCoverage.planned_total ?? null,
+          hard_deadline_ms:
+            counts.stagePlan?.hard_deadline_ms ?? liveCoverage.hard_deadline_ms ?? null,
           ai_availability: brandAiAvailabilityAfterScanComplete(),
         };
 
@@ -517,6 +600,13 @@ export function startIngestionProcessor(
             finishedAt: new Date(),
           }))
         ) {
+          const current = await prisma.scanAttempt.findUnique({
+            where: { id: scan.id },
+            select: { status: true },
+          });
+          if (current && ['SUCCEEDED', 'PARTIAL', 'FAILED'].includes(current.status)) {
+            return { ok: true, skipped: true, status: current.status };
+          }
           await markScanCancelled(prisma, scan.id, jobRun.id);
           return { ok: true, cancelled: true };
         }

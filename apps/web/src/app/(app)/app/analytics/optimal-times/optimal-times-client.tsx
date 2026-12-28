@@ -242,7 +242,9 @@ export default function OptimalTimesClient() {
         </div>
 
         {loading && !data ? <p className="oma-pa-muted">{t('analytics.loading')}</p> : null}
-        {error ? <ErrorState kind={error} onRetry={() => void load()} /> : null}
+        {error ? (
+          <ErrorState compact standalone={false} kind={error} onRetry={() => void load()} />
+        ) : null}
 
         {!loading && data && !hasAccounts ? (
           <p className="oma-ot-banner" data-testid="optimal-times-empty">

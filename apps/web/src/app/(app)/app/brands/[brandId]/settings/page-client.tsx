@@ -26,6 +26,7 @@ import { invalidateApiCache } from '../../../../../../lib/api';
 import { announceBrandLogo } from '../../../../../../lib/active-brand';
 import { useT } from '../../../../../../lib/use-locale';
 import { mediaApi } from '../../../../../../lib/workdrive-api';
+import { FALLBACK_SCHEDULE_TZ } from '@oma/domain/browser';
 
 const TABS: BrandSettingsTab[] = ['general', 'members', 'accounts', 'approvals'];
 const CONNECT_RESULT = ['ok', 'cancelled', 'invalid', 'none', 'provider_error', 'error'];
@@ -200,7 +201,7 @@ export default function BrandSettingsPage() {
           name: brand.name,
           logo_url: brand.logo_url ?? null,
           logo_asset_id: brand.logo_asset_id ?? null,
-          timezone: brand.timezone ?? 'Asia/Dubai',
+          timezone: brand.timezone ?? FALLBACK_SCHEDULE_TZ,
           archived: brand.status === 'ARCHIVED',
         }}
         timezones={timezones}

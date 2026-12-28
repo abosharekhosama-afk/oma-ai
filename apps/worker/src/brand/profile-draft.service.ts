@@ -17,7 +17,15 @@ export async function createProfileDraftFromScan(input: {
     where: { tenantId: input.tenantId, scanAttemptId: input.scanAttemptId },
   });
 
-  const versionId = newId();
+  // Catalog-first creates a preliminary draft from the fast stage; the
+  // final pass refreshes that same NEEDS_REVIEW draft instead of stacking
+  // a second profile version for one scan. An approved draft is never touched.
+  const existing = await getPrisma().profileVersion.findFirst({
+    where: { tenantId: input.tenantId, brandId: input.brandId, scanAttemptId: input.scanAttemptId },
+    orderBy: { createdAt: 'desc' },
+  });
+  const reuse = existing && existing.status === 'NEEDS_REVIEW' ? existing : null;
+  const versionId = reuse?.id ?? newId();
   const catalogFromObs = (fieldKey: string) => {
     const obs = observations.find((o) => o.fieldKey === fieldKey && o.valueJson);
     if (!obs?.valueJson) return undefined;
@@ -49,40 +57,60 @@ export async function createProfileDraftFromScan(input: {
     evidence_refs: observations.map((o) => o.evidenceId).filter(Boolean),
   };
 
-  await getPrisma().profileVersion.create({
-    data: {
-      id: versionId,
-      tenantId: input.tenantId,
-      brandId: input.brandId,
-      scanAttemptId: input.scanAttemptId,
-      status: 'NEEDS_REVIEW',
-      aiAvailability: input.aiAvailability,
-      coverageSnapshotJson: JSON.stringify(input.coverageSnapshot),
-      sectionsJson: JSON.stringify(sections),
-    },
-  });
-
-  for (const obs of observations) {
-    const value = obs.valueJson ? JSON.parse(obs.valueJson) : null;
-    const insightId = newId();
-    await getPrisma().insightClaim.create({
+  if (reuse) {
+    await getPrisma().insightClaim.deleteMany({ where: { profileVersionId: versionId } });
+    await getPrisma().profileVersion.update({
+      where: { id: versionId },
       data: {
-        id: insightId,
-        tenantId: input.tenantId,
-        brandId: input.brandId,
-        profileVersionId: versionId,
-        fieldKey: obs.fieldKey,
-        infoState: obs.infoState,
-        reviewStatus: isRequiredForApproval(obs.fieldKey) ? 'PENDING' : 'PENDING',
-        textValue: typeof value === 'string' ? value : value ? JSON.stringify(value) : null,
-        valueJson: obs.valueJson,
-        evidenceId: obs.evidenceId,
-        discoveryTier: discoveryTierForField(obs.fieldKey) as never,
-        createdBy: 'SYSTEM',
+        aiAvailability: input.aiAvailability,
+        coverageSnapshotJson: JSON.stringify(input.coverageSnapshot),
+        sectionsJson: JSON.stringify(sections),
       },
     });
-    await getPrisma().extractedObservation.update({
-      where: { id: obs.id },
+  } else {
+    await getPrisma().profileVersion.create({
+      data: {
+        id: versionId,
+        tenantId: input.tenantId,
+        brandId: input.brandId,
+        scanAttemptId: input.scanAttemptId,
+        status: 'NEEDS_REVIEW',
+        aiAvailability: input.aiAvailability,
+        coverageSnapshotJson: JSON.stringify(input.coverageSnapshot),
+        sectionsJson: JSON.stringify(sections),
+      },
+    });
+  }
+
+  if (observations.length > 0) {
+    await getPrisma().insightClaim.createMany({
+      data: observations.map(
+        (obs: {
+          fieldKey: string;
+          infoState: never;
+          valueJson: string | null;
+          evidenceId: string | null;
+        }) => {
+          const value = obs.valueJson ? JSON.parse(obs.valueJson) : null;
+          return {
+            id: newId(),
+            tenantId: input.tenantId,
+            brandId: input.brandId,
+            profileVersionId: versionId,
+            fieldKey: obs.fieldKey,
+            infoState: obs.infoState,
+            reviewStatus: 'PENDING' as const,
+            textValue: typeof value === 'string' ? value : value ? JSON.stringify(value) : null,
+            valueJson: obs.valueJson,
+            evidenceId: obs.evidenceId,
+            discoveryTier: discoveryTierForField(obs.fieldKey) as never,
+            createdBy: 'SYSTEM' as const,
+          };
+        },
+      ),
+    });
+    await getPrisma().extractedObservation.updateMany({
+      where: { tenantId: input.tenantId, scanAttemptId: input.scanAttemptId },
       data: { profileVersionId: versionId },
     });
   }

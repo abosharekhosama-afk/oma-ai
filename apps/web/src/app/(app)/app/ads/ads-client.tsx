@@ -21,6 +21,7 @@ import {
   type AdsListResponse,
 } from '../../../../lib/ads-api';
 import { listScopedBrands, type ApiBrandListItem } from '../../../../lib/campaign-api';
+import { getActiveBrandId, useReloadOnBrandChange } from '../../../../lib/active-brand';
 import { useLocale, useT } from '../../../../lib/use-locale';
 import { EmptyState, ErrorState } from '../../../../components/ui/empty-state';
 import { PageSkeleton } from '../../../../components/ui/page-skeleton';
@@ -50,7 +51,14 @@ export default function AdsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
-  const [brandId, setBrandId] = useState('');
+  // URL brand scope (?brand_id= / ?brand=) applies from the first render so
+  // scoped suggestions never flash other brands; the stored active-brand
+  // scope is applied on mount below (localStorage is client-only).
+  const [brandId, setBrandId] = useState(() => {
+    const fromUrl = searchParams.get('brand_id') ?? searchParams.get('brand');
+    return fromUrl && fromUrl !== 'all' ? fromUrl : '';
+  });
+  const [brandScopeReady, setBrandScopeReady] = useState(false);
   const [status, setStatus] = useState('');
   const [platform, setPlatform] = useState('');
   const [origin, setOrigin] = useState<AdsOrigin | ''>('');
@@ -141,6 +149,23 @@ export default function AdsPage() {
       .then(setBrands)
       .catch(() => setBrands([]));
   }, []);
+
+  // Brand scope: when the page is opened under an active-brand scope (or a
+  // ?brand_id= link) the brand filter starts on that brand, so campaigns and
+  // AI promotion suggestions are restricted to it instead of silently
+  // showing every brand while the brand list is scoped. With no scope the
+  // filter stays '' (all brands); picking "all brands" afterwards is an
+  // explicit choice that stands until the scope changes.
+  useEffect(() => {
+    const scoped = prefill.brandId ?? getActiveBrandId();
+    if (scoped) setBrandId(scoped);
+    setBrandScopeReady(true);
+    // Mount only: later scope changes arrive via useReloadOnBrandChange.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useReloadOnBrandChange(() => {
+    setBrandId(getActiveBrandId() ?? '');
+  });
 
   function handleChanged(next: AdsCampaign) {
     setData((prev) => {
@@ -277,7 +302,7 @@ export default function AdsPage() {
         onSynced={() => void load()}
       />
 
-      {showAdsAi ? (
+      {showAdsAi && brandScopeReady ? (
         <AdsAiSection
           brandId={brandId}
           brands={brands}

@@ -1,11 +1,18 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import arMessages from '../../packages/i18n/messages/ar.json';
+import enMessages from '../../packages/i18n/messages/en.json';
 import {
+  ADS_AI_REASON_CODES,
+  aiReasonLabel,
   canUseAdsAi,
   normalizeAiCampaignAnalysis,
   normalizeAiInsights,
   normalizeAiSuggestion,
   normalizeAiVariants,
   normalizeAiWarning,
+  scopeAiRowsToBrand,
 } from '../../apps/web/src/lib/ads-ai-api';
 
 describe('ads AI normalisation (defensive contract)', () => {
@@ -205,5 +212,99 @@ describe('ads AI normalisation (defensive contract)', () => {
     expect(canUseAdsAi(['tenant.manage'])).toBe(true);
     expect(canUseAdsAi(['content.create'])).toBe(false);
     expect(canUseAdsAi([])).toBe(false);
+  });
+});
+
+describe('ads AI suggestion reasons + brand scope (live defect 2026-12-23)', () => {
+  it('renders message_ar/message_en instead of the raw reason code', () => {
+    const raw = {
+      id: 's-ar',
+      brand_id: 'b-test',
+      reasons: [
+        {
+          code: 'no_organic_metrics_yet',
+          params: {},
+          message_en: 'Approved content with no organic metrics yet.',
+          message_ar: 'محتوى معتمد بلا مقاييس عضوية بعد.',
+        },
+      ],
+    };
+    expect(normalizeAiSuggestion(raw, 'ar').reasons[0].text).toBe(
+      'محتوى معتمد بلا مقاييس عضوية بعد.',
+    );
+    expect(normalizeAiSuggestion(raw, 'en').reasons[0].text).toBe(
+      'Approved content with no organic metrics yet.',
+    );
+  });
+
+  it('translates code-only and legacy bare-code reasons, never showing raw codes', () => {
+    const suggestion = normalizeAiSuggestion(
+      {
+        id: 's-legacy',
+        brand_id: 'b-test',
+        reasons: [
+          { code: 'no_organic_metrics_yet', params: {} },
+          'low_organic_signal',
+          'high_organic_signal',
+          { code: 'some_future_code', params: {} },
+        ],
+      },
+      'ar',
+    );
+    const texts = suggestion.reasons.map((r) => r.text);
+    expect(texts).toEqual([
+      (arMessages as Record<string, string>)['ads.ai.reason.no_organic_metrics_yet'],
+      (arMessages as Record<string, string>)['ads.ai.reason.low_organic_signal'],
+      (arMessages as Record<string, string>)['ads.ai.reason.high_organic_signal'],
+      (arMessages as Record<string, string>)['ads.ai.reason.unknown'],
+    ]);
+    for (const text of texts) expect(text).not.toMatch(/^[a-z]+(_[a-z]+)+$/);
+  });
+
+  it('covers every intelligence.ts message code with ar/en i18n parity', () => {
+    const source = readFileSync(
+      resolve(__dirname, '../../packages/domain/src/ads/intelligence.ts'),
+      'utf8',
+    );
+    const emitted = [...source.matchAll(/msg\(\s*\n?\s*'([a-z_]+)'/g)].map((m) => m[1]);
+    expect(emitted.length).toBeGreaterThan(20);
+    for (const code of emitted) {
+      expect(ADS_AI_REASON_CODES, code).toContain(code);
+    }
+    // Anomaly codes also surface as anomaly_<code> warning codes.
+    for (const code of [
+      'early_budget_exhaustion',
+      'spend_spike',
+      'cpc_doubling',
+      'ctr_drop',
+      'zero_delivery_day',
+    ]) {
+      expect(ADS_AI_REASON_CODES, `anomaly_${code}`).toContain(`anomaly_${code}`);
+    }
+    const ar = arMessages as Record<string, string>;
+    const en = enMessages as Record<string, string>;
+    for (const code of [...ADS_AI_REASON_CODES, 'unknown']) {
+      const key = `ads.ai.reason.${code}`;
+      expect(ar[key], key).toBeTruthy();
+      expect(en[key], key).toBeTruthy();
+      expect(ar[key]).not.toBe(en[key]);
+      expect(aiReasonLabel(code === 'unknown' ? null : code, 'ar')).toBe(
+        code === 'unknown' ? null : ar[key],
+      );
+      expect(aiReasonLabel(code === 'unknown' ? null : code, 'en')).toBe(
+        code === 'unknown' ? null : en[key],
+      );
+    }
+  });
+
+  it('brand scope drops other-brand rows; no selection keeps all brands', () => {
+    const rows = [
+      { id: 's1', brandId: 'b-test' },
+      { id: 's2', brandId: 'b-darna' },
+      { id: 's3', brandId: 'b-lina' },
+      { id: 's4', brandId: null },
+    ];
+    expect(scopeAiRowsToBrand(rows, 'b-test').map((r) => r.id)).toEqual(['s1']);
+    expect(scopeAiRowsToBrand(rows, undefined)).toEqual(rows);
   });
 });

@@ -1,4 +1,4 @@
-import { FALLBACK_SCHEDULE_TZ, validateMediaForNetwork } from '@oma/domain/browser';
+import { isValidIanaTimezone, validateMediaForNetwork } from '@oma/domain/browser';
 import { resolveContentWorkflow, type ApprovalPolicy } from '@oma/demo';
 import type { ContentRow } from './demo/stage3-campaigns';
 import type { ScheduleRow } from './demo/stage6-schedule';
@@ -45,10 +45,14 @@ export function contentToScheduleRow(
   else if (workflow.scheduleBlocked) state = 'BLOCKED';
   else if (workflow.approvalState === 'APPROVED') state = 'READY';
 
-  const tz =
-    (publishing.timezone && publishing.timezone.trim()) ||
-    (opts?.timezone && opts.timezone.trim()) ||
-    FALLBACK_SCHEDULE_TZ;
+  // No invented timezone: a post without one stays '' so the schedule page
+  // clock (selected brand → user/workspace setting) applies instead of a
+  // hard-coded default masquerading as the post's timezone.
+  const tz = isValidIanaTimezone(publishing.timezone)
+    ? publishing.timezone.trim()
+    : isValidIanaTimezone(opts?.timezone)
+      ? opts.timezone.trim()
+      : '';
 
   const preview =
     (item as { previewAsset?: string }).previewAsset ??

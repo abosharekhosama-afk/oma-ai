@@ -83,6 +83,7 @@ body:has(.oma-status-page) .oma-mobile-nav-toggle {
   pointer-events: none !important;
 }
 .oma-error-state {
+  position: relative;
   max-width: 440px;
   margin: var(--space-10) auto;
   padding: 28px 24px;
@@ -99,6 +100,25 @@ body:has(.oma-status-page) .oma-mobile-nav-toggle {
   margin: var(--space-4) 0;
   max-width: none;
   padding: var(--space-4);
+}
+.oma-error-state__close {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--oma-muted);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.oma-error-state__close:hover {
+  background: var(--oma-surface-slate);
+  color: var(--oma-ink);
 }
 .oma-error-state__code {
   margin: 0;

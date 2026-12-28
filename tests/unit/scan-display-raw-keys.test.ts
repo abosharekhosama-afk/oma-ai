@@ -72,11 +72,11 @@ describe('scan display raw-key guard', () => {
     expect(coverage).not.toContain("join(', ')");
     expect(coverage).not.toContain("|| '—'");
     // Engine/mode/decisions/errors go through translated code labels.
-    expect(coverage).toContain("codeLabel(t, 'brand.coverage.engine'");
+    expect(coverage).toMatch(/codeLabel\(\s*t,\s*'brand\.coverage\.engine'/);
     expect(coverage).toMatch(/codeLabel\(\s*t,\s*'brand\.coverage\.renderMode'/);
-    expect(coverage).toContain("codeLabel(t, 'brand.coverage.renderDecision'");
-    expect(coverage).toContain("codeLabel(t, 'brand.coverage.renderError'");
-    expect(coverage).toContain("codeLabel(t, 'brand.coverage.strategy'");
+    expect(coverage).toMatch(/codeLabel\(\s*t,\s*'brand.coverage.renderDecision'/);
+    expect(coverage).toMatch(/codeLabel\(\s*t,\s*'brand.coverage.renderError'/);
+    expect(coverage).toMatch(/codeLabel\(\s*t,\s*'brand.coverage.strategy'/);
     // Clean-text pages from older scans still name the strategy + confidence.
     expect(coverage).toContain('counts.CLEAN_TEXT');
     expect(coverage).toContain('STRATEGY_CONFIDENCE');

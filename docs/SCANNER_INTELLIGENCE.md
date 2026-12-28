@@ -91,3 +91,46 @@ worker; the worker logs provider/availability/missing config names at startup
 so API/worker env drift is visible. A provider failure never fails the scan:
 the rule-extracted profile stays available and the UI shows a translated
 message, never a raw error code.
+
+## Catalog-first rebuild (2026-12-23 live stall)
+
+Why v2 still stalled live (Allbirds frozen 372 pages/19% for 21+ minutes,
+2h24m total, four resumes, no auto-finalize): resume/requeue refreshed
+`progressUpdatedAt`, which is the stall heartbeat, so the watchdog kept
+seeing a fresh scan; the deterministic generation job could already exist
+while both worker slots were held by hung active jobs; each run re-granted
+itself a full duration deadline from resume time; progress divided by a
+growing discovered count (86% → 5%); progress patches overwrote coverage
+JSON, wiping `failed_pages`; and catalog/profile persistence waited for the
+whole crawl to finish.
+
+The rebuild separates two stages with a hard terminal guarantee:
+
+- **Stage A — catalog first (minutes):** home evidence + forced polite
+  same-origin public catalog probe (Shopify `/products.json`, WooCommerce
+  Store API, platform markers) before sitemap inventory, then priority
+  product/service/menu/about/contact pages. Products persist incrementally
+  (media deferred) and a preliminary profile draft is created from the fast
+  stage; the final pass refreshes that same draft.
+- **Stage B — deep crawl (background):** remaining frontier under
+  `BRAND_SCAN_DEEP_MAX_PAGES` (default 2000) and a hard wall-clock deadline
+  anchored at the scan's original `startedAt`
+  (`BRAND_SCAN_FAST_STAGE_SECONDS` default 240,
+  `BRAND_SCAN_MAP_STAGE_SECONDS` default 90,
+  `BRAND_SCAN_FAST_MAX_PAGES` default 150; total duration still bounded by
+  the existing duration clamp). Progress uses a denominator frozen after
+  inventory and is monotonic in the processor; failed-page samples merge
+  across patches.
+- **Watchdog:** past the hard deadline, or after
+  `BRAND_SCAN_MAX_RECOVERY_ATTEMPTS` (default 3) stale-heartbeat recoveries,
+  the scan is finalized `PARTIAL` (or `FAILED` when nothing landed) with
+  `SCAN_HARD_DEADLINE`/`SCAN_STALLED`, progress 100, stage snapshot in
+  coverage, and whatever products/profile already published kept usable.
+  This runs in the worker recovery tick and in the API resume path, so it
+  holds even when the worker is dead or the job still reports active.
+  Resume/requeue never refreshes the heartbeat.
+
+Stage state (`catalog`/`products`/`profile`/`deep`) rides in coverage JSON
+as `scan_stages` and renders localized in the coverage disclosure. No
+migration. Robots behaviour follows the existing scanner configuration;
+the ignore-robots default remains an owner decision, unchanged here.

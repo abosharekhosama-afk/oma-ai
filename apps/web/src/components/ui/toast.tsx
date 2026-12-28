@@ -2,6 +2,7 @@
 
 import { useOmaFeedback } from '@oma/ui/controls';
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { toastDedupeKey } from '../../lib/toast-dedupe';
 
 type ToastTone = 'default' | 'success' | 'danger';
 
@@ -17,7 +18,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (message: string, tone: ToastTone = 'default') => {
       notification.open({
+        // Same key replaces the visible toast: identical errors from
+        // several failing calls must not stack copies to close one by one.
+        key: toastDedupeKey(message, tone),
         title: message,
+        closable: true,
         type: tone === 'danger' ? 'error' : tone === 'success' ? 'success' : 'info',
       });
     },

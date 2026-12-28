@@ -142,7 +142,12 @@ export function HookPerformanceSection({ brandId }: { brandId: string | null }) 
           {t('analytics.performance.pickBrand')}
         </p>
       ) : error ? (
-        <ErrorState kind={error} onRetry={() => setReload((n) => n + 1)} />
+        <ErrorState
+          compact
+          standalone={false}
+          kind={error}
+          onRetry={() => setReload((n) => n + 1)}
+        />
       ) : !data && loading ? (
         <div className="oma-perf__skeleton" aria-busy="true" role="status">
           <span className="oma-sr-only">{t('analytics.performance.loading')}</span>

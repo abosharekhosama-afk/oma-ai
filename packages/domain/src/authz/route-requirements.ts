@@ -28,6 +28,16 @@ export const ROUTE_REQUIREMENTS: Record<string, string[]> = {
   'PATCH /api/v1/analytics/competitors/:id': ['content.update'],
   'DELETE /api/v1/analytics/competitors/:id': ['content.update'],
   'POST /api/v1/analytics/competitors/sync': ['content.update'],
+  // Brand analytics sections on the analytics page (BrandPerformanceController)
+  // and the A/B tests list beside them (AbTestController). These were
+  // decorator-only, so the guard denied them by default — stacked 403
+  // overlays for the workspace owner (live QA 2026-12-23).
+  'GET /api/v1/brands/:brandId/analytics/performance': ['analytics.read'],
+  'GET /api/v1/brands/:brandId/analytics/hooks': ['analytics.read'],
+  'GET /api/v1/brands/:brandId/analytics/evidence-pack': ['analytics.read'],
+  'GET /api/v1/brands/:brandId/ab-tests': ['content.read'],
+  'GET /api/v1/content/:contentId/ab-test': ['content.read'],
+  'POST /api/v1/content/:contentId/ab-test': ['content.create'],
   'PATCH /api/v1/workspace/settings': ['tenant.manage'],
   'PATCH /api/v1/workspace/holiday-calendars': ['content.update'],
   'GET /api/v1/workspace/storage': ['tenant.manage'],
