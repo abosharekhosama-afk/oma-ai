@@ -87,7 +87,9 @@ export async function createProfileDraftFromScan(input: {
       data: observations.map(
         (obs: {
           fieldKey: string;
-          infoState: never;
+          // BrandInfoState from the Prisma schema; never `never`, which
+          // rejects the generated client type on Render.
+          infoState: 'OBSERVED' | 'AI_INFERRED' | 'USER_CONFIRMED' | 'USER_CORRECTED' | 'STALE';
           valueJson: string | null;
           evidenceId: string | null;
         }) => {
