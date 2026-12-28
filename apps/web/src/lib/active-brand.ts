@@ -119,6 +119,7 @@ const BRAND_SCOPED_PREFIXES = [
   '/app/reviews',
   '/app/schedule',
   '/app/analytics',
+  '/app/ads',
 ];
 
 export function isBrandScopedPath(pathname: string): boolean {

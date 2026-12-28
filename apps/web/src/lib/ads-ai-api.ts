@@ -11,6 +11,7 @@
  * No auto-spend: this client only reads, dismisses/snoozes/acknowledges, and
  * applies a recommended action when the caller explicitly confirms it.
  */
+import { resolveLocale, t as translate } from '@oma/i18n';
 import { api } from './api';
 import type { AdsObjective, AdsPlatform } from './ads-api';
 
@@ -340,20 +341,118 @@ function metricsOf(value: unknown, locale: AiLocale): AiKeyValue[] {
   });
 }
 
+/**
+ * Every AdsAiMessage code the domain engine can emit
+ * (packages/domain/src/ads/intelligence.ts: promote reasons, campaign
+ * warning signals, anomalies as `anomaly_<code>`, listening alerts), plus
+ * legacy stored codes (`low_organic_signal` / `high_organic_signal`) from
+ * suggestion rows written before the current reason set. Each code has an
+ * `ads.ai.reason.<code>` label in both locales; a raw code must never reach
+ * the UI (stored rows may carry only `{ code, params }`, no message text).
+ */
+export const ADS_AI_REASON_CODES = [
+  // Promote-suggestion reasons (scorePromoteCandidate).
+  'strong_organic_engagement',
+  'solid_organic_engagement',
+  'no_organic_metrics_yet',
+  'recent_content',
+  'brand_fit_keywords',
+  'has_creative',
+  'listening_trend_overlap',
+  'already_promoted_before',
+  // Legacy stored suggestion reasons.
+  'low_organic_signal',
+  'high_organic_signal',
+  // Campaign warning signals + warning codes (evaluateCampaignWarnings).
+  'underperformance',
+  'no_delivery',
+  'low_ctr',
+  'high_cpc',
+  'high_cpm',
+  'low_conversion_rate',
+  'low_roas',
+  'spend_pace_fast',
+  'spend_pace_slow',
+  // Anomalies (detectAdAnomalies), bare and as warning codes.
+  'early_budget_exhaustion',
+  'spend_spike',
+  'cpc_doubling',
+  'ctr_drop',
+  'zero_delivery_day',
+  'anomaly_early_budget_exhaustion',
+  'anomaly_spend_spike',
+  'anomaly_cpc_doubling',
+  'anomaly_ctr_drop',
+  'anomaly_zero_delivery_day',
+  // Listening alerts (buildListeningAlerts).
+  'trend_rising',
+  'topic_momentum',
+  'complaint_wave',
+  'negative_wave',
+  'positive_sentiment_moment',
+  'competitor_negative_sentiment',
+] as const;
+
+const ADS_AI_REASON_CODE_SET: ReadonlySet<string> = new Set(ADS_AI_REASON_CODES);
+
+/** Localised label for a known reason/signal code, or null when unknown. */
+export function aiReasonLabel(code: string | null | undefined, locale: AiLocale): string | null {
+  if (!code || !ADS_AI_REASON_CODE_SET.has(code)) return null;
+  const key = `ads.ai.reason.${code}`;
+  const label = translate(resolveLocale(locale), key);
+  return label === key ? null : label;
+}
+
+/**
+ * Defence in depth for brand-scoped views: when a brand filter/scope is
+ * selected, drop any row the API returned for another brand (or with no
+ * brand) instead of rendering it under the selected brand. With no brand
+ * selected every row passes (all-brands view).
+ */
+export function scopeAiRowsToBrand<T extends { brandId: string | null }>(
+  rows: T[],
+  brandId: string | undefined,
+): T[] {
+  if (!brandId) return rows;
+  return rows.filter((row) => row.brandId === brandId);
+}
+
 function reasonsOf(value: unknown, locale: AiLocale): AiReason[] {
   if (!Array.isArray(value)) {
     const single = aiText(value, locale);
-    return single ? [{ code: null, text: single }] : [];
+    if (!single) return [];
+    // A bare stored code string is translated, never shown raw.
+    const label = aiReasonLabel(single, locale);
+    return [{ code: label ? single : null, text: label ?? single }];
   }
   return value.flatMap((item) => {
-    if (typeof item === 'string') return item.trim() ? [{ code: null, text: item.trim() }] : [];
+    if (typeof item === 'string') {
+      const raw = item.trim();
+      const label = aiReasonLabel(raw, locale);
+      return raw ? [{ code: label ? raw : null, text: label ?? raw }] : [];
+    }
     const obj = rec(item);
     const code = aiText(pick(obj, ['code', 'key', 'type']), locale);
+    // AdsAiMessage rows carry message_en/message_ar; aiText(obj) reads that
+    // pair in the active locale. Rows stored with only { code, params }
+    // fall back to the localised code label — never the raw code.
     const text =
       aiText(
-        pick(obj, ['label', 'title', 'text', 'reason', 'description', 'detail', 'message']),
+        pick(obj, [
+          'label',
+          'title',
+          'text',
+          'reason',
+          'description',
+          'detail',
+          'message',
+          ...(locale === 'ar' ? ['message_ar', 'message_en'] : ['message_en', 'message_ar']),
+        ]),
         locale,
-      ) ?? code;
+      ) ??
+      aiText(obj, locale) ??
+      aiReasonLabel(code, locale) ??
+      (code ? translate(resolveLocale(locale), 'ads.ai.reason.unknown') : null);
     if (!text) return [];
     const detail = aiText(pick(obj, ['detail', 'description']), locale);
     return [{ code, text: detail && detail !== text ? `${text} — ${detail}` : text }];
@@ -527,6 +626,7 @@ export function normalizeAiWarning(raw: unknown, locale: AiLocale, index = 0): A
     severity: severityOf(pick(obj, ['severity', 'level', 'priority'])),
     title:
       aiText(pick(obj, ['title', 'headline', 'name']), locale) ??
+      aiReasonLabel(aiText(pick(obj, ['code', 'type']), locale), locale) ??
       aiText(pick(obj, ['code', 'type']), locale)?.replace(/[_-]+/g, ' ') ??
       null,
     analysis:
@@ -616,14 +716,23 @@ function insightItemsOf(value: unknown, locale: AiLocale): AiInsightItem[] {
   }
   return value.flatMap((item, index) => {
     if (typeof item === 'string') {
-      return item.trim()
-        ? [{ key: `item-${index}`, title: item.trim(), description: null, value: null }]
+      const raw = item.trim();
+      return raw
+        ? [
+            {
+              key: `item-${index}`,
+              title: aiReasonLabel(raw, locale) ?? raw,
+              description: null,
+              value: null,
+            },
+          ]
         : [];
     }
     const obj = rec(item);
     const title =
       aiText(pick(obj, ['title', 'label', 'name', 'pattern', 'headline']), locale) ??
-      aiText(obj, locale);
+      aiText(obj, locale) ??
+      aiReasonLabel(aiText(pick(obj, ['code', 'key', 'type']), locale), locale);
     const description = aiText(
       pick(obj, ['description', 'detail', 'summary', 'explanation', 'rationale', 'body']),
       locale,
@@ -775,6 +884,7 @@ export function normalizeAiListeningAlert(
         locale,
       ) ??
       aiText(obj, locale) ??
+      aiReasonLabel(aiText(pick(obj, ['code', 'key', 'type']), locale), locale) ??
       '',
     description:
       aiText(pick(obj, ['description', 'detail', 'summary', 'body', 'message']), locale) ??
@@ -1021,9 +1131,12 @@ export async function listAiSuggestions(
   const res = await api<unknown>(`/api/v1/ads/ai/suggestions${brandQuery(brandId)}`, {
     cache: 'no-store',
   });
-  return listOf(res, ['suggestions', 'items', 'results'])
-    .map((item, i) => normalizeAiSuggestion(item, locale, i))
-    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  return scopeAiRowsToBrand(
+    listOf(res, ['suggestions', 'items', 'results']).map((item, i) =>
+      normalizeAiSuggestion(item, locale, i),
+    ),
+    brandId,
+  ).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
 }
 
 export async function dismissAiSuggestion(id: string): Promise<void> {
@@ -1050,9 +1163,12 @@ export async function listAiWarnings(
     low: 5,
     info: 6,
   };
-  return listOf(res, ['warnings', 'items', 'results'])
-    .map((item, i) => normalizeAiWarning(item, locale, i))
-    .sort((a, b) => order[a.severity] - order[b.severity]);
+  return scopeAiRowsToBrand(
+    listOf(res, ['warnings', 'items', 'results']).map((item, i) =>
+      normalizeAiWarning(item, locale, i),
+    ),
+    brandId,
+  ).sort((a, b) => order[a.severity] - order[b.severity]);
 }
 
 export async function acknowledgeAiWarning(id: string): Promise<void> {
@@ -1089,8 +1205,11 @@ export async function listAiListeningAlerts(
   const res = await api<unknown>(`/api/v1/ads/ai/listening-alerts${brandQuery(brandId)}`, {
     cache: 'no-store',
   });
-  return listOf(res, ['alerts', 'listeningAlerts', 'listening_alerts', 'items', 'results']).map(
-    (item, i) => normalizeAiListeningAlert(item, locale, i),
+  return scopeAiRowsToBrand(
+    listOf(res, ['alerts', 'listeningAlerts', 'listening_alerts', 'items', 'results']).map(
+      (item, i) => normalizeAiListeningAlert(item, locale, i),
+    ),
+    brandId,
   );
 }
 

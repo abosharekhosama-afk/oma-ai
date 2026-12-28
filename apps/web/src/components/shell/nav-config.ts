@@ -78,6 +78,9 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
         href: '/app/analytics',
         labelKey: 'nav.analytics',
         icon: 'analytics',
+        // Same capability the analytics endpoints require; members without
+        // it (client/guest/billing) must not be led into a 403 page.
+        requiresCapability: 'analytics.read',
         children: [
           { href: '/app/analytics', labelKey: 'analytics.nav.overview' },
           { href: '/app/analytics/competitors', labelKey: 'analytics.nav.competitors' },

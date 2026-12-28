@@ -1,5 +1,10 @@
-/** Used only when a brand has no valid IANA timezone configured. */
-export const FALLBACK_SCHEDULE_TZ = 'Asia/Dubai';
+/**
+ * Used only when neither the brand nor the user/workspace setting has a
+ * valid IANA timezone. Matches the workspace-setting and user-preference
+ * defaults (Asia/Jerusalem); the previous Asia/Dubai value leaked into
+ * schedule surfaces as if it were the brand's timezone.
+ */
+export const FALLBACK_SCHEDULE_TZ = 'Asia/Jerusalem';
 
 function tzOffsetMs(at: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {

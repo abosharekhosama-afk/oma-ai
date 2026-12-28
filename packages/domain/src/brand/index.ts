@@ -46,3 +46,4 @@ export * from './remote-product-media';
 export * from './smart-scan';
 export * from './scanner-intelligence';
 export * from './scan-architecture';
+export * from './scan-catalog-first';

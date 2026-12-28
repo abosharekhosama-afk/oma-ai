@@ -52,6 +52,9 @@ export async function fetchPlatformCatalog(input: {
   mediaCap: number;
   /** Sitemap/frontier already contains /products/<slug> detail URLs. */
   productUrlEvidence?: boolean;
+  /** Catalog-first stage: probe public catalog endpoints even before sitemap evidence. */
+  forceProbe?: boolean;
+  requestTimeoutMs?: number;
 }): Promise<PlatformCatalogResult> {
   if (
     process.env.BRAND_PLATFORM_ADAPTERS === '0' ||
@@ -80,6 +83,7 @@ export async function fetchPlatformCatalog(input: {
         const res = await input.connector.fetchPublic({
           url: scriptUrl,
           accept: 'script',
+          timeoutMs: input.requestTimeoutMs,
           maxBytes: envNumber('BRAND_PLATFORM_SCRIPT_MAX_BYTES', 6_000_000),
         });
         if (res.status >= 400) continue;
@@ -98,7 +102,7 @@ export async function fetchPlatformCatalog(input: {
     }
   }
 
-  if (!detection && input.productUrlEvidence) {
+  if (!detection && (input.productUrlEvidence || input.forceProbe)) {
     // Headless Shopify/Woo storefronts may carry no platform markers in the
     // first fetched page (Allbirds live defect: /products/<slug> sitemap,
     // zero products). One polite same-origin read-only probe of the public
@@ -129,7 +133,12 @@ export async function fetchPlatformCatalog(input: {
         )
           continue;
         requests += 1;
-        const res = await input.connector.fetchPublic({ url: probe.url, accept: 'json', maxBytes });
+        const res = await input.connector.fetchPublic({
+          url: probe.url,
+          accept: 'json',
+          maxBytes,
+          timeoutMs: input.requestTimeoutMs,
+        });
         if (res.status >= 400) continue;
         const batch = probe.parse(JSON.parse(res.body));
         if (batch.length > 0) {
@@ -155,7 +164,12 @@ export async function fetchPlatformCatalog(input: {
         if ((await input.connector.evaluateRobots(new URL(url).host, pathOf(url))) === 'DISALLOW')
           break;
         requests += 1;
-        const res = await input.connector.fetchPublic({ url, accept: 'json', maxBytes });
+        const res = await input.connector.fetchPublic({
+          url,
+          accept: 'json',
+          maxBytes,
+          timeoutMs: input.requestTimeoutMs,
+        });
         if (res.status >= 400) {
           if (page === 1 && products.length === 0) {
             return { detection, products, requests, error: `HTTP_${res.status}` };
@@ -176,7 +190,12 @@ export async function fetchPlatformCatalog(input: {
         if ((await input.connector.evaluateRobots(new URL(url).host, pathOf(url))) === 'DISALLOW')
           break;
         requests += 1;
-        const res = await input.connector.fetchPublic({ url, accept: 'json', maxBytes });
+        const res = await input.connector.fetchPublic({
+          url,
+          accept: 'json',
+          maxBytes,
+          timeoutMs: input.requestTimeoutMs,
+        });
         if (res.status >= 400) {
           if (page === 1 && products.length === 0) {
             return { detection, products, requests, error: `HTTP_${res.status}` };
@@ -201,6 +220,7 @@ export async function fetchPlatformCatalog(input: {
           url,
           accept: 'json',
           maxBytes,
+          timeoutMs: input.requestTimeoutMs,
           headers: igroupHeaders(detection.igroup),
         });
         if (res.status >= 400) continue;

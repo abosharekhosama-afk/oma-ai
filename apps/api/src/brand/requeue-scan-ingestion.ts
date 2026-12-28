@@ -62,19 +62,24 @@ export async function requeueScanIngestionJob(
         if (!removed) jobId = stallGenerationJobId(baseJobId, Date.now(), stallSeconds);
       }
       if (state === 'waiting' || state === 'delayed' || state === 'prioritized') {
-        await getPrisma().scanAttempt.updateMany({
-          where: {
-            id: input.scanAttemptId,
-            status: { notIn: ['SUCCEEDED', 'PARTIAL', 'FAILED', 'CANCELLED'] },
-            cancelRequestedAt: null,
-          },
-          data: { progressUpdatedAt: new Date(), finishedAt: null },
-        });
+        // Never refresh progressUpdatedAt here: it is the stall heartbeat.
+        // v2 refreshed it on every resume click, so the watchdog kept
+        // seeing a "fresh" scan and the promised auto-finalize never fired.
         return { requeued: false, reason: 'job_already_waiting' };
       }
       await existing.remove().catch(() => undefined);
     }
 
+    if (jobId !== baseJobId) {
+      const generation = await queue.getJob(jobId);
+      if (generation) {
+        const generationState = await generation.getState();
+        if (['waiting', 'delayed', 'prioritized', 'active'].includes(generationState)) {
+          return { requeued: false, reason: 'job_already_waiting' };
+        }
+        await generation.remove().catch(() => undefined);
+      }
+    }
     await queue.add(
       'ingestion.scan.started',
       {
@@ -114,7 +119,7 @@ export async function requeueScanIngestionJob(
           cancelRequestedAt: null,
         },
         data: {
-          progressUpdatedAt: new Date(),
+          // Heartbeat stays at last real progress; watchdog decides from it.
           errorCode: null,
           errorDetail: null,
           finishedAt: null,

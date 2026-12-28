@@ -123,6 +123,10 @@ export type ScanDetail = {
     inventory_urls?: number;
     pages_unchanged?: number;
     frontier_remaining?: number;
+    scan_stages?: Record<string, { state: string; detail?: string; count?: number }> | null;
+    planned_total?: number;
+    hard_deadline_ms?: number;
+    watchdog?: { reason: string; finalized_at: string } | null;
   } | null;
   job_run_id: string;
   error_code: string | null;

@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useT } from '../../lib/use-locale';
+import { errorOverlayRegistry } from './error-overlay-registry';
 import { StatusPage } from './status-page';
 
 export type ErrorKind =
@@ -64,6 +65,7 @@ export function ErrorState({
   body,
   action,
   testId,
+  onClose,
 }: {
   kind?: ErrorKind;
   onRetry?: () => void;
@@ -77,6 +79,8 @@ export function ErrorState({
   body?: string;
   action?: ReactNode;
   testId?: string;
+  /** Called when the user closes the card with its ✕ button. */
+  onClose?: () => void;
 }) {
   const t = useT();
   const heading = title || t(`errors.page.${kind}.title`);
@@ -85,6 +89,42 @@ export function ErrorState({
   const isUnauth = kind === 'unauthorized';
   const isPlan = kind === 'plan';
   const isStandalone = standalone ?? !compact;
+
+  // Standalone overlays dedupe by error signature: identical copies from
+  // several failing sections must not stack, and closing the visible one
+  // closes them all (see error-overlay-registry).
+  const overlayId = useId();
+  const signature = [kind, shownCode ?? '', heading, description, detail ?? ''].join('|');
+  // Start visible (SSR/first paint unchanged); the effect below claims the
+  // signature and hides duplicate copies right after mount.
+  const [overlayVisible, setOverlayVisible] = useState(true);
+  const [closed, setClosed] = useState(false);
+  useEffect(() => {
+    setClosed(false);
+    if (!isStandalone) {
+      setOverlayVisible(true);
+      return;
+    }
+    const sync = () => setOverlayVisible(errorOverlayRegistry.claim(signature, overlayId));
+    sync();
+    const unsubscribe = errorOverlayRegistry.subscribe(sync);
+    return () => {
+      unsubscribe();
+      errorOverlayRegistry.release(signature, overlayId);
+    };
+  }, [isStandalone, signature, overlayId]);
+
+  if (closed || (isStandalone && !overlayVisible)) return null;
+
+  const close = () => {
+    if (isStandalone) {
+      errorOverlayRegistry.dismiss(signature, overlayId);
+      setOverlayVisible(false);
+    } else {
+      setClosed(true);
+    }
+    onClose?.();
+  };
 
   const card = (
     <section
@@ -96,6 +136,17 @@ export function ErrorState({
       <span className="oma-plx-error__icon" data-kind={kind} aria-hidden>
         {KIND_ICON[kind]}
       </span>
+      {isStandalone || onClose ? (
+        <button
+          type="button"
+          className="oma-error-state__close"
+          aria-label={t('common.close')}
+          data-testid="error-state-close"
+          onClick={close}
+        >
+          ×
+        </button>
+      ) : null}
       {shownCode ? <p className="oma-error-state__code">{shownCode}</p> : null}
       <h2 className="oma-error-state__title">{heading}</h2>
       <p className="oma-error-state__body">{description}</p>

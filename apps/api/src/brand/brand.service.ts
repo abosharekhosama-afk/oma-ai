@@ -81,7 +81,7 @@ export class BrandService {
     const brandIds = data.map((b) => b.id);
     // Perf: one parallel round; latest-per-brand via distinct+select instead
     // of loading every scan/profile row (incl. coverage/sections JSON).
-    const [sources, prefs, latestScans, latestProfiles] = await Promise.all([
+    const [sources, prefs, latestScans, latestProfiles, workspaceSetting] = await Promise.all([
       getPrisma().websiteSource.findMany({
         where: { brandId: { in: brandIds }, replacedAt: null },
         select: { brandId: true, normalizedUrl: true },
@@ -108,11 +108,18 @@ export class BrandService {
             select: { id: true, brandId: true, status: true },
           })
         : Promise.resolve([]),
+      getPrisma().workspaceSetting.findUnique({
+        where: { tenantId },
+        select: { timezone: true },
+      }),
     ]);
+    const workspaceTimezone = isValidTimezone(workspaceSetting?.timezone)
+      ? workspaceSetting.timezone
+      : DEFAULT_SCHEDULE_TZ;
     const sourceByBrand = new Map<string, { brandId: string; normalizedUrl: string }>(
       sources.map((s: { brandId: string; normalizedUrl: string }) => [s.brandId, s]),
     );
-    const tzByBrand = new Map(
+    const tzByBrand = new Map<string, string | null>(
       prefs.map((p: { brandId: string; defaultTimezone: string | null }) => [
         p.brandId,
         p.defaultTimezone,
@@ -139,7 +146,9 @@ export class BrandService {
           name: b.name,
           status: b.status,
           logo_url: b.logoUrl,
-          timezone: tzByBrand.get(b.id) ?? DEFAULT_SCHEDULE_TZ,
+          // Brand timezone, then the workspace setting — never a hard-coded
+          // default presented as the brand's own timezone.
+          timezone: isValidTimezone(tzByBrand.get(b.id)) ? tzByBrand.get(b.id)! : workspaceTimezone,
           archived_at: b.archivedAt?.toISOString() ?? null,
           primary_website_url: sourceByBrand.get(b.id)?.normalizedUrl ?? null,
           current_approved_profile_version_id: b.currentApprovedProfileVersionId,

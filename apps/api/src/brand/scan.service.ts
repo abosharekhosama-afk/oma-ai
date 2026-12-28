@@ -12,6 +12,7 @@ import {
   clampScanMaxPages,
   clampScanMaxDurationSeconds,
   isScanProgressStalled,
+  resolveScanStagePlan,
   newId,
 } from '@oma/domain';
 import { billingService } from '../billing/billing.service';
@@ -41,7 +42,10 @@ export class ScanService {
   }
 
   private clampConfig(config?: ScanConfig) {
-    const maxPages = clampScanMaxPages(config?.max_pages, process.env);
+    // Deep-stage smart cap: catalog-first means no scan needs a 10k-page
+    // crawl to be useful; BRAND_SCAN_DEEP_MAX_PAGES raises it deliberately.
+    const deepCap = Number(process.env.BRAND_SCAN_DEEP_MAX_PAGES ?? 2000) || 2000;
+    const maxPages = Math.min(clampScanMaxPages(config?.max_pages, process.env), deepCap);
     const maxDepth = Math.min(config?.max_depth ?? Number(process.env.BRAND_MAX_DEPTH ?? 10), 20);
     const maxDuration = clampScanMaxDurationSeconds(config?.max_duration_seconds, process.env);
     return { max_pages: maxPages, max_depth: maxDepth, max_duration_seconds: maxDuration };
@@ -381,6 +385,83 @@ export class ScanService {
       ? await getPrisma().jobRun.findFirst({ where: { id: scan.jobRunId, tenantId } })
       : null;
     const stallSeconds = Number(process.env.BRAND_SCAN_PROGRESS_STALE_SECONDS ?? 90);
+    // Hard deadline anchored at original start: past it, resume finalizes
+    // the scan PARTIAL/FAILED instead of granting another run. This path
+    // lives in the API so it works even when the worker is dead (live:
+    // 2h24m frozen, four resumes, promised auto-finalize never happened).
+    if (scan.startedAt && !isTerminalScanStatus(scan.status as never) && !scan.cancelRequestedAt) {
+      let cfg: ScanConfig | undefined;
+      try {
+        cfg = (JSON.parse(jobRun?.payloadJson ?? '{}') as { config?: ScanConfig }).config;
+      } catch {
+        cfg = undefined;
+      }
+      const plan = resolveScanStagePlan({
+        startedAtMs: scan.startedAt.getTime(),
+        config: cfg,
+        env: process.env,
+      });
+      if (Date.now() >= plan.hardDeadlineMs) {
+        const products = await getPrisma().discoveredProductService.count({
+          where: { scanAttemptId: scan.id },
+        });
+        const usable = scan.pagesFetched > 0 || products > 0;
+        let coverage: Record<string, unknown> = {};
+        try {
+          coverage = scan.coverageJson ? JSON.parse(scan.coverageJson) : {};
+        } catch {
+          coverage = {};
+        }
+        const stages = (coverage.scan_stages as Record<string, unknown> | undefined) ?? {};
+        await getPrisma().scanAttempt.updateMany({
+          where: {
+            id: scan.id,
+            status: { notIn: ['SUCCEEDED', 'PARTIAL', 'FAILED', 'CANCELLED'] },
+          },
+          data: {
+            status: usable ? 'PARTIAL' : 'FAILED',
+            progressPercent: 100,
+            finishedAt: new Date(),
+            errorCode: 'SCAN_HARD_DEADLINE',
+            coverageJson: JSON.stringify({
+              ...coverage,
+              products_discovered: products,
+              watchdog: {
+                reason: 'hard_deadline_exceeded',
+                finalized_at: new Date().toISOString(),
+              },
+              scan_stages: {
+                catalog: stages.catalog ?? { state: products > 0 ? 'done' : 'partial' },
+                products: stages.products ?? {
+                  state: products > 0 ? 'done' : 'partial',
+                  count: products,
+                },
+                profile: stages.profile ?? { state: 'partial' },
+                deep: { state: 'partial', detail: 'hard_deadline_exceeded' },
+              },
+            }),
+          },
+        });
+        if (jobRun) {
+          await getPrisma()
+            .jobRun.updateMany({
+              where: { id: jobRun.id, status: { notIn: ['SUCCEEDED', 'CANCELLED'] } },
+              data: { status: usable ? 'SUCCEEDED' : 'FAILED', finishedAt: new Date() },
+            })
+            .catch(() => undefined);
+          const { cancelScanQueueJobs } = await import('./cancel-scan-jobs');
+          await cancelScanQueueJobs({
+            tenantId,
+            scanAttemptId: scanId,
+            ingestionJobRunId: jobRun.id,
+          }).catch(() => undefined);
+        }
+        const after = await getPrisma().scanAttempt.findFirst({
+          where: tenantWhere(tenantId, { id: scanId, brandId }),
+        });
+        return { data: this.serializeScan(after ?? scan) };
+      }
+    }
     if (
       !canResumeScan({
         status: scan.status,

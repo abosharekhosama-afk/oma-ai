@@ -362,6 +362,41 @@ describe('ads ai recompute', () => {
     });
   });
 
+  it('suggestions are restricted to the selected brand; no brand = all brands', async () => {
+    const { prisma, tables } = seedWorld();
+    tables.brandWorkspace.push({
+      id: 'b3',
+      tenantId: 't1',
+      name: 'Darna',
+      deletedAt: null,
+      currentApprovedProfileVersionId: null,
+    });
+    // Fresh insight so suggestions() does not trigger a recompute.
+    tables.adAiInsight.push({ id: 'ins-b1', tenantId: 't1', brandId: 'b1', computedAt: NOW });
+    const suggestionRow = (id: string, brandId: string, score: number) => ({
+      id,
+      tenantId: 't1',
+      brandId,
+      contentItemId: `post-${id}`,
+      score,
+      status: 'active',
+      dataSource: 'organic',
+      signalsJson: '{}',
+      reasonsJson: JSON.stringify([{ code: 'no_organic_metrics_yet', params: {} }]),
+      suggestedJson: '{}',
+      computedAt: NOW,
+      snoozedUntil: null,
+      dismissedAt: null,
+    });
+    tables.adAiSuggestion.push(suggestionRow('s-b1', 'b1', 60), suggestionRow('s-b3', 'b3', 90));
+    const service = makeService(prisma);
+    const scoped = await service.suggestions('t1', { brandId: 'b1' });
+    expect(scoped.data.map((row: Row) => row.id)).toEqual(['s-b1']);
+    expect(scoped.data.every((row: Row) => row.brand_id === 'b1')).toBe(true);
+    const all = await service.suggestions('t1', {});
+    expect(all.data.map((row: Row) => row.id).sort()).toEqual(['s-b1', 's-b3']);
+  });
+
   it('dismiss and snooze state survives recompute', async () => {
     const { prisma, tables } = seedWorld();
     const service = makeService(prisma);

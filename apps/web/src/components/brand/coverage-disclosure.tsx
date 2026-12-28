@@ -161,6 +161,8 @@ type CoverageSnapshot = {
       after?: string | null;
     }>;
   } | null;
+  scan_stages?: Record<string, { state: string; detail?: string; count?: number }> | null;
+  watchdog?: { reason: string; finalized_at: string } | null;
   differential?: {
     added: number;
     changed: number;
@@ -196,6 +198,36 @@ export function CoverageDisclosure({
       <h3 id="coverage-disclosure-title">{t('brand.coverage.title')}</h3>
       <p className="oma-muted">{t('brand.coverage.subsetBody')}</p>
       <dl className="oma-detail-dl">
+        {coverage?.scan_stages ? (
+          <div>
+            <dt>{t('brand.coverage.stages')}</dt>
+            <dd data-testid="coverage-scan-stages">
+              <ul className="oma-coverage-stats">
+                {(['catalog', 'products', 'profile', 'deep'] as const).map((stage) => {
+                  const row = coverage.scan_stages?.[stage];
+                  if (!row) return null;
+                  const detailKey = row.detail ? `brand.coverage.stageDetail.${row.detail}` : null;
+                  const detailText = detailKey ? t(detailKey) : '';
+                  return (
+                    <li key={stage}>
+                      <span>{t(`brand.coverage.stage.${stage}`)}</span>
+                      <strong>{t(`brand.coverage.stageState.${row.state}`)}</strong>
+                      {typeof row.count === 'number' ? (
+                        <span>
+                          {t('brand.coverage.stageCount').replace('{count}', String(row.count))}
+                        </span>
+                      ) : null}
+                      {detailText && detailText !== detailKey ? <span>{detailText}</span> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+              {coverage.watchdog ? (
+                <p className="oma-muted">{t('brand.coverage.watchdogFinalized')}</p>
+              ) : null}
+            </dd>
+          </div>
+        ) : null}
         {coverage?.coverage_report ? (
           <div>
             <dt>{t('brand.coverage.siteCoverage')}</dt>
