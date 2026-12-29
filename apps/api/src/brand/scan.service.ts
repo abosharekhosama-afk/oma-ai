@@ -18,6 +18,7 @@ import {
 import { billingService } from '../billing/billing.service';
 import { AuditService } from '../audit/audit.service';
 import { BrandService } from './brand.service';
+import { wakeWorkerService } from './worker-wake';
 
 type ScanConfig = {
   max_pages?: number;
@@ -100,6 +101,127 @@ export class ScanService {
       progress_updated_at:
         scan.progressUpdatedAt?.toISOString() ?? scan.startedAt?.toISOString() ?? null,
     };
+  }
+
+  /**
+   * API-side watchdog: finalize a scan whose worker died (Render web
+   * spin-down/restart) so it ends PARTIAL/FAILED on its own instead of
+   * "crawling" forever. The worker tick cannot do this when the worker
+   * itself is the thing that died; the scan-detail poll can. A heartbeat
+   * older than stallSeconds * (maxRecoveryAttempts + 1) with no progress
+   * is dead, not slow: every fetch attempt, catalog persist batch and
+   * media batch refreshes the heartbeat while the worker lives.
+   */
+  private async maybeFinalizeStalledScan(
+    tenantId: string,
+    scan: {
+      id: string;
+      status: string;
+      startedAt: Date | null;
+      progressUpdatedAt?: Date | null;
+      cancelRequestedAt?: Date | null;
+      jobRunId: string;
+      pagesFetched: number;
+      coverageJson: string | null;
+    },
+  ): Promise<boolean> {
+    if (isTerminalScanStatus(scan.status as never) || scan.cancelRequestedAt || !scan.startedAt) {
+      return false;
+    }
+    const stallSeconds = Number(process.env.BRAND_SCAN_PROGRESS_STALE_SECONDS ?? 90) || 90;
+    const maxAttempts = Number(process.env.BRAND_SCAN_MAX_RECOVERY_ATTEMPTS ?? 3) || 3;
+    const heartbeatMs = (scan.progressUpdatedAt ?? scan.startedAt).getTime();
+    const heartbeatAgeMs = Date.now() - heartbeatMs;
+    const jobRun = await getPrisma().jobRun.findFirst({
+      where: { id: scan.jobRunId },
+      select: { id: true, payloadJson: true },
+    });
+    let cfg: ScanConfig | undefined;
+    try {
+      cfg = (JSON.parse(jobRun?.payloadJson ?? '{}') as { config?: ScanConfig }).config;
+    } catch {
+      cfg = undefined;
+    }
+    const plan = resolveScanStagePlan({
+      startedAtMs: scan.startedAt.getTime(),
+      config: cfg,
+      env: process.env,
+    });
+    const pastDeadline = Date.now() >= plan.hardDeadlineMs;
+    // A resume click gets one stall window to wake the worker and move
+    // the crawl before the watchdog finalizes underneath it.
+    let lastResumeMs = 0;
+    try {
+      const cov = scan.coverageJson ? JSON.parse(scan.coverageJson) : {};
+      lastResumeMs = Date.parse(String(cov.last_resume_at ?? '')) || 0;
+    } catch {
+      lastResumeMs = 0;
+    }
+    const resumeGrace = lastResumeMs > 0 && Date.now() - lastResumeMs < stallSeconds * 1000;
+    const heartbeatDead = !resumeGrace && heartbeatAgeMs > stallSeconds * (maxAttempts + 1) * 1000;
+    if (!pastDeadline && !heartbeatDead) return false;
+    await this.finalizeWatchdogScan(
+      tenantId,
+      scan,
+      pastDeadline ? 'hard_deadline_exceeded' : 'stall_recovery_exhausted',
+    );
+    return true;
+  }
+
+  private async finalizeWatchdogScan(
+    tenantId: string,
+    scan: { id: string; jobRunId: string; pagesFetched: number; coverageJson: string | null },
+    reason: 'hard_deadline_exceeded' | 'stall_recovery_exhausted',
+  ): Promise<void> {
+    const products = await getPrisma().discoveredProductService.count({
+      where: { scanAttemptId: scan.id },
+    });
+    const usable = scan.pagesFetched > 0 || products > 0;
+    let coverage: Record<string, unknown> = {};
+    try {
+      coverage = scan.coverageJson ? JSON.parse(scan.coverageJson) : {};
+    } catch {
+      coverage = {};
+    }
+    const stages = (coverage.scan_stages as Record<string, unknown> | undefined) ?? {};
+    await getPrisma().scanAttempt.updateMany({
+      where: {
+        id: scan.id,
+        status: { notIn: ['SUCCEEDED', 'PARTIAL', 'FAILED', 'CANCELLED'] },
+      },
+      data: {
+        status: usable ? 'PARTIAL' : 'FAILED',
+        progressPercent: 100,
+        finishedAt: new Date(),
+        errorCode: reason === 'hard_deadline_exceeded' ? 'SCAN_HARD_DEADLINE' : 'SCAN_STALLED',
+        coverageJson: JSON.stringify({
+          ...coverage,
+          products_discovered: products,
+          watchdog: { reason, finalized_at: new Date().toISOString() },
+          scan_stages: {
+            catalog: stages.catalog ?? { state: products > 0 ? 'done' : 'partial' },
+            products: stages.products ?? {
+              state: products > 0 ? 'done' : 'partial',
+              count: products,
+            },
+            profile: stages.profile ?? { state: 'partial' },
+            deep: { state: 'partial', detail: reason },
+          },
+        }),
+      },
+    });
+    await getPrisma()
+      .jobRun.updateMany({
+        where: { id: scan.jobRunId, status: { notIn: ['SUCCEEDED', 'CANCELLED'] } },
+        data: { status: usable ? 'SUCCEEDED' : 'FAILED', finishedAt: new Date() },
+      })
+      .catch(() => undefined);
+    const { cancelScanQueueJobs } = await import('./cancel-scan-jobs');
+    await cancelScanQueueJobs({
+      tenantId,
+      scanAttemptId: scan.id,
+      ingestionJobRunId: scan.jobRunId,
+    }).catch(() => undefined);
   }
 
   async start(
@@ -193,6 +315,9 @@ export class ScanService {
       return scan;
     });
 
+    // Worker-as-web-service: an asleep instance never consumes the queue
+    // until an inbound request wakes it (see worker-wake.ts).
+    wakeWorkerService();
     await this.audit.write({
       actorUserId,
       tenantId,
@@ -218,6 +343,14 @@ export class ScanService {
       where: tenantWhere(tenantId, { id: scanId, brandId }),
     });
     if (!scan) throw new DomainError('NOT_FOUND', 'Not found', 404, 'errors.not_found');
+    // Dead-worker watchdog on the poll path: a scan whose heartbeat died
+    // (Render spin-down) finalizes PARTIAL here instead of crawling forever.
+    if (await this.maybeFinalizeStalledScan(tenantId, scan).catch(() => false)) {
+      const after = await getPrisma().scanAttempt.findFirst({
+        where: tenantWhere(tenantId, { id: scanId, brandId }),
+      });
+      if (after) Object.assign(scan, after);
+    }
     const profile = await getPrisma().profileVersion.findFirst({
       where: tenantWhere(tenantId, { scanAttemptId: scanId }),
       orderBy: { createdAt: 'desc' },
@@ -251,6 +384,14 @@ export class ScanService {
       ]);
     const catalogOfferings = catalogOfferingsFromDiscoveryRows(catalogRows);
     const serialized = this.serializeScan(scan);
+    // Counter reconciliation: coverage snapshot counters go stale while the
+    // crawl runs (live: discovery 39 vs 370 rows). DB counts are truth.
+    if (serialized.coverage && typeof serialized.coverage === 'object') {
+      const cov = serialized.coverage as Record<string, unknown>;
+      cov.products_discovered = productsDiscovered;
+      cov.services_discovered = servicesDiscovered;
+      cov.pages_discovered = pagesDiscovered;
+    }
     const coverageReport = (
       serialized.coverage as { coverage_report?: { total_accounted?: unknown } } | null
     )?.coverage_report;
@@ -386,9 +527,8 @@ export class ScanService {
       : null;
     const stallSeconds = Number(process.env.BRAND_SCAN_PROGRESS_STALE_SECONDS ?? 90);
     // Hard deadline anchored at original start: past it, resume finalizes
-    // the scan PARTIAL/FAILED instead of granting another run. This path
-    // lives in the API so it works even when the worker is dead (live:
-    // 2h24m frozen, four resumes, promised auto-finalize never happened).
+    // PARTIAL/FAILED instead of granting another run (API-side, works when
+    // the worker is dead). Before the deadline, resume wakes + requeues.
     if (scan.startedAt && !isTerminalScanStatus(scan.status as never) && !scan.cancelRequestedAt) {
       let cfg: ScanConfig | undefined;
       try {
@@ -402,60 +542,7 @@ export class ScanService {
         env: process.env,
       });
       if (Date.now() >= plan.hardDeadlineMs) {
-        const products = await getPrisma().discoveredProductService.count({
-          where: { scanAttemptId: scan.id },
-        });
-        const usable = scan.pagesFetched > 0 || products > 0;
-        let coverage: Record<string, unknown> = {};
-        try {
-          coverage = scan.coverageJson ? JSON.parse(scan.coverageJson) : {};
-        } catch {
-          coverage = {};
-        }
-        const stages = (coverage.scan_stages as Record<string, unknown> | undefined) ?? {};
-        await getPrisma().scanAttempt.updateMany({
-          where: {
-            id: scan.id,
-            status: { notIn: ['SUCCEEDED', 'PARTIAL', 'FAILED', 'CANCELLED'] },
-          },
-          data: {
-            status: usable ? 'PARTIAL' : 'FAILED',
-            progressPercent: 100,
-            finishedAt: new Date(),
-            errorCode: 'SCAN_HARD_DEADLINE',
-            coverageJson: JSON.stringify({
-              ...coverage,
-              products_discovered: products,
-              watchdog: {
-                reason: 'hard_deadline_exceeded',
-                finalized_at: new Date().toISOString(),
-              },
-              scan_stages: {
-                catalog: stages.catalog ?? { state: products > 0 ? 'done' : 'partial' },
-                products: stages.products ?? {
-                  state: products > 0 ? 'done' : 'partial',
-                  count: products,
-                },
-                profile: stages.profile ?? { state: 'partial' },
-                deep: { state: 'partial', detail: 'hard_deadline_exceeded' },
-              },
-            }),
-          },
-        });
-        if (jobRun) {
-          await getPrisma()
-            .jobRun.updateMany({
-              where: { id: jobRun.id, status: { notIn: ['SUCCEEDED', 'CANCELLED'] } },
-              data: { status: usable ? 'SUCCEEDED' : 'FAILED', finishedAt: new Date() },
-            })
-            .catch(() => undefined);
-          const { cancelScanQueueJobs } = await import('./cancel-scan-jobs');
-          await cancelScanQueueJobs({
-            tenantId,
-            scanAttemptId: scanId,
-            ingestionJobRunId: jobRun.id,
-          }).catch(() => undefined);
-        }
+        await this.finalizeWatchdogScan(tenantId, scan, 'hard_deadline_exceeded');
         const after = await getPrisma().scanAttempt.findFirst({
           where: tenantWhere(tenantId, { id: scanId, brandId }),
         });
@@ -504,6 +591,63 @@ export class ScanService {
     });
     if (!result.requeued && result.reason === 'redis_unavailable') {
       throw new DomainError('CONFLICT_STATE', 'Queue unavailable', 503, 'errors.conflict_state');
+    }
+    // The missing half of resume on a web-service worker: wake the
+    // instance so it actually consumes the requeued job.
+    wakeWorkerService();
+    if (result.requeued) {
+      let coverage: Record<string, unknown> = {};
+      try {
+        coverage = scan.coverageJson ? JSON.parse(scan.coverageJson) : {};
+      } catch {
+        coverage = {};
+      }
+      await getPrisma()
+        .scanAttempt.updateMany({
+          where: {
+            id: scan.id,
+            status: { notIn: ['SUCCEEDED', 'PARTIAL', 'FAILED', 'CANCELLED'] },
+          },
+          data: {
+            coverageJson: JSON.stringify({
+              ...coverage,
+              last_resume_at: new Date().toISOString(),
+            }),
+          },
+        })
+        .catch(() => undefined);
+    }
+    if (!result.requeued) {
+      // Job already waiting/active but heartbeat dead: count the recovery
+      // attempt (previously only successful requeues counted, so a dead
+      // worker looped forever). Exhausted attempts finalize PARTIAL.
+      let coverage: Record<string, unknown> = {};
+      try {
+        coverage = scan.coverageJson ? JSON.parse(scan.coverageJson) : {};
+      } catch {
+        coverage = {};
+      }
+      const attempts = (Number(coverage.recovery_attempts ?? 0) || 0) + 1;
+      const maxAttempts = Number(process.env.BRAND_SCAN_MAX_RECOVERY_ATTEMPTS ?? 3) || 3;
+      await getPrisma()
+        .scanAttempt.updateMany({
+          where: {
+            id: scan.id,
+            status: { notIn: ['SUCCEEDED', 'PARTIAL', 'FAILED', 'CANCELLED'] },
+          },
+          data: {
+            coverageJson: JSON.stringify({
+              ...coverage,
+              recovery_attempts: attempts,
+              last_resume_at: new Date().toISOString(),
+            }),
+          },
+        })
+        .catch(() => undefined);
+      const heartbeatMs = (scan.progressUpdatedAt ?? scan.startedAt)?.getTime() ?? 0;
+      if (attempts >= maxAttempts && Date.now() - heartbeatMs > stallSeconds * 1000) {
+        await this.finalizeWatchdogScan(tenantId, scan, 'stall_recovery_exhausted');
+      }
     }
     await this.audit.write({
       actorUserId,

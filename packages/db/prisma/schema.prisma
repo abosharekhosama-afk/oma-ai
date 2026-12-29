@@ -1933,7 +1933,7 @@ model ContentItem {
   scheduleState          ContentScheduleState      @default(UNSCHEDULED)
   plannedAt              DateTime?
   scheduledAt            DateTime?
-  timezone               String                    @default("Asia/Dubai")
+  timezone               String                    @default("Asia/Jerusalem")
   approverRequired       Int                       @default(1)
   approverApproved       Int                       @default(0)
   previewAssetUrl        String?
@@ -2117,7 +2117,7 @@ model ContentPreferences {
   scheduleOnApproval       Boolean?
   lockAfterApproval        Boolean?
   reminderPendingApprovals Boolean?
-  defaultTimezone          String                 @default("Asia/Dubai")
+  defaultTimezone          String                 @default("Asia/Jerusalem")
   /// Universal page presentation: default | classic | modern | compact
   previewStyle             String                 @default("default")
   /// Optional #RRGGBB accent chosen when the page is created.

@@ -5513,5 +5513,9 @@
   "brand.coverage.stageDetail.frontier_remaining": "Some pages were not crawled",
   "brand.coverage.stageDetail.catalog_probe_failed": "Platform catalog probe failed",
   "brand.coverage.stageCount": "Count: {count}",
-  "brand.coverage.watchdogFinalized": "The system finalized this scan automatically at the hard deadline and kept what was collected."
+  "brand.coverage.watchdogFinalized": "The system finalized this scan automatically at the hard deadline and kept what was collected.",
+  "brand.ai.queuedTitle": "AI analysis is queued",
+  "brand.ai.queuedBody": "Analysis is in the queue and has not started yet; it will appear here when it begins.",
+  "status.enum.FETCH_TIMEOUT": "Page fetch timed out",
+  "status.enum.DNS_ERROR": "Site name could not be resolved"
 }

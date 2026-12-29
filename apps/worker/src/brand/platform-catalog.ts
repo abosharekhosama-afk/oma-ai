@@ -8,6 +8,7 @@ import {
   parseShopifyProducts,
   parseWooStoreProducts,
   sameOriginScriptUrls,
+  shopifyCurrencyHint,
   shopifyProductsUrl,
   wooStoreProductsUrl,
   looksLikeSpaShell,
@@ -116,7 +117,11 @@ export async function fetchPlatformCatalog(input: {
       {
         platform: 'shopify',
         url: shopifyProductsUrl(origin, 1),
-        parse: (json) => parseShopifyProducts(json, origin, { cap: input.mediaCap }),
+        parse: (json) =>
+          parseShopifyProducts(json, origin, {
+            cap: input.mediaCap,
+            currency: shopifyCurrencyHint(input.homeHtml),
+          }),
       },
       {
         platform: 'woocommerce',
@@ -142,7 +147,11 @@ export async function fetchPlatformCatalog(input: {
         if (res.status >= 400) continue;
         const batch = probe.parse(JSON.parse(res.body));
         if (batch.length > 0) {
-          detection = { platform: probe.platform, evidence: 'public catalog probe' };
+          detection = {
+            platform: probe.platform,
+            evidence: 'public catalog probe',
+            currencyHint: shopifyCurrencyHint(input.homeHtml),
+          };
           break;
         }
       } catch {

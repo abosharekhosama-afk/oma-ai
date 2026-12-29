@@ -113,7 +113,11 @@ export default function DiscoveryHubPage() {
       <div className="oma-discovery-hub">
         <DiscoveryTabs
           brandId={brandId}
-          counts={{ pages: summary?.pages ?? null, products: summary ? products.length : null }}
+          counts={{
+            pages: summary?.pages ?? null,
+            // Summary counts, never the preview page length (limit=100).
+            products: summary ? summary.products + summary.services : null,
+          }}
         />
         <BrandPlxPageHead
           title={t('brand.discovery.hubTitle')}
@@ -157,10 +161,12 @@ export default function DiscoveryHubPage() {
                 },
                 {
                   label: t('brand.catalog.statsWithMedia'),
-                  value: `${catalog.withMedia}/${catalog.total}`,
+                  value: coverage
+                    ? `${coverage.with_media}/${coverage.total}`
+                    : `${catalog.withMedia}/${catalog.total}`,
                   hint: t('brand.catalog.statsMediaTotal').replace(
                     '{count}',
-                    String(catalog.mediaTotal),
+                    String(coverage?.scan_media_total ?? catalog.mediaTotal),
                   ),
                 },
               ]}

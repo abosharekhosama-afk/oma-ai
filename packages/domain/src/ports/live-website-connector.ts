@@ -224,10 +224,21 @@ class HostLimiter {
    */
   async schedule<T>(host: string, extraDelayMs: number, fn: () => Promise<T>): Promise<T> {
     const limit = Math.max(1, this.concurrency);
+    // Bounded queue wait: a hung holder (dead worker generation, poison
+    // page) must not freeze every later fetch for this host forever.
+    const waitDeadline = Date.now() + 30_000;
     while ((this.inflight.get(host) ?? 0) >= limit) {
+      const remaining = waitDeadline - Date.now();
+      if (remaining <= 0) {
+        throw new LiveWebsiteFetchError('WEBSITE_TIMEOUT', 'host queue wait timed out');
+      }
       await new Promise<void>((resolve) => {
         const queue = this.waiters.get(host) ?? [];
-        queue.push(resolve);
+        const timer = setTimeout(resolve, remaining);
+        queue.push(() => {
+          clearTimeout(timer);
+          resolve();
+        });
         this.waiters.set(host, queue);
       });
     }
@@ -259,7 +270,15 @@ async function resolvePublicAddresses(
   }
   let records: Array<{ address: string; family: number }>;
   try {
-    records = await dns.lookup(hostname, { all: true, verbatim: true });
+    records = await Promise.race([
+      dns.lookup(hostname, { all: true, verbatim: true }),
+      new Promise<never>((_resolve, reject) =>
+        setTimeout(
+          () => reject(new LiveWebsiteFetchError('WEBSITE_TIMEOUT', 'dns lookup timed out')),
+          10_000,
+        ),
+      ),
+    ]);
   } catch (err) {
     throw classifyNetworkError(err);
   }
@@ -424,7 +443,11 @@ export function createLiveWebsiteConnector(
       throw classifyNetworkError(err);
     } finally {
       clearTimeout(timer);
-      await dispatcher.close();
+      // Bounded close: half-open sockets must not hold the crawl hostage.
+      await Promise.race([
+        dispatcher.close().catch(() => undefined),
+        sleep(2_000).then(() => dispatcher.destroy?.()),
+      ]).catch(() => undefined);
     }
   }
 

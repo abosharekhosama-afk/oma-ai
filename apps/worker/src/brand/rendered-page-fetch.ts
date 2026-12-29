@@ -6,6 +6,24 @@ import { RenderedPageFetchError } from './rendered-page-fetch.errors';
 export { RenderedPageFetchError } from './rendered-page-fetch.errors';
 
 let sharedBrowser: Browser | null = null;
+
+/** Every browser await is bounded: one poison page must not freeze the crawl. */
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(
+          () => reject(new RenderedPageFetchError('RENDER_TIMEOUT', `${label} timed out`)),
+          ms,
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 let browserPromise: Promise<Browser> | null = null;
 let browserInitError: string | null = null;
 
@@ -54,6 +72,7 @@ async function getBrowser(): Promise<Browser> {
       try {
         sharedBrowser = await chromium.launch({
           headless: true,
+          timeout: 30_000,
           executablePath,
           args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
         });
@@ -66,12 +85,17 @@ async function getBrowser(): Promise<Browser> {
       }
     })();
   }
+  // A failed launch must not poison every later render in this process.
+  browserPromise.catch(() => {
+    browserPromise = null;
+    sharedBrowser = null;
+  });
   return browserPromise;
 }
 
 export async function shutdownRenderedFetchBrowser(): Promise<void> {
   if (sharedBrowser) {
-    await sharedBrowser.close().catch(() => undefined);
+    await withTimeout(sharedBrowser.close(), 5_000, 'browser close').catch(() => undefined);
     sharedBrowser = null;
     browserPromise = null;
   }
@@ -89,14 +113,18 @@ export async function fetchRenderedPageHtml(url: string): Promise<string> {
 
   const browser = await getBrowser();
 
-  const context = await browser.newContext({
-    userAgent: process.env.BRAND_SCANNER_USER_AGENT,
-    locale: 'en-US',
-    extraHTTPHeaders: {
-      'Accept-Language': process.env.BRAND_SCANNER_ACCEPT_LANGUAGE ?? 'ar,en;q=0.8',
-    },
-  });
-  const page = await context.newPage();
+  const context = await withTimeout(
+    browser.newContext({
+      userAgent: process.env.BRAND_SCANNER_USER_AGENT,
+      locale: 'en-US',
+      extraHTTPHeaders: {
+        'Accept-Language': process.env.BRAND_SCANNER_ACCEPT_LANGUAGE ?? 'ar,en;q=0.8',
+      },
+    }),
+    15_000,
+    'browser context',
+  );
+  const page = await withTimeout(context.newPage(), 15_000, 'browser page');
 
   try {
     if (blockHeavy) {
@@ -179,7 +207,7 @@ export async function fetchRenderedPageHtml(url: string): Promise<string> {
       }
     }
 
-    const html = await page.content();
+    const html = await withTimeout(page.content(), 15_000, 'page content');
     if (html.length > Number(process.env.BRAND_MAX_BYTES ?? 1_000_000)) {
       throw new RenderedPageFetchError('RENDER_TOO_LARGE', 'Rendered HTML exceeds BRAND_MAX_BYTES');
     }
@@ -189,7 +217,7 @@ export async function fetchRenderedPageHtml(url: string): Promise<string> {
     const classified = classifyJsRenderError(err);
     throw new RenderedPageFetchError(classified.code, classified.message);
   } finally {
-    await page.close().catch(() => undefined);
-    await context.close().catch(() => undefined);
+    await withTimeout(page.close(), 5_000, 'page close').catch(() => undefined);
+    await withTimeout(context.close(), 5_000, 'context close').catch(() => undefined);
   }
 }

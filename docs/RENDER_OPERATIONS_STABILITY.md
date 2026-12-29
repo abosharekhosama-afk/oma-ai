@@ -108,3 +108,36 @@ API exposes it on `platform/health/queues`. If `worker_alive` is false:
 When smoke + one real scan succeed, mark **CHK010–CHK011** in `specs/005-scan-analysis-strategy-closure/checklists/requirements.md` and keep evidence in `artifacts/closure-005/`.
 
 See also: [`specs/005-scan-analysis-strategy-closure/quickstart.md`](../specs/005-scan-analysis-strategy-closure/quickstart.md), [`docs/brand-website-scanning.md`](./brand-website-scanning.md).
+
+## Worker deployed as a WEB service (current reality, 2026-12-28)
+
+The worker currently runs as a Render **Web** service, not a Background
+Worker. Consequences, proven live when the Allbirds deep crawl froze
+~15 minutes after start and resume clicks did nothing:
+
+- **Free web instances spin down after 15 minutes without inbound
+  traffic.** Nothing in the scan flow sends the worker HTTP requests
+  (the API enqueues into Redis), so the instance sleeps mid-scan, the
+  BullMQ job stays `active`, and resume only touches Redis.
+- The worker now binds **`$PORT`** first (`WORKER_HEALTH_PORT` is only a
+  local fallback) so the platform proxy and wake-up requests reach it,
+  and handles **SIGTERM** by closing queues within a bounded grace
+  (`WORKER_SHUTDOWN_GRACE_MS`, default 20s) so checkpoint resume can
+  requeue instead of waiting out a dead `active` job. Ingestion lock is
+  60s with 15s stalled checks for the same reason.
+- Set **`WORKER_WAKE_URL`** on the **API** service to the worker's public
+  URL (e.g. `https://<worker>.onrender.com/`). Scan start/resume then
+  sends one real inbound request that spins the instance up to consume
+  the queued job. This is wake-on-user-action, not a periodic
+  keep-alive; between scans the instance may sleep.
+- The API also finalizes a scan PARTIAL/FAILED on its own when the
+  heartbeat has been dead past the recovery window or the hard deadline
+  passes, so a dead worker can no longer leave a scan "crawling"
+  forever. Published catalog/profile data stays usable.
+- **Durable fix:** move the worker to a paid Background Worker (or a
+  paid web instance, which does not spin down). Code cannot legitimately
+  defeat free-tier spin-down for a queue consumer that must never stop;
+  wake-on-action + checkpoint resume + API watchdog only bound the harm.
+  Confirm the instance plan in the Render dashboard and check the worker
+  log around a stall for spin-down/restart/OOM lines to distinguish
+  sleep from memory pressure.

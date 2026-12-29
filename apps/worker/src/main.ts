@@ -54,10 +54,14 @@ async function main() {
     maxRetriesPerRequest: null,
   });
   startWorkerHeartbeat(connection);
+  // Tracked for graceful shutdown: Render (web or worker service) sends
+  // SIGTERM on deploy/restart/spin-down; without a handler the process was
+  // killed mid-job and BullMQ jobs stayed 'active' until lock expiry.
+  const bullWorkers: Array<{ close: () => Promise<void> }> = [];
   const outboxTickMs = Number(process.env.WORKER_OUTBOX_TICK_MS ?? '1500');
-  startMailProcessor(connection);
-  startSocialProcessor(connection);
-  startIngestionProcessor(connection);
+  bullWorkers.push(startMailProcessor(connection));
+  bullWorkers.push(startSocialProcessor(connection));
+  bullWorkers.push(startIngestionProcessor(connection));
   const scanRecoveryMs = Number(process.env.BRAND_SCAN_RECOVERY_TICK_MS ?? 45_000);
   setTimeout(() => {
     void import('./brand/scan-ingestion-recovery')
@@ -180,12 +184,12 @@ async function main() {
       .catch((err) => log.error({ err: String(err) }, 'ads provider sync failed'));
   setTimeout(adsProviderSync, 150_000);
   setInterval(adsProviderSync, 3 * 60 * 60 * 1000);
-  startAnalysisProcessor(connection);
-  startAiProcessor(connection);
-  startInboxProcessor(connection);
-  startListeningProcessor(connection);
-  startCompetitorAnalyticsProcessor(connection);
-  startCatalogProcessor(connection);
+  bullWorkers.push(startAnalysisProcessor(connection));
+  bullWorkers.push(startAiProcessor(connection));
+  bullWorkers.push(startInboxProcessor(connection));
+  bullWorkers.push(startListeningProcessor(connection));
+  bullWorkers.push(startCompetitorAnalyticsProcessor(connection));
+  bullWorkers.push(startCatalogProcessor(connection));
   setInterval(
     () => {
       void publishPendingOutbox(connection).catch((err) => {
@@ -306,10 +310,22 @@ async function main() {
   setTimeout(() => void scheduleApprovalReminders(), 20_000);
   setInterval(() => void scheduleApprovalReminders(), 6 * 60 * 60 * 1000);
 
-  const healthPort = Number(process.env.WORKER_HEALTH_PORT ?? 3002);
+  // Render WEB service (current deployment): the platform proxy only
+  // reaches the process on $PORT and free instances spin down after
+  // 15 minutes without inbound traffic. Binding a hard-coded 3002 meant
+  // inbound requests (and wake-ups) could miss the process entirely, so
+  // $PORT wins, WORKER_HEALTH_PORT is the local/override fallback.
+  const healthPort = Number(process.env.PORT ?? process.env.WORKER_HEALTH_PORT ?? 3002);
+  const startedAt = Date.now();
   const health = createServer((_req, res) => {
-    res.writeHead(200, { 'content-type': 'text/plain' });
-    res.end('ok');
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(
+      JSON.stringify({
+        ok: true,
+        service: 'oma-worker',
+        uptime_seconds: Math.round((Date.now() - startedAt) / 1000),
+      }),
+    );
   });
   await new Promise<void>((resolve, reject) => {
     health.once('error', reject);
@@ -321,6 +337,34 @@ async function main() {
     { module: WorkerModule.name, queues: WorkerModule.queues, healthPort },
     'worker started',
   );
+
+  // Graceful shutdown within Render's SIGTERM grace window: stop taking
+  // new jobs, give active jobs a bounded chance to checkpoint/finish,
+  // then exit so locks are released and the watchdog/resume can requeue
+  // from persisted checkpoint instead of waiting out a dead 'active' job.
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    log.warn({ signal }, 'worker shutdown requested; closing queues');
+    health.close();
+    const graceMs = Math.min(
+      25_000,
+      Math.max(1_000, Number(process.env.WORKER_SHUTDOWN_GRACE_MS ?? 20_000) || 20_000),
+    );
+    const force = setTimeout(() => {
+      log.warn({ graceMs }, 'worker shutdown grace elapsed; exiting for checkpoint resume');
+      process.exit(0);
+    }, graceMs);
+    force.unref();
+    void Promise.allSettled(bullWorkers.map((w) => w.close())).then(() => {
+      clearTimeout(force);
+      log.info('worker queues closed cleanly');
+      process.exit(0);
+    });
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
 main().catch((e) => {

@@ -112,7 +112,20 @@ export type CatalogScanStats = {
   incompleteReasons: Record<string, number>;
 };
 
-/** Persists the merged catalog once per scan and attaches each product's own media. */
+/**
+ * Persists the merged catalog incrementally and attaches each product's
+ * own media (link-only rows by default, downloads only when the workspace
+ * enabled storing scan images).
+ *
+ * Live 2026-12-28 defects fixed here:
+ * - media was skipped on every incremental persist and only synced in the
+ *   final persist, so a stalled deep crawl left 0/370 images;
+ * - every incremental persist re-upserted the WHOLE catalog sequentially
+ *   (370 products x2 queries), starving the crawl and the heartbeat;
+ * - a product whose identity strengthened mid-scan (url key -> platform
+ *   id key) left its old row behind, inflating 324 catalog entries to
+ *   370 DB rows. Stale-identity rows are now removed after each persist.
+ */
 async function persistCatalog(input: {
   tenantId: string;
   brandId: string;
@@ -120,6 +133,10 @@ async function persistCatalog(input: {
   catalog: ProductCatalogAccumulator;
   pageIdByKey: Map<string, string>;
   skipMedia?: boolean;
+  /** dedupeKey -> signature of what was already persisted this run. */
+  persistedSignatures?: Map<string, string>;
+  /** Heartbeat while a long persist runs, so the watchdog sees life. */
+  onHeartbeat?: () => Promise<void>;
 }): Promise<
   Pick<
     CatalogScanStats,
@@ -131,13 +148,21 @@ async function persistCatalog(input: {
     where: { id: input.brandId, tenantId: input.tenantId },
     select: { name: true },
   });
-  let productsPersisted = 0;
   let productsWithMedia = 0;
   let productMediaImported = 0;
   let productMediaSkipped = 0;
-  for (const entry of input.catalog.list()) {
+  const entries = input.catalog.list();
+  const currentKeys: string[] = [];
+  const signatures = input.persistedSignatures ?? new Map<string, string>();
+  const mediaTimeoutMs = Math.min(
+    60_000,
+    Math.max(2_000, Number(process.env.BRAND_SCAN_MEDIA_SYNC_TIMEOUT_MS ?? 15_000) || 15_000),
+  );
+  let processed = 0;
+  const persistOne = async (entry: (typeof entries)[number]) => {
     const product: ExtractedProduct = entry.product;
     const dedupeKey = productDedupeKey(product);
+    currentKeys.push(dedupeKey);
     const ownKey = productUrlKey(product.sourceUrl);
     const sourcePageId =
       (ownKey ? input.pageIdByKey.get(ownKey) : undefined) ??
@@ -161,6 +186,12 @@ async function persistCatalog(input: {
       extractionSource: product.extractionSource ?? null,
       confidence: product.confidence ?? null,
     };
+    const mediaUrls = (product.media ?? []).map((m) => m.url);
+    const signature = JSON.stringify([data, mediaUrls, input.skipMedia ? 'skip' : 'media']);
+    if (signatures.get(dedupeKey) === signature) {
+      if (mediaUrls.length > 0 && !input.skipMedia) productsWithMedia += 1;
+      return;
+    }
     const row = await prisma.discoveredProductService.upsert({
       where: { scanAttemptId_dedupeKey: { scanAttemptId: input.scanAttemptId, dedupeKey } },
       create: {
@@ -173,8 +204,6 @@ async function persistCatalog(input: {
       },
       update: data,
     });
-    productsPersisted += 1;
-    // Stable identity across scans: weekly picks and content link to BrandProduct, not snapshots.
     await upsertBrandProductSnapshot(prisma, {
       tenantId: input.tenantId,
       brandId: input.brandId,
@@ -186,10 +215,6 @@ async function persistCatalog(input: {
       console.warn('[scan] brand product upsert failed', dedupeKey, err);
     });
     if (!input.skipMedia && product.media?.length && brandRow) {
-      const mediaTimeoutMs = Math.min(
-        60_000,
-        Math.max(2_000, Number(process.env.BRAND_SCAN_MEDIA_SYNC_TIMEOUT_MS ?? 15_000) || 15_000),
-      );
       const synced = await Promise.race([
         syncProductScanMedia({
           tenantId: input.tenantId,
@@ -212,8 +237,31 @@ async function persistCatalog(input: {
       productMediaSkipped += synced.skipped;
       if (synced.imported + synced.linked + synced.kept > 0) productsWithMedia += 1;
     }
+    signatures.set(dedupeKey, signature);
+  };
+  // Bounded parallelism: sequential upserts of a 300+ catalog on a remote
+  // DB took minutes and froze both crawl progress and heartbeat.
+  const concurrency = 4;
+  for (let i = 0; i < entries.length; i += concurrency) {
+    await Promise.all(entries.slice(i, i + concurrency).map(persistOne));
+    processed += Math.min(concurrency, entries.length - i);
+    if (processed % 40 < concurrency) await input.onHeartbeat?.().catch(() => undefined);
   }
-  return { productsPersisted, productsWithMedia, productMediaImported, productMediaSkipped };
+  // Remove rows whose identity was superseded mid-scan (url -> pid etc.)
+  // or that merged away, so DB rows always equal catalog entries.
+  if (currentKeys.length > 0) {
+    await prisma.discoveredProductService
+      .deleteMany({
+        where: { scanAttemptId: input.scanAttemptId, dedupeKey: { notIn: currentKeys } },
+      })
+      .catch(() => undefined);
+  }
+  return {
+    productsPersisted: entries.length,
+    productsWithMedia,
+    productMediaImported,
+    productMediaSkipped,
+  };
 }
 
 async function persistCatalogObservations(input: {
@@ -291,10 +339,37 @@ export type ScanExtractionProgress = {
   coveragePercent?: number;
   stages?: ScanStageSnapshot;
   failedPageSamples?: Array<{ url: string; reason: string }>;
+  skippedPageSamples?: Array<{ url: string; reason: string }>;
   productsDiscovered?: number;
   plannedTotal?: number;
   hardDeadlineMs?: number;
+  /** False for inventory/resume pulses: they must not refresh the stall heartbeat. */
+  heartbeat?: boolean;
 };
+
+/**
+ * Overall bound for one page attempt (queue wait + DNS + fetch + render).
+ * A single poison page froze the deep crawl at 41 with no heartbeat and
+ * resume re-hit the same URL; bounded attempts fail the page, checkpoint
+ * it as FAILED, and the crawl moves on.
+ */
+async function withPageAttemptTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+  const ms = Math.min(
+    120_000,
+    Math.max(15_000, Number(process.env.BRAND_SCAN_PAGE_ATTEMPT_TIMEOUT_MS ?? 60_000) || 60_000),
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`page attempt timeout: ${label}`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 async function ensureScanNotAborted(shouldAbort?: () => Promise<boolean>) {
   if (shouldAbort && (await shouldAbort())) {
@@ -336,6 +411,7 @@ export async function runExtractionForScan(input: {
   const mediaCap = maxProductMediaFromEnv();
   const maxProducts = Math.max(1, Number(process.env.BRAND_MAX_PRODUCTS ?? 10000) || 10000);
   const catalog = new ProductCatalogAccumulator(maxProducts);
+  const persistedSignatures = new Map<string, string>();
   const pageIdByKey = new Map<string, string>();
   let platformChecked = false;
   const catalogStats: CatalogScanStats = {
@@ -377,6 +453,60 @@ export async function runExtractionForScan(input: {
     pagesFailed = checkpoint.pagesFailed;
     pagesSkipped = checkpoint.pagesSkipped;
     platformChecked = checkpoint.platformChecked;
+  }
+  // Resume must restore the already-published catalog (with media URLs),
+  // otherwise the accumulator restarts empty, counters regress, and the
+  // next incremental persist would treat published rows as stale.
+  if (resuming) {
+    const priorRows = await getPrisma()
+      .discoveredProductService.findMany({
+        where: { scanAttemptId: input.scanAttemptId },
+        take: maxProducts,
+      })
+      .catch(() => []);
+    if (priorRows.length > 0) {
+      const priorMedia = await getPrisma()
+        .catalogProductMedia.findMany({
+          where: {
+            tenantId: input.tenantId,
+            discoveredProductId: { in: priorRows.map((r: { id: string }) => r.id) },
+            sourceUrl: { not: null },
+          },
+          select: { discoveredProductId: true, sourceUrl: true },
+          orderBy: { sortOrder: 'asc' },
+        })
+        .catch(() => []);
+      const mediaByRow = new Map<string, string[]>();
+      for (const m of priorMedia) {
+        if (!m.sourceUrl) continue;
+        const list = mediaByRow.get(m.discoveredProductId) ?? [];
+        list.push(m.sourceUrl);
+        mediaByRow.set(m.discoveredProductId, list);
+      }
+      for (const row of priorRows) {
+        catalog.add(
+          {
+            kind: row.kind as 'PRODUCT' | 'SERVICE',
+            name: row.name,
+            description: row.description ?? undefined,
+            category: row.category ?? undefined,
+            skuPublic: row.skuPublic ?? undefined,
+            priceAmount: row.priceAmount ?? undefined,
+            priceCurrency: row.priceCurrency ?? undefined,
+            compareAtPrice: row.compareAtPrice ?? undefined,
+            availability: row.availability ?? undefined,
+            sourceUrl: row.sourceUrl ?? undefined,
+            platformId: row.platformId ?? undefined,
+            variantCount: row.variantCount ?? undefined,
+            extractionSource: (row.extractionSource ?? undefined) as never,
+            confidence: row.confidence ?? undefined,
+            media: (mediaByRow.get(row.id) ?? []).map((url) => ({ url, kind: 'IMAGE' as const })),
+          },
+          row.sourceUrl ?? undefined,
+        );
+      }
+      lastIncrementalCatalogSize = catalog.size;
+    }
   }
 
   // Differential rescan: previous finished scan of this brand supplies page
@@ -565,7 +695,26 @@ export async function runExtractionForScan(input: {
       scanAttemptId: input.scanAttemptId,
       catalog,
       pageIdByKey,
-      skipMedia: true,
+      // Media syncs incrementally with the catalog (link-only by default):
+      // deferring it to the final persist left stalled scans imageless.
+      persistedSignatures,
+      onHeartbeat: async () => {
+        await emitProgress({
+          progressPercent: plannedProgressPercent({
+            accounted: accountedPages(),
+            plannedTotal,
+            stage: fastStageDone ? 'deep' : 'fast',
+          }),
+          status: 'CRAWLING',
+          pagesFetched,
+          pagesFailed,
+          pagesSkipped,
+          stages: { ...stages },
+          productsDiscovered: catalog.size,
+          plannedTotal,
+          hardDeadlineMs: stagePlan.hardDeadlineMs,
+        });
+      },
     }).catch(() => null);
     if (persisted) Object.assign(catalogStats, persisted);
     await persistCatalogObservations({
@@ -608,6 +757,7 @@ export async function runExtractionForScan(input: {
       pagesSkipped,
       stages: { ...stages },
       failedPageSamples: [...failedPageSamples],
+      skippedPageSamples: [...skippedPageSamples],
       productsDiscovered: catalog.size,
       plannedTotal,
       hardDeadlineMs: stagePlan.hardDeadlineMs,
@@ -743,7 +893,10 @@ export async function runExtractionForScan(input: {
       catalogStats.platform = platform.detection?.platform ?? null;
       catalogStats.platformEvidence = platform.detection?.evidence ?? null;
       catalogStats.platformError = platform.error;
-      catalogStats.platformProducts = platform.products.length;
+      catalogStats.platformProducts = Math.max(
+        catalogStats.platformProducts,
+        platform.products.length,
+      );
       for (const product of platform.products) catalog.add(product);
       stages.catalog = {
         state: platform.products.length > 0 || platform.detection ? 'done' : 'partial',
@@ -876,7 +1029,10 @@ export async function runExtractionForScan(input: {
           catalogStats.platform = platform.detection?.platform ?? null;
           catalogStats.platformEvidence = platform.detection?.evidence ?? null;
           catalogStats.platformError = platform.error;
-          catalogStats.platformProducts = platform.products.length;
+          catalogStats.platformProducts = Math.max(
+            catalogStats.platformProducts,
+            platform.products.length,
+          );
           for (const product of platform.products) catalog.add(product);
         }
         collectJsDataReferences(fetched.finalUrl, fetched.body);
@@ -944,6 +1100,7 @@ export async function runExtractionForScan(input: {
       frontierRemaining: frontier.size,
       stages: { ...stages },
       failedPageSamples: [...failedPageSamples],
+      skippedPageSamples: [...skippedPageSamples],
       productsDiscovered: catalog.size,
       plannedTotal,
       hardDeadlineMs: stagePlan.hardDeadlineMs,
@@ -1129,7 +1286,9 @@ export async function runExtractionForScan(input: {
     const host = new URL(normalizedUrl).host;
     const prefetched = prefetchCache.get(hash);
     if (prefetched) prefetchCache.delete(hash);
-    const prefetchedOutcome = prefetched ? await prefetched : null;
+    const prefetchedOutcome = prefetched
+      ? await withPageAttemptTimeout(prefetched, 'prefetch')
+      : null;
     const robots =
       prefetchedOutcome?.kind === 'robots'
         ? 'DISALLOW'
@@ -1169,11 +1328,14 @@ export async function runExtractionForScan(input: {
         const waitMs = lastFetchStartedAt + politenessIntervalMs - Date.now();
         if (waitMs > 0) await sleep(waitMs);
         lastFetchStartedAt = Date.now();
-        fetched = await input.connector.fetchPublic({
-          url: normalizedUrl,
-          maxBytes,
-          timeoutMs: pageTimeoutMs,
-        });
+        fetched = await withPageAttemptTimeout(
+          input.connector.fetchPublic({
+            url: normalizedUrl,
+            maxBytes,
+            timeoutMs: pageTimeoutMs,
+          }),
+          'fetch',
+        );
       }
       recordPhase(phaseStats, 'fetch', fetched.status < 400, Date.now() - fetchStarted);
       adaptive.observe(fetched.status);
@@ -1280,7 +1442,10 @@ export async function runExtractionForScan(input: {
         catalogStats.platform = platform.detection?.platform ?? null;
         catalogStats.platformEvidence = platform.detection?.evidence ?? null;
         catalogStats.platformError = platform.error;
-        catalogStats.platformProducts = platform.products.length;
+        catalogStats.platformProducts = Math.max(
+          catalogStats.platformProducts,
+          platform.products.length,
+        );
         for (const product of platform.products) catalog.add(product);
         // Optional boost only: empty platform API must not reduce page-crawl priority.
       }
@@ -1311,7 +1476,10 @@ export async function runExtractionForScan(input: {
         if (jsRenderMode !== 'always') jsRenderBudget -= 1;
         pagesJsRenderAttempted += 1;
         try {
-          const renderedHtml = await fetchRenderedPageHtml(fetched.finalUrl);
+          const renderedHtml = await withPageAttemptTimeout(
+            fetchRenderedPageHtml(fetched.finalUrl),
+            'render',
+          );
           const renderedExtracted = extractPageContent(fetched.finalUrl, renderedHtml);
           const staticKnown = extracted.fields.filter((f) => !f.isUnknown).length;
           const renderedKnown = renderedExtracted.fields.filter((f) => !f.isUnknown).length;
@@ -1448,6 +1616,7 @@ export async function runExtractionForScan(input: {
         coveragePercent: liveCoverage.coverage_percent,
         stages: { ...stages },
         failedPageSamples: [...failedPageSamples],
+        skippedPageSamples: [...skippedPageSamples],
         productsDiscovered: catalog.size,
         plannedTotal,
         hardDeadlineMs: stagePlan.hardDeadlineMs,
@@ -1487,7 +1656,14 @@ export async function runExtractionForScan(input: {
       pagesFailed += 1;
       adaptive.observe(null);
       recordPhase(phaseStats, 'fetch', false, 0);
-      const reason = err instanceof Error ? err.message.slice(0, 120) : 'FETCH_ERROR';
+      // Reason is a stable code the UI translates; raw error messages
+      // leaked English sentences into the Arabic failed-pages list.
+      const rawMessage = err instanceof Error ? err.message : '';
+      const reason = /timeout|timed out|abort/i.test(rawMessage)
+        ? 'FETCH_TIMEOUT'
+        : /ENOTFOUND|getaddrinfo|dns/i.test(rawMessage)
+          ? 'DNS_ERROR'
+          : 'FETCH_ERROR';
       if (failedPageSamples.length < maxFailedSamples) {
         failedPageSamples.push({ url: normalizedUrl, reason });
       }
@@ -1680,6 +1856,7 @@ export async function runExtractionForScan(input: {
       catalog,
       pageIdByKey,
       skipMedia: Date.now() > deadline - 30_000,
+      persistedSignatures,
     }),
   );
 

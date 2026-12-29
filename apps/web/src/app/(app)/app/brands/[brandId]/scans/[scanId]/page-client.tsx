@@ -147,6 +147,19 @@ export default function ScanDetailPage() {
     )
       return;
     return setVisibleInterval(() => {
+      // Keep platform AI availability fresh alongside the scan poll; a
+      // one-time fetch contradicted the stored worker state for minutes.
+      void api<{
+        data?: {
+          availability?: 'AVAILABLE' | 'NOT_CONFIGURED' | 'BUDGET_EXHAUSTED';
+          missing_config?: string[];
+        };
+      }>('/api/v1/ai/status')
+        .then((res) => {
+          setPlatformAiAvailability(res.data?.availability ?? 'NOT_CONFIGURED');
+          setAiMissingConfig(res.data?.missing_config ?? []);
+        })
+        .catch(() => undefined);
       loadScan().catch(() => {
         pollFailRef.current += 1;
         if (pollFailRef.current >= 2) setSyncLost(true);
@@ -370,8 +383,19 @@ export default function ScanDetailPage() {
 
         <ol className="oma-scan-phases" aria-label={t('brand.scan.phasesTitle')}>
           {PHASES.map((phase, index) => {
-            const done = activePhase > index || TERMINAL.has(scan.status);
-            const current = scan.status === phase;
+            // The ANALYZING phase reflects analysis_status, not crawl
+            // completion: a failed/skipped analysis must never carry the
+            // green done tick just because the crawl ended (live defect).
+            const isAnalysis = phase === 'ANALYZING';
+            const analysisDone = scan.analysis_status === 'ANALYZED';
+            const analysisFailed =
+              scan.analysis_status === 'FAILED' || scan.analysis_status === 'SKIPPED';
+            const done = isAnalysis
+              ? analysisDone
+              : activePhase > index || TERMINAL.has(scan.status);
+            const current = isAnalysis
+              ? scan.analysis_status === 'ANALYZING' || scan.analysis_status === 'QUEUED'
+              : scan.status === phase;
             return (
               <li
                 key={phase}
@@ -385,7 +409,17 @@ export default function ScanDetailPage() {
                 aria-current={current ? 'step' : undefined}
               >
                 <StatusChip
-                  status={current ? scan.status : done ? 'SUCCEEDED' : 'QUEUED'}
+                  status={
+                    isAnalysis && analysisFailed
+                      ? 'FAILED'
+                      : current
+                        ? isAnalysis
+                          ? 'ANALYZING'
+                          : scan.status
+                        : done
+                          ? 'SUCCEEDED'
+                          : 'QUEUED'
+                  }
                   label={t(`brand.scan.phase.${phase}`)}
                 />
               </li>

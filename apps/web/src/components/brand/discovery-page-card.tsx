@@ -19,8 +19,13 @@ export function DiscoveryPageCard({
   const displayUrl = page.canonical_url || page.url;
   const crawledUrl = page.url !== page.canonical_url ? page.url : null;
   const failureKey = page.failure_reason ? `brand.discovery.failure.${page.failure_reason}` : null;
-  const failureLabel =
-    failureKey && t(failureKey) !== failureKey ? t(failureKey) : (page.failure_reason ?? null);
+  // Never render the raw stored reason: known codes translate, HTTP codes
+  // go through statusLabel, anything else is the honest generic label.
+  const failureLabel = !page.failure_reason
+    ? null
+    : failureKey && t(failureKey) !== failureKey
+      ? t(failureKey)
+      : statusLabel(t, page.failure_reason);
 
   return (
     <li

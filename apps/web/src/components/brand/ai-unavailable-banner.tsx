@@ -48,7 +48,17 @@ export function AiUnavailableBanner({
       </Button>
     ) : null;
 
-  if (analysisStatus === 'QUEUED' || analysisStatus === 'ANALYZING') {
+  // QUEUED is waiting, not running: banner and chip must say the same
+  // thing (live: banner claimed analysis running, chip said waiting).
+  if (analysisStatus === 'QUEUED') {
+    return (
+      <AiStrip variant="info" testId="ai-analysis-status">
+        <strong>{t('brand.ai.queuedTitle')}</strong>
+        <p>{t('brand.ai.queuedBody')}</p>
+      </AiStrip>
+    );
+  }
+  if (analysisStatus === 'ANALYZING') {
     return (
       <AiStrip variant="info" testId="ai-analysis-status">
         <strong>{t('brand.ai.analyzingTitle')}</strong>
