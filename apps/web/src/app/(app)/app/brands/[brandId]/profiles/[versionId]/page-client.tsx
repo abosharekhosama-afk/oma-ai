@@ -29,6 +29,7 @@ import { EvidenceSidePanel } from '../../../../../../../components/brand/evidenc
 import { CatalogInsightsBulkBar } from '../../../../../../../components/brand/catalog-insights-bulk-bar';
 import { PermissionDenied } from '../../../../../../../components/shell/permission-denied';
 import { useT } from '../../../../../../../lib/use-locale';
+import { statusLabel } from '../../../../../../../components/ui/status-chip';
 
 export default function ProfileEditorPage() {
   const t = useT();
@@ -301,7 +302,7 @@ export default function ProfileEditorPage() {
         backLabel={t('brand.nav.profiles')}
         actions={
           <div className="oma-chip-row">
-            <span className="oma-badge">{profile.status}</span>
+            <span className="oma-badge">{statusLabel(t, profile.status)}</span>
             <Link href={`/app/brands/${brandId}/profiles/${versionId}/compare`}>
               {t('brand.profile.compare')}
             </Link>

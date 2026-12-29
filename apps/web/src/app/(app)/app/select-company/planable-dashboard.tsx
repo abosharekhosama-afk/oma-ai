@@ -173,7 +173,7 @@ export function PlanableDashboard() {
     const list = timezoneOptions();
     const guess = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (list.includes(guess)) return guess;
-    if (list.includes('Asia/Dubai')) return 'Asia/Dubai';
+    if (list.includes('Asia/Jerusalem')) return 'Asia/Jerusalem';
     return list[0] ?? 'UTC';
   });
   const [pageName, setPageName] = useState('');

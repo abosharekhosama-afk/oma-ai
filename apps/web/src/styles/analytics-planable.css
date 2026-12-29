@@ -469,6 +469,27 @@
   position: absolute;
   transform: translateX(-50%);
   white-space: nowrap;
+  max-inline-size: 22%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oma-pa-chart__x span:first-child {
+  transform: none;
+}
+.oma-pa-chart__x span:last-child {
+  transform: translateX(-100%);
+}
+[dir='rtl'] .oma-pa-chart__x span:first-child {
+  transform: none;
+}
+[dir='rtl'] .oma-pa-chart__x span:last-child {
+  transform: translateX(100%);
+}
+@media (max-width: 720px) {
+  /* Long Arabic date labels overlap at narrow widths: show every other. */
+  .oma-pa-chart__x span:nth-child(even) {
+    display: none;
+  }
 }
 [dir='rtl'] .oma-pa-chart__x span {
   transform: translateX(50%);

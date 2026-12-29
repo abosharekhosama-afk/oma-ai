@@ -5513,5 +5513,9 @@
   "brand.coverage.stageDetail.frontier_remaining": "بقيت صفحات لم تُزحف",
   "brand.coverage.stageDetail.catalog_probe_failed": "تعذّر فحص كتالوج المنصة",
   "brand.coverage.stageCount": "العدد: {count}",
-  "brand.coverage.watchdogFinalized": "أنهى النظام هذا المسح تلقائياً عند المهلة الصلبة واحتفظ بما جُمع."
+  "brand.coverage.watchdogFinalized": "أنهى النظام هذا المسح تلقائياً عند المهلة الصلبة واحتفظ بما جُمع.",
+  "brand.ai.queuedTitle": "تحليل الذكاء الاصطناعي في الانتظار",
+  "brand.ai.queuedBody": "التحليل في الطابور ولم يبدأ بعد؛ سيظهر هنا عند بدئه.",
+  "status.enum.FETCH_TIMEOUT": "انتهت مهلة جلب الصفحة",
+  "status.enum.DNS_ERROR": "تعذر حل اسم الموقع"
 }

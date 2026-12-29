@@ -69,11 +69,31 @@ export const WEEKLY_PICK_SNAPSHOT_SELECT = {
 export const USABLE_PRODUCT_MEDIA = { reviewStatus: { not: 'REJECTED' as const } };
 
 async function latestScan(tenantId: string, brandId: string) {
-  return getPrisma().scanAttempt.findFirst({
+  const finished = await getPrisma().scanAttempt.findFirst({
     where: tenantWhere(tenantId, { brandId, status: { in: ['SUCCEEDED', 'PARTIAL'] } }),
     orderBy: [{ finishedAt: 'desc' }, { createdAt: 'desc' }],
+    select: { id: true, createdAt: true },
+  });
+  // Catalog-first publishes products during the crawl: a newer in-flight
+  // scan with published products is the truth the product list shows, so
+  // the weekly panel must evaluate those, not an older finished scan
+  // (live: panel said 0 evaluated under a 370-product list).
+  const inFlight = await getPrisma().scanAttempt.findFirst({
+    where: tenantWhere(tenantId, {
+      brandId,
+      status: { in: ['QUEUED', 'CRAWLING', 'EXTRACTING'] },
+      ...(finished ? { createdAt: { gt: finished.createdAt } } : {}),
+    }),
+    orderBy: { createdAt: 'desc' },
     select: { id: true },
   });
+  if (inFlight) {
+    const published = await getPrisma().discoveredProductService.count({
+      where: { tenantId, brandId, scanAttemptId: inFlight.id, kind: 'PRODUCT' },
+    });
+    if (published > 0) return { id: inFlight.id };
+  }
+  return finished ? { id: finished.id } : null;
 }
 
 /**
@@ -86,10 +106,15 @@ export async function ensureBrandProductsForLatestScan(
 ): Promise<string | null> {
   const scan = await latestScan(tenantId, brandId);
   if (!scan) return null;
-  const linked = await getPrisma().brandProduct.count({
-    where: { tenantId, brandId, currentSnapshot: { scanAttemptId: scan.id } },
-  });
-  if (linked === 0) {
+  const [linked, published] = await Promise.all([
+    getPrisma().brandProduct.count({
+      where: { tenantId, brandId, currentSnapshot: { scanAttemptId: scan.id } },
+    }),
+    getPrisma().discoveredProductService.count({
+      where: { tenantId, brandId, scanAttemptId: scan.id },
+    }),
+  ]);
+  if (linked < published) {
     await syncBrandProductsFromScan(getPrisma(), { tenantId, brandId, scanAttemptId: scan.id });
   }
   return scan.id;

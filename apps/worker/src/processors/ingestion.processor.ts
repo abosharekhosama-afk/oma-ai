@@ -208,7 +208,9 @@ export function startIngestionProcessor(
         if (
           !(await advanceScanIfActive(prisma, scan.id, {
             status: 'CRAWLING',
-            progressUpdatedAt: new Date(),
+            // Pickup is not progress: resuming must not refresh the stall
+            // heartbeat, or every resume resets the watchdog clock.
+            ...(resuming ? {} : { progressUpdatedAt: new Date() }),
             ...(resuming
               ? { progressPercent: scan.progressPercent || 2 }
               : { startedAt: new Date(), progressPercent: 2 }),
@@ -307,9 +309,11 @@ export function startIngestionProcessor(
           coveragePercent?: number;
           stages?: unknown;
           failedPageSamples?: Array<{ url: string; reason: string }>;
+          skippedPageSamples?: Array<{ url: string; reason: string }>;
           productsDiscovered?: number;
           plannedTotal?: number;
           hardDeadlineMs?: number;
+          heartbeat?: boolean;
         }) => {
           // Monotonic percent + merged coverage: a progress patch must
           // never regress the bar or wipe failed_pages/stages (live defects).
@@ -328,8 +332,19 @@ export function startIngestionProcessor(
               patch.failedPageSamples,
             );
           }
+          if (patch.skippedPageSamples !== undefined) {
+            liveCoverage.skipped_pages = mergeFailedPageSamples(
+              liveCoverage.skipped_pages as Array<{ url: string; reason: string }> | undefined,
+              patch.skippedPageSamples,
+            );
+          }
           if (patch.productsDiscovered !== undefined) {
-            liveCoverage.products_discovered = patch.productsDiscovered;
+            // Monotonic: a resumed run's partial accumulator must not
+            // overwrite the published count with a smaller one.
+            liveCoverage.products_discovered = Math.max(
+              Number(liveCoverage.products_discovered ?? 0) || 0,
+              patch.productsDiscovered,
+            );
           }
           if (patch.plannedTotal !== undefined) liveCoverage.planned_total = patch.plannedTotal;
           if (patch.hardDeadlineMs !== undefined) {
@@ -366,10 +381,29 @@ export function startIngestionProcessor(
           }
           lastProgressWrite = now;
           lastProgressPercent = patch.progressPercent;
+          // API resume writes recovery_attempts into coverageJson; this
+          // process's snapshot must never wipe it back.
+          const currentCoverage = await prisma.scanAttempt
+            .findUnique({ where: { id: scan.id }, select: { coverageJson: true } })
+            .catch(() => null);
+          try {
+            const parsed = currentCoverage?.coverageJson
+              ? (JSON.parse(currentCoverage.coverageJson) as Record<string, unknown>)
+              : {};
+            const attempts = Math.max(
+              Number(liveCoverage.recovery_attempts ?? 0) || 0,
+              Number(parsed.recovery_attempts ?? 0) || 0,
+            );
+            if (attempts > 0) liveCoverage.recovery_attempts = attempts;
+            if (parsed.last_resume_at) liveCoverage.last_resume_at = parsed.last_resume_at;
+          } catch {
+            // keep local snapshot
+          }
           const active = await advanceScanIfActive(prisma, scan.id, {
             ...(patch.status ? { status: patch.status } : {}),
             progressPercent: patch.progressPercent,
-            progressUpdatedAt: new Date(),
+            // Inventory/resume pulses are not page progress.
+            ...(patch.heartbeat === false || sitemapPulse ? {} : { progressUpdatedAt: new Date() }),
             ...(patch.pagesFetched !== undefined ? { pagesFetched: patch.pagesFetched } : {}),
             ...(patch.pagesFailed !== undefined ? { pagesFailed: patch.pagesFailed } : {}),
             ...(patch.pagesSkipped !== undefined ? { pagesSkipped: patch.pagesSkipped } : {}),
@@ -699,7 +733,13 @@ export function startIngestionProcessor(
         4,
         Math.max(1, Number(process.env.BRAND_SCAN_WORKER_CONCURRENCY ?? 2) || 2),
       ),
-      lockDuration: Number(process.env.BULLMQ_INGESTION_LOCK_MS ?? 300_000),
+      // BullMQ renews the lock while this process lives, so a long scan
+      // does not need a 5-minute lock; a short lock means a process killed
+      // by Render spin-down/restart is detected as stalled and requeued
+      // from checkpoint within ~a minute instead of looking 'active'.
+      lockDuration: Number(process.env.BULLMQ_INGESTION_LOCK_MS ?? 60_000),
+      stalledInterval: Number(process.env.BULLMQ_INGESTION_STALLED_MS ?? 15_000),
+      maxStalledCount: Number(process.env.BULLMQ_INGESTION_MAX_STALLED ?? 3),
     },
   );
 }

@@ -69,11 +69,15 @@ export function detectStorefrontPlatform(html: string): PlatformDetection | null
   return null;
 }
 
-function shopifyCurrencyHint(html: string): string | undefined {
+export function shopifyCurrencyHint(html: string): string | undefined {
   const active = html.match(/Shopify\.currency\s*=\s*\{[^}]*"active"\s*:\s*"([A-Z]{3})"/);
   if (active) return active[1];
   const meta = html.match(/(?:og|product):price:currency"\s+content="([A-Z]{3})"/i);
-  return meta?.[1]?.toUpperCase();
+  if (meta) return meta[1]?.toUpperCase();
+  const presentment = html.match(/presentment_currencies"\s*:\s*\["([A-Z]{3})"/);
+  if (presentment) return presentment[1];
+  const analytics = html.match(/"currency"\s*:\s*"([A-Z]{3})"/);
+  return analytics?.[1];
 }
 
 /** Same-origin module/entry scripts of an SPA shell (where storefront config is compiled in). */

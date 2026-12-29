@@ -3,6 +3,7 @@ import { Button, TextArea } from '@oma/ui/controls';
 
 import { FormEvent, useState } from 'react';
 import { useLocale, useT } from '../../lib/use-locale';
+import { statusLabel } from '../ui/status-chip';
 
 type HistoryItem = {
   id: string;
@@ -56,7 +57,7 @@ export function ReviewCollaboration({
     <aside className="oma-review-cues oma-card" aria-label={t('brand.review.label')}>
       <h3>{t('brand.review.title')}</h3>
       <p>
-        <span className="oma-badge">{status}</span>
+        <span className="oma-badge">{statusLabel(t, status)}</span>
       </p>
       {terminalProfile ? (
         <p className="oma-muted" role="status">

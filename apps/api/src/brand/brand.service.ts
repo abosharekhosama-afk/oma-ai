@@ -172,11 +172,30 @@ export class BrandService {
     await billingService.assertWithinLimit(tenantId, 'brands');
     const name = parseBrandName((input as { name?: unknown } | null)?.name);
     const prisma = getPrisma();
-    const ws = await prisma.workspaceSetting.findFirst({
-      where: { tenantId },
-      select: { timezone: true },
-    });
-    const timezone = isValidTimezone(ws?.timezone) ? ws!.timezone : DEFAULT_SCHEDULE_TZ;
+    const [ws, creator] = await Promise.all([
+      prisma.workspaceSetting.findFirst({
+        where: { tenantId },
+        select: { timezone: true },
+      }),
+      prisma.user.findFirst({
+        where: { id: actorUserId },
+        select: { preferencesJson: true },
+      }),
+    ]);
+    // Creator's own timezone first, then workspace, then the platform
+    // fallback — a brand must never be born in an invented zone (the old
+    // schema default Asia/Dubai leaked into scheduling for Gaza brands).
+    let userTimezone: string | null = null;
+    try {
+      const prefs = JSON.parse(creator?.preferencesJson ?? '{}') as { timezone?: unknown };
+      if (typeof prefs.timezone === 'string' && isValidTimezone(prefs.timezone)) {
+        userTimezone = prefs.timezone;
+      }
+    } catch {
+      userTimezone = null;
+    }
+    const timezone =
+      userTimezone ?? (isValidTimezone(ws?.timezone) ? ws!.timezone : DEFAULT_SCHEDULE_TZ);
     const brand = await prisma.$transaction(async (tx) => {
       const created = await tx.brandWorkspace.create({
         data: { id: newId(), tenantId, name, status: 'DRAFT' },

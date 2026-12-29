@@ -1176,6 +1176,10 @@ video.oma-media-carousel__media {
   max-width: 100%;
 }
 .oma-coverage-stats li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
