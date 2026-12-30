@@ -4179,6 +4179,104 @@ model AdCopyVariant {
   @@index([tenantId, brandId, status])
 }
 
+/// Measurement centre: per-brand Meta Pixel / Conversions API configuration.
+/// capiTokenEnc is AES-256-GCM encrypted (SOCIAL_TOKEN_ENCRYPTION_KEY) and is
+/// never returned by the API; when null the API may fall back to the
+/// META_CAPI_ACCESS_TOKEN environment variable. Live sending additionally
+/// requires the explicit OMA_META_CAPI_LIVE=1 environment gate.
+model AdMeasurementConfig {
+  id             String    @id
+  tenantId       String
+  brandId        String
+  /// Meta dataset (pixel) id.
+  metaDatasetId  String?
+  enabled        Boolean   @default(false)
+  testEventCode  String?
+  capiTokenEnc   String?
+  /// not_sent | simulated | sent | failed (last CAPI attempt outcome).
+  lastSendStatus String?
+  lastSendError  String?
+  lastSendAt     DateTime?
+  lastEventAt    DateTime?
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([tenantId, brandId])
+  @@index([tenantId, enabled])
+}
+
+/// Measurement centre: one unified OMA event. Browser (Pixel) and server
+/// (CAPI) arrivals with the same event_id merge into ONE row (Meta's dedup
+/// key: event_name + event_id) with pixelSeen/capiSeen flags.
+/// source: first arrival — browser | server | test | demo.
+model AdMeasurementEvent {
+  id           String   @id
+  tenantId     String
+  brandId      String
+  /// view_product | add_to_cart | begin_checkout | purchase | lead | whatsapp | booking | call
+  eventName    String
+  /// Mapped Meta standard event (ViewContent/AddToCart/.../Contact/Schedule).
+  metaEventName String
+  eventId      String
+  source       String
+  pixelSeen    Boolean  @default(false)
+  capiSeen     Boolean  @default(false)
+  value        Decimal? @db.Decimal(18, 2)
+  currency     String?
+  /// Meta content id (product/content reference), not an FK.
+  contentId    String?
+  /// Optional organic Campaign id (validated tenant+brand in the API).
+  campaignId   String?
+  /// Optional AdCampaign id (validated tenant+brand in the API).
+  adCampaignId String?
+  url          String?
+  utmJson      String   @default("{}")
+  isDemo       Boolean  @default(false)
+  isTest       Boolean  @default(false)
+  /// not_sent | simulated | sent | failed
+  sendStatus   String   @default("not_sent")
+  sendError    String?
+  occurredAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tenantId, brandId, eventName, eventId])
+  @@index([tenantId, brandId, occurredAt])
+  @@index([tenantId, brandId, eventName, occurredAt])
+  @@index([adCampaignId, occurredAt])
+}
+
+/// Measurement centre: short tracked link (/r/:slug) redirecting to a
+/// pre-registered http(s) destination with UTM parameters appended.
+/// The slug is globally unique; the destination is never taken from the
+/// request, so the public redirect cannot be an open redirect.
+model AdTrackedLink {
+  id             String    @id
+  tenantId       String
+  brandId        String
+  slug           String    @unique
+  destinationUrl String
+  /// destinationUrl with UTM parameters applied (the redirect target).
+  finalUrl       String
+  utmSource      String?
+  utmMedium      String?
+  utmCampaign    String?
+  utmTerm        String?
+  utmContent     String?
+  contentItemId  String?
+  campaignId     String?
+  adCampaignId   String?
+  clickCount     Int       @default(0)
+  lastClickedAt  DateTime?
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([tenantId, brandId, createdAt])
+  @@index([adCampaignId])
+}
+
 /// Adaptive strategy: deterministic content genome per post (topic/angle/
 /// format/length/time/platform/CTA/media + bandit arm key). Recomputed on
 /// demand from the post itself; the row is the persisted learning input.

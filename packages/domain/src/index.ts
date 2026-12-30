@@ -101,3 +101,4 @@ export * from './ads/provider';
 export * from './ads/meta-provider';
 export * from './ads/gated-providers';
 export * from './ads/adapter-factory';
+export * from './ads/measurement';

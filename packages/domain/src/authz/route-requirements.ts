@@ -517,6 +517,17 @@ export const ROUTE_REQUIREMENTS: Record<string, string[]> = {
   'GET /api/v1/ads/campaigns/:id/ai-analysis': ['ads.manage'],
   'POST /api/v1/ads/campaigns/:id/variants/generate': ['ads.manage'],
   'GET /api/v1/ads/campaigns/:id/variants': ['ads.manage'],
+  // Measurement centre (Meta Pixel/CAPI, tracked links, spend-vs-conversion):
+  // same ads.manage grant. GET /r/:slug is intentionally public (no guard)
+  // and therefore absent here — it only redirects to a pre-registered
+  // http(s) destination and counts the click.
+  'GET /api/v1/ads/measurement': ['ads.manage'],
+  'PUT /api/v1/ads/measurement/config': ['ads.manage'],
+  'POST /api/v1/ads/measurement/events': ['ads.manage'],
+  'POST /api/v1/ads/measurement/test-event': ['ads.manage'],
+  'POST /api/v1/ads/measurement/links': ['ads.manage'],
+  'GET /api/v1/ads/measurement/links': ['ads.manage'],
+  'GET /api/v1/ads/measurement/summary': ['ads.manage'],
   // Adaptive (self-adjusting) strategy: same deny-by-default lesson.
   'GET /api/v1/brands/:brandId/adaptive-strategy': ['strategy.read'],
   'POST /api/v1/brands/:brandId/adaptive-strategy/recompute': ['strategy.edit'],
