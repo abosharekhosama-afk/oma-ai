@@ -683,3 +683,107 @@ span.oma-ads-ai-badge {
     max-block-size: 180px;
   }
 }
+
+/* Measurement & conversions (gates, coverage, pixel, links, summary) */
+.oma-ads__measure-gates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-block-end: 14px;
+}
+.oma-ads__measure-gate {
+  border: 1px solid var(--oma-home-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--oma-canvas);
+}
+.oma-ads__measure-gate h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oma-ads__measure-subhead {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oma-ads__measure-badges {
+  margin-block: 8px 12px;
+}
+.oma-ads__measure-check {
+  align-self: end;
+  padding-block-end: 6px;
+}
+.oma-ads__measure-kpi-text {
+  font-size: 14px;
+}
+.oma-ads__kpi[data-tone='warning'] {
+  border-color: color-mix(in srgb, var(--oma-home-warning) 55%, transparent);
+  background: color-mix(in srgb, var(--oma-home-warning) 8%, var(--oma-surface));
+}
+.oma-ads__measure-alerts {
+  margin: 8px 0 0;
+  padding-inline-start: 18px;
+  display: grid;
+  gap: 6px;
+}
+.oma-ads__measure-counts {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.oma-ads__measure-counts li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--oma-home-muted);
+}
+.oma-ads__measure-counts strong {
+  color: var(--oma-home-ink);
+  font-variant-numeric: tabular-nums;
+}
+.oma-ads__measure-counts--wide {
+  max-inline-size: 560px;
+}
+.oma-ads__measure-snippet {
+  direction: ltr;
+  text-align: left;
+  overflow-x: auto;
+  background: var(--oma-canvas);
+  border: 1px solid var(--oma-home-border);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-block-end: 8px;
+  white-space: pre;
+}
+.oma-ads__measure-inline {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.oma-ads__measure-inline .oma-ads__filter {
+  inline-size: 200px;
+}
+.oma-ads__measure-url {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.oma-ads__measure-summary-head {
+  margin-block-start: 6px;
+}
+.oma-ads__measure-summary-head .oma-ads__measure-subhead {
+  margin-block-start: 18px;
+}
+@media (max-width: 720px) {
+  .oma-ads__measure-gates {
+    grid-template-columns: 1fr;
+  }
+  .oma-ads__measure-inline .oma-ads__filter {
+    inline-size: 100%;
+  }
+}

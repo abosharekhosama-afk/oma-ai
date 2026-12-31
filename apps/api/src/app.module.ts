@@ -72,6 +72,10 @@ import { HelpdeskController } from './helpdesk/helpdesk.controller';
 import { AutomationController } from './automation/automation.controller';
 import { AdsController } from './ads/ads.controller';
 import { AdsAiController } from './ads/ads-ai.controller';
+import {
+  MeasurementController,
+  TrackedLinkRedirectController,
+} from './ads/measurement.controller';
 import { SupportController } from './platform/support.controller';
 import { SearchController } from './search/search.controller';
 import { ExportController } from './export/export.controller';
@@ -142,6 +146,8 @@ import { ExportController } from './export/export.controller';
     AutomationController,
     AdsController,
     AdsAiController,
+    MeasurementController,
+    TrackedLinkRedirectController,
     SearchController,
     ExportController,
   ],

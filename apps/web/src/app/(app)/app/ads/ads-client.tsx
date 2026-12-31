@@ -35,6 +35,7 @@ import {
   type AdsWizardPrefill,
 } from '../../../../components/ads/ads-create-wizard';
 import { AdsConnections } from '../../../../components/ads/ads-connections';
+import { AdsMeasurementSection } from '../../../../components/ads/ads-measurement-section';
 import { AdsAiSection } from '../../../../components/ads/ads-ai-section';
 import { canUseAdsAi } from '../../../../lib/ads-ai-api';
 import { useCapabilities } from '../../../../lib/use-capabilities';
@@ -301,6 +302,16 @@ export default function AdsPage() {
         initialBrandId={brandId || prefill.brandId}
         onSynced={() => void load()}
       />
+
+      {brandScopeReady ? (
+        <AdsMeasurementSection
+          brandId={brandId}
+          brands={brands}
+          capabilities={caps.capabilities}
+          capsLoading={caps.loading}
+          currency={currency}
+        />
+      ) : null}
 
       {showAdsAi && brandScopeReady ? (
         <AdsAiSection
